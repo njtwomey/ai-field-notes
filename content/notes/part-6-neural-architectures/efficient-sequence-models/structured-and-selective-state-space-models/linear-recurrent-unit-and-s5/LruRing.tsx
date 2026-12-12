@@ -9,8 +9,10 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import {
   causalConvolution,
   type LRUParams,
@@ -21,7 +23,6 @@ import {
 } from 'omai-engine/nn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { absComplex, complex, exp, mul, ones, tensor, toArray, toFlat, zeros } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 
 const T = 256
 const STEPS = Array.from({ length: T }, (_, k) => k)
@@ -136,10 +137,11 @@ export function LruRing() {
   )
   const buildResponses = useCallback(
     (fig: Figure) =>
-      cartesian(
-        [lines([{ name: 'state impulse response', ...joined, colour: tk.tab0, width: 1, opacity: 0.45 }])],
-        { figure: fig, x: { label: 'step k', limits: [0, T - 1] }, y: { label: 'Re(γ λ^k)', limits: respRange } },
-      ),
+      cartesian([lines([{ name: 'state impulse response', ...joined, colour: tk.tab0, width: 1, opacity: 0.45 }])], {
+        figure: fig,
+        x: { label: 'step k', limits: [0, T - 1] },
+        y: { label: 'Re(γ λ^k)', limits: respRange },
+      }),
     [joined, respRange, tk],
   )
   const buildKernel = useCallback(

@@ -11,14 +11,15 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { forresterLow } from '../../_shared/forrester'
 import { smacAlgorithm, surrogateMoments, type Surrogate } from '../_shared/forestLoop'
-import { useHeldRange } from '../_shared/held'
 
 /**
  * A positive cost: the Forrester function plus 7, the low-fidelity form a f(λ) + b(λ − 0.5) − c with a = 1, b = 0 and
@@ -113,7 +114,7 @@ export function ForestSurrogateRun() {
   const truth = useMemo(() => COST_CURVE.map(scale), [scale])
   const yRange: [number, number] = logCost ? [-0.5, 3.5] : [-2, 25]
   const evalsRandom = random.filter((i) => i < progress.n.length)
-  const aRange = useHeldRange([0, ...s.acquisition], key)
+  const aRange = useHeldRange(fitRange([0, ...s.acquisition], [0, 1], 0.05), key)
   const lam = { label: 'hyperparameter λ', limits: [0, 1] as const }
 
   const buildSurrogate = useCallback(

@@ -12,7 +12,8 @@ import { kMeans } from 'omai-engine/cluster'
 import { generate } from 'omai-engine/data'
 import { shapes } from 'omai-engine/datasets'
 import { vectorQuantise } from 'omai-engine/losses'
-import { categorical, foldIn, gumbel, keyFromPath, permutation } from 'omai-engine/random'
+import { maskedDecode, maskSchedule } from 'omai-engine/nn'
+import { categorical, foldIn, keyFromPath, permutation } from 'omai-engine/random'
 import { fromStorage, toFlat } from 'omai-engine/tensor'
 
 /** A tokenised image set: codes sorted from dark to bright, token grids and the images. */
@@ -210,32 +211,11 @@ export function sampleRaster(model: PairModel, seed: number): { grid: number[]; 
 export type MaskSchedule = 'cosine' | 'linear' | 'square' | 'cube'
 
 /**
- * MaskGIT's mask ratio γ(r) for r in [0, 1]: γ(0) = 1, γ(1) = 0. Cosine is cos(πr/2); linear 1 − r; square and cube
- * are 1 − r² and 1 − r³, which, like cosine, keep most tokens masked early.
- */
-export function maskRatio(schedule: MaskSchedule, r: number): number {
-  const u = Math.min(1, Math.max(0, r))
-  return schedule === 'cosine'
-    ? Math.cos((Math.PI * u) / 2)
-    : schedule === 'linear'
-      ? 1 - u
-      : schedule === 'square'
-        ? 1 - u * u
-        : 1 - u * u * u
-}
-
-/**
- * The number of tokens still masked after each of T rounds over N tokens, n_t = ⌈γ(t/T) N⌉ (MaskGIT), forced to
- * fall by at least one per round so every round fixes a token, and to reach 0 at t = T.
+ * The number of tokens still masked after each of T rounds over N tokens (round 0 first), n_t = ⌈γ(t/T) N⌉ (MaskGIT),
+ * forced to fall by at least one per round so every round fixes a token: the engine's `maskSchedule`.
  */
 export function maskedAfterRounds(schedule: MaskSchedule, N: number, T: number): number[] {
-  const out = [N]
-  for (let t = 1; t <= T; t++) {
-    const target = t === T ? 0 : Math.ceil(maskRatio(schedule, t / T) * N - 1e-9)
-    const previous = out[t - 1] ?? N
-    out.push(Math.max(0, Math.min(previous - 1, target, N)))
-  }
-  return out
+  return [N, ...Array.from(toFlat(maskSchedule(schedule, N, T)), Number)]
 }
 
 /** One MaskGIT round: the grid after the round and which positions it fixed. */
@@ -248,10 +228,11 @@ export interface MaskGitRound {
 }
 
 /**
- * MaskGIT's iterative decoding with the bidirectional pair model. Each round predicts every masked position from its
- * known neighbours in all four directions, draws a token at each, scores it by its probability (plus Gumbel noise of
- * scale temperature · (1 − t/T), annealed to zero as in MaskGIT), keeps the most confident so that n_t positions stay
- * masked, and masks the rest again. With selection 'random', the kept positions are chosen at random instead.
+ * MaskGIT's iterative decoding with the bidirectional pair model (the engine's `maskedDecode`). Each round predicts
+ * every masked position from its known neighbours in all four directions, draws a token at each, scores it by its
+ * log-probability (plus Gumbel noise of scale temperature · (1 − t/T), annealed to zero as in MaskGIT), keeps the most
+ * confident so that n_t positions stay masked, and masks the rest again. With selection 'random', the kept positions are
+ * chosen at random instead.
  *
  * @param model - The pair model.
  * @param options - Rounds T, schedule, selection rule, temperature of the confidence noise and seed.
@@ -268,33 +249,21 @@ export function maskGitDecode(
   },
 ): MaskGitRound[] {
   const { g } = model
-  const N = g * g
-  const T = options.rounds
-  const left = maskedAfterRounds(options.schedule, N, T)
-  let grid = new Array<number>(N).fill(-1)
-  const rounds: MaskGitRound[] = [{ grid: [...grid], fixed: [], confidence: [] }]
-  const root = keyFromPath(options.seed, 5)
-  for (let t = 1; t <= T; t++) {
-    const masked = grid.map((v, i) => (v < 0 ? i : -1)).filter((i) => i >= 0)
-    const keep = masked.length - (left[t] ?? 0)
-    const kt = foldIn(root, t)
-    const noise = toFlat(gumbel(foldIn(kt, 1), [masked.length]))
-    const order = toFlat(permutation(foldIn(kt, 2), masked.length))
-    const scale = options.temperature * (1 - t / T)
-    const draws = masked.map((i, j) => {
-      const p = predictToken(model, grid, Math.floor(i / g), i % g, [0, 1, 2, 3])
-      const token = toFlat(categorical(foldIn(foldIn(kt, 3), i), p, [1]))[0] ?? 0
-      const conf = p[token] ?? 0
-      const score =
-        options.selection === 'random' ? -(order[j] ?? 0) : Math.log(Math.max(conf, 1e-12)) + scale * (noise[j] ?? 0)
-      return { i, token, conf, score }
-    })
-    draws.sort((a, b) => b.score - a.score)
-    const chosen = draws.slice(0, keep)
-    const next = [...grid]
-    for (const d of chosen) next[d.i] = d.token
-    grid = next
-    rounds.push({ grid: [...grid], fixed: chosen.map((d) => d.i), confidence: chosen.map((d) => d.conf) })
+  const predict = (tokens: ArrayLike<number>) => {
+    const grid = Array.from(tokens, Number)
+    return Array.from({ length: g * g }, (_, i) => predictToken(model, grid, Math.floor(i / g), i % g, [0, 1, 2, 3]))
   }
-  return rounds
+  const decoding = maskedDecode((tokens) => predict(toFlat(tokens)), {
+    length: g * g,
+    rounds: options.rounds,
+    schedule: options.schedule,
+    selection: options.selection,
+    temperature: options.temperature,
+    key: keyFromPath(options.seed, 5),
+  })
+  return decoding.rounds.map((round) => ({
+    grid: Array.from(toFlat(round.tokens), Number),
+    fixed: Array.from(toFlat(round.fixed), Number),
+    confidence: Array.from(toFlat(round.confidence), Number),
+  }))
 }

@@ -9,6 +9,8 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -24,7 +26,7 @@ import { norm, toeplitz } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { gaussianKernel1d } from 'omai-engine/signal/image'
 import { abs, add, eye, item, matmul, mul, sub, tensor, toFlat, type Value } from 'omai-engine/tensor'
-import { decadeRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
+import { decadeRange } from '../../_shared/figureHooks'
 
 const N = 64
 const T = Array.from({ length: N }, (_, i) => (i + 0.5) / N)

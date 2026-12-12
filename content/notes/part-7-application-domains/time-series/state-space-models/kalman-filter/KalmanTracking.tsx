@@ -12,8 +12,6 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Toggle,
   useParams,
@@ -101,20 +99,6 @@ function ellipse(mean: P2, cov: number[][]) {
 const xy = (pts: readonly P2[]) => ({ x: pts.map((p) => p[0]), y: pts.map((p) => p[1]) })
 const TIMES = Array.from({ length: T }, (_, i) => i + 1)
 const NIS_BAND = toFlat(chi2(2).ppf([0.025, 0.975]))
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="min-w-0">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function KalmanTracking() {
   const tk = useTokens()
@@ -299,6 +283,21 @@ export function KalmanTracking() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'average NIS (observed steps)',
+          value: Number.isFinite(avgNis) ? f3(avgNis) : '—',
+          group: 'consistency',
+        },
+        { label: 'its 95% band', value: band(2, seen.length), group: 'consistency' },
+        {
+          label: smoothing ? 'average NEES (smoother)' : 'average NEES (filter)',
+          value: Number.isFinite(nees) ? f3(nees) : '—',
+          group: 'consistency',
+        },
+        { label: 'its 95% band', value: band(4, smoothing ? T : Math.max(t + 1, 0)), group: 'consistency' },
+        { label: 'log-likelihood', value: f3(result.logLikelihood), group: 'fit' },
+      ]}
       width="fill"
       height="auto"
       title="Kalman filter and RTS smoother tracking a target in the plane"
@@ -362,23 +361,6 @@ export function KalmanTracking() {
             <ResponsiveChart aspect={1.6} build={buildNis} />
           </div>
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'consistency',
-              items: [
-                { label: 'average NIS (observed steps)', value: Number.isFinite(avgNis) ? f3(avgNis) : '—' },
-                { label: 'its 95% band', value: band(2, seen.length) },
-                {
-                  label: smoothing ? 'average NEES (smoother)' : 'average NEES (filter)',
-                  value: Number.isFinite(nees) ? f3(nees) : '—',
-                },
-                { label: 'its 95% band', value: band(4, smoothing ? T : Math.max(t + 1, 0)) },
-              ],
-            },
-            { title: 'fit', items: [{ label: 'log-likelihood', value: f3(result.logLikelihood) }] },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

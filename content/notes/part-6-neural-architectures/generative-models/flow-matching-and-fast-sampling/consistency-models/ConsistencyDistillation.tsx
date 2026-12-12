@@ -12,6 +12,8 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath, normal } from 'omai-engine/random'
+import type { Params } from 'omai-engine/nn'
+import { heunStep } from 'omai-engine/stochastic'
 import { add, mul, tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { contentStage } from '@/workers/stage'
 import { MIXTURE_1D } from '../_shared/exact-flows'
@@ -22,7 +24,6 @@ import {
   consistencyFunction,
   EDM,
   exactDenoiser,
-  heunStep,
   karrasGrid,
   REFERENCE,
   SIGMA_MAX,
@@ -53,14 +54,13 @@ const BINS = Array.from({ length: 56 }, (_, i) => -3 + (5.5 * i) / 55)
 
 /** The plotted coordinate x / √(1 + σ²), which keeps every noise level on one scale and equals x near σ = 0. */
 const scaled = (x: number, sigma: number) => x / Math.sqrt(1 + sigma * sigma)
-const same = (n: number, s: number) => new Array<number>(n).fill(s)
 
 /** Exact probability-flow trajectories of the mixture (Heun on 96 Karras levels), one row per level. */
 const TRAJECTORIES: number[][] = (() => {
   let x: Value = column(STARTS.map((z) => z * SIGMA_MAX))
   const rows = [Array.from(toFlat(x))]
   for (let i = 0; i + 1 < LEVELS.length; i++) {
-    x = heunStep(exactDenoiser, x, same(STARTS.length, LEVELS[i] ?? 0), same(STARTS.length, LEVELS[i + 1] ?? 0))
+    x = heunStep(exactDenoiser, x, LEVELS[i] ?? 0, LEVELS[i + 1] ?? 0)
     rows.push(Array.from(toFlat(x)))
   }
   return rows
@@ -84,7 +84,10 @@ export function ConsistencyDistillation() {
   }, [steps, rate, ema])
   const job = useJob<ConsistencyResult>({ stages, inputs: [steps, rate, ema] })
   const run = useLastResult(job.phase === 'done' ? job.result : undefined)
-  const params = useMemo(() => (run ? unpackParams(run.params, studentNetwork().params) : undefined), [run])
+  const params = useMemo(
+    () => (run ? unpackParams(run.params, studentNetwork('consistency').module.params as Params) : undefined),
+    [run],
+  )
 
   // The level on the grid nearest the dragged line.
   const level = useMemo(() => {
@@ -100,15 +103,15 @@ export function ConsistencyDistillation() {
 
   const jumps = useMemo(() => {
     if (!params) return []
-    return Array.from(toFlat(consistencyFunction(params, column(here), same(here.length, sigma))))
+    return Array.from(toFlat(consistencyFunction(params, column(here), sigma)))
   }, [params, here, sigma])
 
   const samples = useMemo(() => {
     if (!params) return { one: [] as number[], two: [] as number[] }
-    const oneStep = consistencyFunction(params, mul(Z1, SIGMA_MAX), same(SAMPLES, SIGMA_MAX))
+    const oneStep = consistencyFunction(params, mul(Z1, SIGMA_MAX), SIGMA_MAX)
     const tau = Math.min(Math.max(values.tau, 0.01), SIGMA_MAX)
     const renoised = add(oneStep, mul(Z2, Math.sqrt(Math.max(tau * tau - SIGMA_MIN * SIGMA_MIN, 0))))
-    const twoStep = consistencyFunction(params, renoised, same(SAMPLES, tau))
+    const twoStep = consistencyFunction(params, renoised, tau)
     return { one: Array.from(toFlat(oneStep)), two: Array.from(toFlat(twoStep)) }
   }, [params, values.tau])
 

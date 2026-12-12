@@ -1,14 +1,23 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { binomial as binomialLaw } from 'omai-engine/dists'
 import { normalPdf } from 'omai-engine/numerics/special'
 import { binomial, keyFromPath } from 'omai-engine/random'
 import { arange, toFlat } from 'omai-engine/tensor'
 import { twoProportionZ } from '../../_shared/ab'
-import { bars, fitRange, useHeldRange } from '../../_shared/figure-helpers'
+import { zeroRange } from '../../_shared/figure-helpers'
 
 const P_BINS = 20
 const D_BINS = 30
@@ -81,25 +90,36 @@ export function AaSimulator() {
 
   const [lo, hi] = useMemo(() => expectedRange(experiments, alpha), [experiments, alpha])
 
-  const pY = useHeldRange(fitRange([...r.pBars.y, 1], { zero: true }))
+  const pY = useHeldRange(zeroRange([...r.pBars.y, 1]))
   const buildP = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ ...r.pBars, width: 1 / P_BINS, name: 'A/A p-values', colour: t.tab0 }),
+          columns([
+            { x: r.pBars.x, height: r.pBars.y, width: 1 / P_BINS, name: 'A/A p-values', colour: t.tab0, opacity: 0.75 },
+          ]),
           lines([{ name: 'uniform', x: [0, 1], y: [1, 1], colour: t.tab2, dash: 'dashed', width: 2 }]),
         ],
         { figure: fig, x: { label: 'p-value', limits: [0, 1] }, y: { label: 'density', limits: pY } },
       ),
     [r.pBars, pY, t],
   )
-  const dX = useHeldRange(fitRange(r.dCurve.x))
-  const dY = useHeldRange(fitRange([...r.dBars.y, ...r.dCurve.y], { zero: true }))
+  const dX = useHeldRange(fitRange(r.dCurve.x, [0, 1], 0.04))
+  const dY = useHeldRange(zeroRange([...r.dBars.y, ...r.dCurve.y]))
   const buildD = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ ...r.dBars, name: 'observed B − A', colour: t.tab0 }),
+          columns([
+            {
+              x: r.dBars.x,
+              height: r.dBars.y,
+              width: r.dBars.width,
+              name: 'observed B − A',
+              colour: t.tab0,
+              opacity: 0.75,
+            },
+          ]),
           lines([{ name: 'N(0, 2p(1 − p)/n)', ...r.dCurve, colour: t.tab1, width: 2 }]),
         ],
         {

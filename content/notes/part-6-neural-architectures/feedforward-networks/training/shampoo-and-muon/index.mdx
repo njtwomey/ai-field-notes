@@ -161,8 +161,8 @@ The second figure compares the four optimisers on a least-squares loss whose cur
 <MatrixOptimisers />
 
 At $\kappa = 10^4$ after 200 steps with the default step sizes, <NoteLink to="momentum-and-nesterov">SGD with
-momentum</NoteLink> ends at a loss of $3 \times 10^{-4}$ and Adam at $2 \times 10^{-4}$, from $1.7$ at the start.
-Shampoo reaches $7 \times 10^{-6}$ and Muon $3 \times 10^{-7}$. Muon with zero Newton-Schulz iterations steps along the
+momentum</NoteLink> ends at a loss of $3 \times 10^{-4}$ and Adam at $2 \times 10^{-4}$, from $1.0$ at the start.
+Shampoo reaches $7 \times 10^{-6}$ and Muon $2 \times 10^{-7}$. Muon with zero Newton-Schulz iterations steps along the
 normalised momentum and ends at $8 \times 10^{-5}$; one iteration already gives $10^{-6}$. At $\kappa = 100$ all four
 reach below $10^{-6}$ and momentum is among the best: matrix preconditioning pays when the conditioning is poor.
 

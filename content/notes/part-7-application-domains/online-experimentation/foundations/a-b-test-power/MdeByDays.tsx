@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 const MAX_DAYS = 56
 const K = item(ndtri(0.975)) + item(ndtri(0.8))
@@ -40,7 +48,7 @@ export function MdeByDays() {
   const users = r.unique(days)
   const mde = r.mde(users)
 
-  const yRange = useHeldRange(fitRange([...r.returning, ...r.fresh], { zero: true }))
+  const yRange = useHeldRange(zeroRange([...r.returning, ...r.fresh]))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(

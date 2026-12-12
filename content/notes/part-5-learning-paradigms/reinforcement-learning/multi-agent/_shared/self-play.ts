@@ -9,6 +9,7 @@ import {
   fictitiousPlayAlgorithm,
   multiplicativeWeightsAlgorithm,
   nashConv,
+  psroAlgorithm,
   rockPaperScissors,
   solveZeroSum,
   type NormalFormGame,
@@ -120,28 +121,22 @@ export function hedgeTrace(game: NormalFormGame, iterations: number, rate: numbe
 
 /**
  * Policy-space response oracles (Lanctot et al. 2017) on a symmetric zero-sum matrix game, with pure strategies as
- * policies: solve the game restricted to the population for its equilibrium (the meta-strategy, engine
- * `solveZeroSum`), add a best response to the meta-strategy (engine `bestResponses`), and repeat. Stands in for a
- * missing engine `psro` (OMAI_ENGINE_GAPS.md); the current strategy is the meta-strategy's mixture.
+ * policies (engine `psroAlgorithm`, stepped with `iterate`): solve the game restricted to the population for its
+ * equilibrium (the meta-strategy), add a best response to it, and repeat. The current strategy is the meta-strategy's
+ * mixture; once the best response is already in the population the run has converged and the trace holds its last
+ * state for the remaining iterations.
  */
 export function psroTrace(game: NormalFormGame, iterations: number, start = 0): SelfPlayTrace {
-  const n = game.shape[0] ?? 3
-  const full = rowMatrix(game)
-  const population = [start]
-  const current: number[][] = []
-  const populations: number[][] = []
-  for (let t = 0; t <= iterations; t++) {
-    const restricted = population.map((i) => population.map((j) => full[i]?.[j] ?? 0))
-    const meta = solveZeroSum(restricted).row
-    const x = Array.from({ length: n }, () => 0)
-    population.forEach((k, i) => (x[k] = (x[k] ?? 0) + (meta[i] ?? 0)))
-    current.push(x)
-    populations.push([...population])
-    const br = bestResponses(game, 0, [x, x])[0] ?? 0
-    if (!population.includes(br)) population.push(br)
-  }
+  const states = Array.from(
+    iterate(psroAlgorithm(game, { initial: [start] }), { maxSteps: iterations }),
+    (s) => s.state,
+  )
+  const last = states[states.length - 1]
+  const frames = Array.from({ length: iterations + 1 }, (_, t) => states[t] ?? last)
+  const current = frames.map((s) => [...(s?.strategy ?? [])])
   const gap = current.map((x) => exploitabilityOf(game, x))
-  return { current, average: current, currentGap: gap, averageGap: gap, population: populations }
+  const population = frames.map((s) => [...(s?.population ?? [])])
+  return { current, average: current, currentGap: gap, averageGap: gap, population }
 }
 
 function withAverages(game: NormalFormGame, current: number[][]): SelfPlayTrace {

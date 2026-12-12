@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, heatmap, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   ControlPanel,
@@ -132,22 +132,10 @@ function runHmc(target: Target, eps: number, L: number, x0: number[]): Iteration
   return out
 }
 
-/** Bars at integer positions: one histogram bin of width 0.8 per value, skipping NaN. */
+/** Bars 0.8 wide at integer positions, skipping NaN; no layer when no height is finite. */
 function barLayer(xs: number[], ys: number[], name: string, colour: string) {
-  const keep = xs.flatMap((_, i) => (Number.isFinite(ys[i]) ? [i] : []))
-  if (keep.length === 0) return []
-  return [
-    histogram(
-      keep.map((i) => xs[i]),
-      {
-        bins: keep.flatMap((i) => [xs[i] - 0.4, xs[i] + 0.4]),
-        weights: keep.map((i) => ys[i]),
-        name,
-        colour,
-        opacity: 1,
-      },
-    ),
-  ]
+  if (!ys.some(Number.isFinite)) return []
+  return [columns([{ x: xs, height: ys, width: 0.8, name, colour, opacity: 1 }])]
 }
 
 export function HmcTrajectories() {

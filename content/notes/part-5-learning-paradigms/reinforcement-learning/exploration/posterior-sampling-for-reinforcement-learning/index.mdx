@@ -151,11 +151,11 @@ warrants.
 
 <PosteriorChain />
 
-At the defaults (6 states, $H = 20$, $\alpha_0 = 0.2$, 200 episodes, 8 runs) PSRL's cumulative regret ends near 79,
+At the defaults (6 states, $H = 20$, $\alpha_0 = 0.2$, 200 episodes, 8 runs) PSRL's cumulative regret ends near 107,
 against 594 for $\varepsilon$-greedy <NoteLink to="q-learning">Q-learning</NoteLink> and 377 for Q-learning with a count
 bonus. UCB-VI with its bonus scale tuned by hand to $c = 0.05$ ends near 28; with $c = 1$ it ends near 591 (see the
 <NoteLink to="optimistic-exploration-in-markov-decision-processes">optimism note</NoteLink>). PSRL has no bonus scale.
-Its prior weight plays that role and is less sensitive: $\alpha_0 = 0.05$ ends near 72 and $\alpha_0 = 1$ near 132.
+Its prior weight plays that role and is less sensitive: $\alpha_0 = 0.05$ ends near 85 and $\alpha_0 = 1$ near 138.
 
 ## Approximate posteriors in deep RL
 

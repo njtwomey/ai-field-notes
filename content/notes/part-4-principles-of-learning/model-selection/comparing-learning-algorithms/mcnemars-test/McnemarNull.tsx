@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, referenceLines } from 'omai-render/charts'
+import { cartesian, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -42,15 +42,7 @@ export function McnemarNull() {
       const bars = (ks: number[], name: string, colour: string, opacity: number) =>
         ks.length === 0
           ? []
-          : [
-              histogram(ks, {
-                bins: ks.flatMap((k) => [k - BAR, k + BAR]),
-                weights: ks.map((k) => view.probs[k]),
-                name,
-                colour,
-                opacity,
-              }),
-            ]
+          : [columns([{ x: ks, height: ks.map((k) => view.probs[k]), width: 2 * BAR, name, colour, opacity }])]
       const top = Math.max(...Array.from(view.probs), 0.1)
       return cartesian(
         [

@@ -1,8 +1,8 @@
 /**
  * A two-layer transformer language model with a known induction circuit, built by hand from omai-engine's
  * `TransformerLM` (as omai-engine's `plantedCopyCircuit` builds a one-layer copier), and the readouts the notes on
- * interpreting transformers draw from it: attention patterns per head, the loss at each position, and hooks that knock a
- * head out.
+ * interpreting transformers draw from it: the loss at each position and hooks that knock a head out (attention patterns
+ * per head come from the engine's `headReadouts`).
  *
  * The stream has 32 dimensions in four labelled subspaces: the identity of the current token (8 ordinary tokens and a
  * beginning-of-sequence token), a constant coordinate, the identity of the previous token, and the identity of the token
@@ -15,9 +15,9 @@
  * nothing. The unembedding reads only the output subspace.
  */
 import { residualModel, type ResidualModel, type SiteHook } from 'omai-engine/explain'
-import { applyRotary, attention, blocks, linear, type Params, rotaryAngles, splitHeads } from 'omai-engine/nn'
+import { blocks, type Params } from 'omai-engine/nn'
 import { key, keyFromPath, permutation } from 'omai-engine/random'
-import { fromStorage, logSoftmax, reshape, sliceAxis, toArray, toFlat, type Value, zeros } from 'omai-engine/tensor'
+import { fromStorage, logSoftmax, toArray, toFlat, type Value, zeros } from 'omai-engine/tensor'
 
 /** Ordinary tokens, written A to H in the figures. */
 export const TOKENS = 8
@@ -213,74 +213,6 @@ export function repeatedSequence(seed: number, half: number, repeat = half): num
 export function knockOut(layer: number, head: number): SiteHook {
   const site = `layer${layer}.head${head}`
   return (name, v) => (name === site ? (zeros(v.shape) as Value) : undefined)
-}
-
-/** What one block's heads do on one prompt. */
-export interface HeadReadout {
-  /** Attention weights `[head][query][key]`, each row summing to one over earlier positions. */
-  readonly weights: number[][][]
-  /** Length of what each head writes to the stream from each key, |v_j W_O^h|: `[head][key]`. */
-  readonly valueNorms: number[][]
-}
-
-/**
- * The attention weights and value norms of every head, recomputed from the stream entering each block (after any
- * hook) as the engine's own forward pass computes them: normalise, project, turn queries and keys by the rotary angles,
- * causal softmax; each head's values pass through its own columns of the output projection.
- *
- * @param lm - A pre-norm `TransformerLM` without grouped key and value heads.
- * @param model - Its residual-stream view.
- * @param tokens - One prompt.
- * @param hook - A hook applied during the run (a knock-out, say).
- * @returns One readout per block.
- */
-export function headReadouts(
-  lm: blocks.TransformerLM,
-  model: ResidualModel,
-  tokens: readonly number[],
-  hook?: SiteHook,
-): HeadReadout[] {
-  const run = model.run([tokens], hook)
-  const stack = lm.part<blocks.TransformerStack>('stack')
-  const stackParams = lm.params['stack'] as Params
-  const length = tokens.length
-  return stack.blockList.map((block, l) => {
-    const bp = (stackParams['blocks'] as Params)[String(l)] as Params
-    const ap = bp['attn'] as Params
-    const attn = block.part('attn') as unknown as { numHeads: number; headDim: number; rope: number | false }
-    const normed = block.part('attn_norm').apply(bp['attn_norm'] as Params, run.residual[l] as Value) as Value
-    const proj = (name: string): Value => linear(normed, (ap[name] as Params)['weight'] as Value)
-    let q = splitHeads(proj('q_proj'), attn.numHeads)
-    let k = splitHeads(proj('k_proj'), attn.numHeads)
-    const v = splitHeads(proj('v_proj'), attn.numHeads)
-    if (attn.rope !== false) {
-      const angles = rotaryAngles(length, attn.headDim, { base: attn.rope })
-      q = applyRotary(q, angles)
-      k = applyRotary(k, angles)
-    }
-    const weights = (toArray(attention(q, k, v, { causal: true }).weights) as number[][][][])[0] ?? []
-    const wo = (ap['o_proj'] as Params)['weight'] as Value
-    const valueNorms = Array.from({ length: attn.numHeads }, (_, h) => {
-      const vh = reshape(sliceAxis(v, 1, h, h + 1), [1, length, attn.headDim])
-      const written = toArray(linear(vh, sliceAxis(wo, 1, h * attn.headDim, (h + 1) * attn.headDim))) as number[][][]
-      return (written[0] ?? []).map((row) => Math.hypot(...row))
-    })
-    return { weights, valueNorms }
-  })
-}
-
-/**
- * The attention weights of every head (see {@link headReadouts}).
- *
- * @returns Weights `[layer][head][query][key]`.
- */
-export function attentionPatterns(
-  lm: blocks.TransformerLM,
-  model: ResidualModel,
-  tokens: readonly number[],
-  hook?: SiteHook,
-): number[][][][] {
-  return headReadouts(lm, model, tokens, hook).map((r) => r.weights)
 }
 
 /**

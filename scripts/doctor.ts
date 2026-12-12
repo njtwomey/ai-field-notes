@@ -204,6 +204,8 @@ const noteUrlPattern = /(?:\/n\/|noteUrl\(\s*['"`]|prefetchNote\(\s*['"`])([a-z0
 for (const rel of sourceFiles) {
   const text = fs.readFileSync(path.join(contentDir, rel), 'utf8')
   text.split('\n').forEach((line, i) => {
+    // A line this long is an encoded data blob (e.g. base64 samples, where "/n/" occurs by chance), not a link.
+    if (line.length > 2000) return
     for (const [, target] of line.matchAll(noteUrlPattern)) {
       if (!slugs.has(target))
         errors.push(`${path.relative(root, path.join(contentDir, rel))}:${i + 1}: link to unknown note "${target}"`)

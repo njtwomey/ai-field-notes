@@ -1,30 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { psisLoo, waic } from 'omai-engine/probprog'
 import { drawData, fmt, logLikDraws, polynomialEvidence, trueElpd } from '../_shared/blr'
 
 const DEGREES = Array.from({ length: 10 }, (_, d) => d)
-
-/** The value once it has stopped changing for `ms` milliseconds: heavy work runs once a control is released. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
-function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
-  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
-  const next: [number, number] =
-    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /**
  * WAIC and PSIS-LOO from posterior draws of Bayesian polynomial regressions, beside the lppd they correct and the elpd

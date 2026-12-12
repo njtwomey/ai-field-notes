@@ -1,67 +1,38 @@
 /**
- * Two-dimensional Gaussian kernel density estimates with any bandwidth matrix H, f̂(x) = (1/n) Σ N(x; xᵢ, H), as the
- * engine's mixture of one batched multivariate normal, and the normal-reference bandwidth matrices of the scalar,
- * diagonal and full classes. `kdeWithMatrix` stands in for a bandwidth-matrix option of the engine's `gaussianKde`
- * (OMAI_ENGINE_GAPS.md, density-estimation-1).
+ * Two-dimensional Gaussian kernel density estimates with any bandwidth matrix H, f̂(x) = (1/n) Σ N(x; xᵢ, H), and the
+ * normal-reference bandwidth matrices of the scalar, diagonal and full classes, both from the engine (`kde` with a
+ * matrix bandwidth and `bandwidthMatrix`), with the ellipse geometry and the two targets of the figure.
  */
 import { bananaDensity } from 'omai-engine/datasets'
 import { multivariateNormal } from 'omai-engine/dists'
-import { mixtureSameFamily } from 'omai-engine/dists/compose'
-import { empiricalCovariance, scottFactor } from 'omai-engine/stats'
 import { eigh } from 'omai-engine/numerics/linalg'
 import { keyFromPath } from 'omai-engine/random'
+import { bandwidthMatrix, kde } from 'omai-engine/stats'
 import { toArray, toFlat, tensor } from 'omai-engine/tensor'
 
 export type Matrix2 = [[number, number], [number, number]]
 export type BandwidthClass = 'scalar' | 'diagonal' | 'full'
 
-/** The density of the estimate with bandwidth matrix H at each query point. */
+/** The density of the estimate with bandwidth matrix H at each query point (engine `kde`). */
 export function kdeWithMatrix(data: readonly number[][], H: Matrix2, queries: readonly number[][]): number[] {
-  const n = data.length
-  const estimate = mixtureSameFamily(
-    { probs: Array.from({ length: n }, () => 1 / n) },
-    multivariateNormal(
-      data.map((r) => [...r]),
-      { covariance: H },
-    ),
+  const fit = kde(
+    data.map((r) => [...r]),
+    { bandwidth: H },
   )
-  return Array.from(toFlat(estimate.prob(queries.map((q) => [[...q]]))))
-}
-
-/** The sample covariance matrix (divisor n − 1) of two-column data. */
-export function covariance2(data: readonly number[][]): Matrix2 {
-  const n = data.length
-  const c = toFlat(empiricalCovariance(data.map((r) => [...r]))).map((v) => (v * n) / (n - 1))
-  return [
-    [c[0], c[1]],
-    [c[2], c[3]],
-  ]
+  return Array.from(toFlat(fit.evaluate(queries.map((q) => [...q]))))
 }
 
 /**
- * The normal-reference bandwidth matrix of a class: f² Σ̂ for the full class, f² diag(Σ̂) for the diagonal class and
- * f² (tr Σ̂ / 2) I for the scalar class, with Scott's factor f = n^(−1/6) in two dimensions.
+ * The normal-reference bandwidth matrix of a class (engine `bandwidthMatrix`, Scott's rule): f² Σ̂ for the full class,
+ * f² diag(Σ̂) for the diagonal class and f² (tr Σ̂ / 2) I for the scalar class, with f = n^(−1/6) in two dimensions.
  */
 export function referenceBandwidth(data: readonly number[][], kind: BandwidthClass): Matrix2 {
-  const S = covariance2(data)
-  const f2 = scottFactor(data.length, 2) ** 2
-  if (kind === 'full') {
-    return [
-      [f2 * S[0][0], f2 * S[0][1]],
-      [f2 * S[1][0], f2 * S[1][1]],
-    ]
-  }
-  if (kind === 'diagonal') {
-    return [
-      [f2 * S[0][0], 0],
-      [0, f2 * S[1][1]],
-    ]
-  }
-  const s = (f2 * (S[0][0] + S[1][1])) / 2
-  return [
-    [s, 0],
-    [0, s],
-  ]
+  return toArray(
+    bandwidthMatrix(
+      data.map((r) => [...r]),
+      { class: kind, rule: 'scott' },
+    ),
+  ) as Matrix2
 }
 
 /**

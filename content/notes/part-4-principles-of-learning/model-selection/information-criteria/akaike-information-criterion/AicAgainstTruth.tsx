@@ -9,6 +9,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { normal } from 'omai-engine/dists'
 import { aic, gaussianLogLikelihood } from 'omai-engine/learn/model-selection'
@@ -16,7 +17,6 @@ import { logScore } from 'omai-engine/metrics'
 import { polyfit, polyval } from 'omai-engine/numerics/polynomial'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 
 const DEGREES = Array.from({ length: 11 }, (_, d) => d)
 const FRESH = 2000

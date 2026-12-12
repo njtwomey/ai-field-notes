@@ -7,7 +7,7 @@ import { FNO } from 'omai-engine/nn/blocks'
 import { norm } from 'omai-engine/numerics/linalg'
 import { adam, minimizer } from 'omai-engine/optim'
 import { keyFromPath } from 'omai-engine/random'
-import { fromStorage, item, mean, reshape, square, sub, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
+import { fromStorage, item, mean, square, sub, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { closePeriodic, useRunPlayback, useSlicedRun } from '../_shared/figure-helpers'
 import { BURGERS_GRID, burgersInputs, burgersOutputs } from './burgersPairs'
@@ -23,8 +23,7 @@ const TEST = 8
 const EVERY = 10
 const PANEL = 240
 /** The relative L2 error ‖prediction − truth‖ / ‖truth‖ over every value of a batch together. */
-const relativeL2Error = (truth: Value, prediction: Value) =>
-  item(norm(reshape(sub(prediction, truth), [-1]))) / item(norm(reshape(truth, [-1])))
+const relativeL2Error = (truth: Value, prediction: Value) => item(norm(sub(prediction, truth))) / item(norm(truth))
 
 /** The precomputed pairs (burgersPairs.ts): 64-point rows, and every second point for the 32-point training grid. */
 const fineX = Array.from({ length: FINE }, (_, j) => j / FINE)

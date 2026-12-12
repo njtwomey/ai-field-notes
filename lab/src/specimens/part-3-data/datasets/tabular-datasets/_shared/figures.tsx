@@ -32,8 +32,16 @@ import { bernoulli, keyFromPath, normal } from 'omai-engine/random'
 import { exp, mul, pow, square, sub, toArray, toFlat, type Value } from 'omai-engine/tensor'
 import { band, cartesian, heatmap, lines, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
 import { extentOf, niceRange, padRange } from 'omai-render/figure'
 
 const flat = (v: unknown) => Array.from(toFlat(v as Value))

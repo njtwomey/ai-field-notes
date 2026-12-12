@@ -1,12 +1,11 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, points } from 'omai-render/charts'
+import { cartesian, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { totalVariation } from 'omai-engine/information'
 import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
-import { barBins, useHeldRange } from '../../../_shared/axis-helpers'
 import { expectedTokensPerCall, speculativeSpeedUp } from '../_shared/speculative-throughput'
 
 const V = 12
@@ -51,13 +50,10 @@ export function DraftAcceptance() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(TOKENS, { ...barBins(TOKENS, r.p, 0.4), name: 'target p', colour: tk.muted, opacity: 1 }),
-          histogram(TOKENS, {
-            ...barBins(TOKENS, r.accepted, 0.4),
-            name: 'accepted min(p, q)',
-            colour: tk.tab0,
-            opacity: 1,
-          }),
+          columns([{ x: TOKENS, height: r.p, width: 0.8, name: 'target p', colour: tk.muted, opacity: 1 }]),
+          columns([
+            { x: TOKENS, height: r.accepted, width: 0.8, name: 'accepted min(p, q)', colour: tk.tab0, opacity: 1 },
+          ]),
           points([{ name: 'draft q', x: TOKENS, y: r.q, colour: tk.tab1, size: 8 }]),
         ],
         {

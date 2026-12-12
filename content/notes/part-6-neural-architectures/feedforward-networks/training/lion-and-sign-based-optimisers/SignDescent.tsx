@@ -11,11 +11,12 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { decades, useHeldRange } from '../_shared/heldAxes'
+import { decades } from '../_shared/heldAxes'
 import { SURFACES, type SurfaceId, type Vec } from '../_shared/optimisers'
 import { runSignFamily, SIGN_FAMILY } from '../_shared/sign-optimisers'
 

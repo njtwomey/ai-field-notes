@@ -3,7 +3,8 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { CHINCHILLA_REFIT, fitLossLaw, lawLoss, powerOfTen, syntheticRuns, type LossLaw } from '../_shared/scaling-laws'
+import { fitScalingLaw, type ScalingLaw, scalingLawLoss } from 'omai-engine/stats'
+import { CHINCHILLA_REFIT, powerOfTen, syntheticRuns } from '../_shared/scaling-laws'
 
 /** Model sizes of the small runs, and the held-out run ten times larger than the largest. */
 const SIZES = [2e7, 5e7, 1e8, 2e8, 5e8]
@@ -13,9 +14,9 @@ const HELD_RATIO = 20
 /** Tokens per parameter along each drawn curve, from 1 to 100. */
 const CURVE = Array.from({ length: 41 }, (_, i) => 10 ** (i / 20))
 
-const curveOf = (law: LossLaw, n: number) => ({
+const curveOf = (law: ScalingLaw, n: number) => ({
   x: CURVE.map((r) => 6 * n * r * n),
-  y: CURVE.map((r) => lawLoss(law, n, r * n)),
+  y: CURVE.map((r) => scalingLawLoss(law, n, r * n)),
 })
 
 /** A loss law fitted to synthetic runs of small models, extrapolated to a run ten times larger. */
@@ -36,8 +37,8 @@ export function ScalingLawFit() {
   )
   const inFit = useMemo(() => runs.filter((r) => r.n <= largest), [runs, largest])
   const outOfFit = useMemo(() => runs.filter((r) => r.n > largest), [runs, largest])
-  const fitted = useMemo(() => fitLossLaw(inFit, { irreducible: values.irreducible }), [inFit, values.irreducible])
-  const predicted = lawLoss(fitted, held.n, held.d)
+  const fitted = useMemo(() => fitScalingLaw(inFit, { irreducible: values.irreducible }), [inFit, values.irreducible])
+  const predicted = scalingLawLoss(fitted, held.n, held.d)
 
   const curves = useMemo(() => {
     const fittedCurves = used.map((n) => curveOf(fitted, n))

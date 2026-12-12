@@ -12,11 +12,14 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import palette from '@design/palette.json'
 import { contentStage } from '@/workers/stage'
-import { fitRange, slotColour, useHeldRange } from '../../../_shared/axis-helpers'
+import { slotColour } from '../../../_shared/axis-helpers'
 import type { DbnInput, DbnRun } from './dbn.stage'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
@@ -44,15 +47,6 @@ const ARCHITECTURES = [
   { value: '32-16', label: '32 → 16', layers: [32, 16] },
   { value: '24', label: '24 (single RBM)', layers: [24] },
 ]
-
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 function useLastResult<R>(result: R | undefined): R | undefined {
   const [held, setHeld] = useState<R | undefined>(result)
@@ -90,7 +84,7 @@ export function DbnExplorer() {
     () => ({ layers: selectedArch.layers, epochs, flip, labelsPerClass }),
     [selectedArch, epochs, flip, labelsPerClass],
   )
-  const settled = useSettled(latest)
+  const settled = useSettled(latest, 250)
   const stages = useMemo(
     () => [
       contentStage<undefined, DbnRun>({
@@ -185,7 +179,9 @@ export function DbnExplorer() {
   )
   const buildFields = useCallback(
     (fig: Figure) =>
-      fieldLayer && fields ? imageChart(fig, fieldLayer, fields.x.length, fields.y.length) : cartesian([], { figure: fig }),
+      fieldLayer && fields
+        ? imageChart(fig, fieldLayer, fields.x.length, fields.y.length)
+        : cartesian([], { figure: fig }),
     [fieldLayer, fields],
   )
   const buildSamples = useCallback(
@@ -277,9 +273,7 @@ export function DbnExplorer() {
             />
             <Player
               controller={pb}
-              stamp={(i) =>
-                training ?? (shots[i] ? 'L' + (shots[i].layer + 1) + ' ep ' + shots[i].epoch : 'L1 ep 0')
-              }
+              stamp={(i) => training ?? (shots[i] ? 'L' + (shots[i].layer + 1) + ' ep ' + shots[i].epoch : 'L1 ep 0')}
             />
           </ControlPanel>
         </div>
@@ -287,7 +281,8 @@ export function DbnExplorer() {
       readouts={[
         {
           label: 'Checkpoint',
-          value: training ?? (shot ? 'Layer ' + (shot.layer + 1) + ' of ' + sizes.length + ', epoch ' + shot.epoch : '—'),
+          value:
+            training ?? (shot ? 'Layer ' + (shot.layer + 1) + ' of ' + sizes.length + ', epoch ' + shot.epoch : '—'),
         },
         {
           label: 'Test accuracy (DBN init · Random init)',
@@ -302,7 +297,11 @@ export function DbnExplorer() {
           <ResponsiveChart className="min-w-0" aspect={1.5} build={buildError} />
         </Panel>
         <Panel title="Layer 1 receptive fields">
-          <div role="img" aria-label="Weights of each layer-1 hidden unit as 5 by 7 images" className="flex min-h-0 flex-1 items-center">
+          <div
+            role="img"
+            aria-label="Weights of each layer-1 hidden unit as 5 by 7 images"
+            className="flex min-h-0 flex-1 items-center"
+          >
             <ResponsiveChart className="w-full min-w-0" aspect={fieldsAspect} build={buildFields} />
           </div>
         </Panel>

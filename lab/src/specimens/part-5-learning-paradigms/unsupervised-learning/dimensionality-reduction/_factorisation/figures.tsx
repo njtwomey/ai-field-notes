@@ -4,7 +4,7 @@
  * (`omai-engine/decomposition`). The data come from ./synthetic (engine draws); the page only aligns recovered
  * components with the true ones for display.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import {
   factorAnalysis,
   fastIca,
@@ -32,9 +32,11 @@ import {
   useParams,
   useTokens,
   type PlaybackController,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cocktailParty, latentFactorModel, latentFactors, strokeGlyphs } from './synthetic'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
@@ -55,16 +57,6 @@ function fitRange(values: readonly number[]): [number, number] {
   const hi = Math.max(...finite)
   const pad = hi > lo ? 0.05 * (hi - lo) : 1
   return [lo - pad, hi + pad]
-}
-
-/** The value once it has stopped changing for `ms` (aifn's compute-on-release). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** A player over a run of `count` steps that opens on the last step and goes there again whenever `key` changes. */
@@ -103,16 +95,6 @@ function align(estimates: number[][], truth: number[][]) {
 
 const SOURCE_NAMES = ['sine', 'square wave', 'sawtooth']
 
-/** Readouts under a small heading. */
-function ReadoutGroup(props: { title: string; items: readonly { label: string; value: string }[] }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="text-xs font-medium text-muted-foreground">{props.title}</div>
-      <Readouts items={props.items} />
-    </div>
-  )
-}
-
 // ── 1 · Cocktail party ───────────────────────────────────────────────────────────────────────────────────────────────
 
 export function CocktailPartySpecimen() {
@@ -120,7 +102,7 @@ export function CocktailPartySpecimen() {
   const { values: v, set } = useParams({ n: 400, noise: 0, seed: 0, iterations: 30 })
   const { n, noise, seed, iterations } = v
   const runKey = `${n}-${noise}-${seed}-${iterations}`
-  const settledKey = useSettled(runKey)
+  const settledKey = useSettled(runKey, 250)
   const stale = settledKey !== runKey
   const run = useMemo(() => {
     const [sn, snoise, sseed, sits] = settledKey.split('-').map(Number)
@@ -304,19 +286,25 @@ export function CocktailPartySpecimen() {
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.6} build={buildMics} />
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.6} build={buildIca} />
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.6} build={buildPca} />
-        <div className="flex flex-wrap gap-x-8 gap-y-2">
-          <ReadoutGroup
-            title={`FastICA after ${at} iteration${at === 1 ? '' : 's'}`}
-            items={[
-              ...now.aligned.map((a) => ({ label: `|corr| with the ${SOURCE_NAMES[a.source]}`, value: fmt(a.r) })),
-              { label: 'max | |⟨wᵢ, wᵢ′⟩| − 1 |', value: fmt(now.change, 2) },
-            ]}
-          />
-          <ReadoutGroup
-            title="PCA"
-            items={run.principal.map((a) => ({ label: `|corr| with the ${SOURCE_NAMES[a.source]}`, value: fmt(a.r) }))}
-          />
-        </div>
+        <Readouts
+          items={[
+            ...now.aligned.map((a) => ({
+              label: `|corr| with the ${SOURCE_NAMES[a.source]}`,
+              value: fmt(a.r),
+              group: `FastICA after ${at} iteration${at === 1 ? '' : 's'}`,
+            })),
+            {
+              label: 'max | |⟨wᵢ, wᵢ′⟩| − 1 |',
+              value: fmt(now.change, 2),
+              group: `FastICA after ${at} iteration${at === 1 ? '' : 's'}`,
+            },
+            ...run.principal.map((a) => ({
+              label: `|corr| with the ${SOURCE_NAMES[a.source]}`,
+              value: fmt(a.r),
+              group: 'PCA',
+            })),
+          ]}
+        />
       </div>
     </FigureFrame>
   )
@@ -398,7 +386,7 @@ export function NmfGlyphsSpecimen() {
     sweeps: 200,
   })
   const runKey = JSON.stringify([v.n, v.p, v.noise, v.seed, v.solver, v.rank, v.sweeps])
-  const settledKey = useSettled(runKey)
+  const settledKey = useSettled(runKey, 250)
   const stale = settledKey !== runKey
   const run = useMemo(() => {
     const [n, p, noise, seed, solverKey, rank, sweeps] = JSON.parse(settledKey) as [
@@ -618,7 +606,7 @@ export function FactorAnalysisSpecimen() {
   const { values: v, set } = useParams({ n: 400, spread: 2, seed: 0, iterations: 100 })
   const { n, spread, seed, iterations } = v
   const runKey = `${n}-${spread}-${seed}-${iterations}`
-  const settledKey = useSettled(runKey)
+  const settledKey = useSettled(runKey, 250)
   const stale = settledKey !== runKey
   const run = useMemo(() => {
     const [sn, sspread, sseed, sits] = settledKey.split('-').map(Number)
@@ -769,13 +757,12 @@ export function FactorAnalysisSpecimen() {
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.6} build={buildNoise} />
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.6} build={buildCommunality} />
         <ResponsiveChart aspect={720 / 180} narrowAspect={1.6} build={buildLl} />
-        <ReadoutGroup
-          title={`EM iteration ${now.t}`}
+        <Readouts
           items={[
             { label: 'FA log-likelihood per row', value: fmt(now.ll, 5) },
             { label: 'PPCA (closed form)', value: fmt(run.ppcaLl, 5) },
             { label: 'PPCA shared σ²', value: fmt(run.ppcaNoise) },
-          ]}
+          ].map((r) => ({ ...r, group: `EM iteration ${now.t}` }))}
         />
       </div>
     </FigureFrame>

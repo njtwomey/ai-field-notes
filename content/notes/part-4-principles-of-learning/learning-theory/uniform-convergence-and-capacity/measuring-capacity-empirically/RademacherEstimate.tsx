@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { conceptClasses, empiricalRademacher, rademacherBoundFinite } from 'omai-engine/learn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { arange, cumsum, div, toArray, toFlat } from 'omai-engine/tensor'
@@ -13,6 +13,7 @@ import {
   Select,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -57,16 +58,6 @@ const FAMILIES: { value: Family; label: string }[] = [
   { value: 'rectangles', label: 'axis-aligned rectangles (VC 4)' },
 ]
 const IN_SQUARE = inBox([0.02, 0.98], [0.02, 0.98])
-
-/** The value, once it has stopped changing for `ms`: the estimate runs when a drag or a field settles. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /**
  * A Monte Carlo estimate of the empirical Rademacher complexity of a class's projection on a sample the reader can

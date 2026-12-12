@@ -2,9 +2,17 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
+import { fitRange } from 'omai-render/figure'
 import { scoreMatrix, type Scheme } from '../_shared/position-scores'
 
 const M1 = 256
@@ -65,8 +73,8 @@ export function PositionExplorer() {
     return { a, b, gap, z, lo, hi: hi > lo ? hi : lo + 1 }
   }, [scheme, m2, slope, causal])
 
-  const xRange = useHeldRange(fitRange(DISTANCES))
-  const yRange = useHeldRange(fitRange([...r.a, ...r.b]))
+  const xRange = useHeldRange(fitRange(DISTANCES, [0, 1], 0.02))
+  const yRange = useHeldRange(fitRange([...r.a, ...r.b], [0, 1], 0.02))
   const curves = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -145,8 +153,8 @@ export function PositionExplorer() {
       ]}
     >
       <div className="flex flex-col gap-2">
-        <ResponsiveChart aspect={plotAspect(260)} narrowAspect={1.4} build={curves} />
-        <ResponsiveChart aspect={plotAspect(320)} narrowAspect={1.1} build={matrix} />
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.4} build={curves} />
+        <ResponsiveChart aspect={720 / 320} narrowAspect={1.1} build={matrix} />
       </div>
     </FigureFrame>
   )

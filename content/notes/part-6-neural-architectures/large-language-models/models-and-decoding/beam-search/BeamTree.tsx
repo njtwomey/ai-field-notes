@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, lines, points, type Layer } from 'omai-render/charts'
+import { cartesian, lines, points, segments, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { segmentCurve } from '../../../_shared/axis-helpers'
 import { beamTrace, greedyPath, lengthPenalty, MAX_STEPS, TOKENS } from '../_shared/beam-example'
 
 const LOW = -7
@@ -60,11 +59,9 @@ export function BeamTree() {
   const build = useCallback(
     (fig: Figure) => {
       const layers: Layer[] = [
-        lines([
-          { name: 'pruned', ...segmentCurve(view.prunedEdges), colour: t.muted, width: 1, dash: 'dashed' },
-          { name: 'kept', ...segmentCurve(view.keptEdges), colour: t.tab0, width: 1.5 },
-          { name: 'greedy decoding', x: greedy.x, y: greedy.y, colour: t.tab2, width: 2, dash: 'dashed' },
-        ]),
+        segments(view.prunedEdges, { name: 'pruned', colour: t.muted, width: 1, dash: 'dashed' }),
+        segments(view.keptEdges, { name: 'kept', colour: t.tab0, width: 1.5 }),
+        lines([{ name: 'greedy decoding', x: greedy.x, y: greedy.y, colour: t.tab2, width: 2, dash: 'dashed' }]),
       ]
       if (view.bestPath.length)
         layers.push(

@@ -5,31 +5,23 @@
  * CycleGAN pair between two unpaired point clouds, and the WGAN critic with its Lipschitz constraint switched between a
  * gradient penalty, spectral normalisation and none. Each run returns plain arrays for the stage worker.
  *
- * `ganAlgorithm` covers the unconditional game with the WGAN-GP penalty only. The R1 penalty, class labels and the
- * cycle pair are composed here on `alternatingAlgorithm` and stand in for the missing `ganAlgorithm` options listed in
- * OMAI_ENGINE_GAPS.md (generative-adversarial-networks-1).
+ * The games are the engine's: `ganAlgorithm` (with `r1` and with `classes` and `conditioning`), `cycleGanAlgorithm` and
+ * `criticAlgorithm`. This module chooses the networks, the data and what each checkpoint measures.
  */
 import { generate } from 'omai-engine/data'
 import { gaussianRing } from 'omai-engine/datasets'
 import { grad } from 'omai-engine/autodiff'
 import {
-  crossEntropy,
-  discriminatorLoss,
-  type GanObjective,
-  generatorLoss,
-  gradientPenalty,
-  r1Penalty,
-} from 'omai-engine/losses'
-import {
-  alternatingAlgorithm,
   type AlternatingState,
+  criticAlgorithm,
+  cycleGanAlgorithm,
+  ganAlgorithm,
   LeakyReLU,
   Linear,
   type Module,
   mlp,
   modeCoverage,
   type Params,
-  type PlayerScope,
   ReLU,
   Sequential,
   SpectralNorm,
@@ -80,9 +72,6 @@ function generatorNet(inputs: number, key: Key): Module<Value, Value> {
   return mlp([inputs, HIDDEN, HIDDEN, 2], { activation: () => new ReLU(), key })
 }
 
-/** The first column of a `[N, k]` output as `[N]`. */
-const first = (v: Value): Value => sum(sliceAxis(v, 1, 0, 1), 1)
-
 /** Apply a player's module in evaluation mode with the buffers of the run (spectral normalisation's power-iteration vectors). */
 function evaluate(module: Module<Value, Value>, state: AlternatingState, name: string, x: Value): Value {
   const buffers = state.buffers[name]
@@ -104,18 +93,18 @@ function checkpointRounds(steps: number, count: number): Set<number> {
  * Run an alternating algorithm and take a checkpoint at round 0 and every `1 / count` of the run (twenty by default);
  * the loop stops after `steps` rounds.
  */
-function runWithCheckpoints<K extends string, C>(
-  alg: Algorithm<AlternatingState, K>,
+function runWithCheckpoints<S extends AlternatingState, K extends string, C>(
+  alg: Algorithm<S, K>,
   steps: number,
   key: Key,
-  checkpoint: (state: AlternatingState) => C,
+  checkpoint: (state: S) => C,
   progress: (fraction: number) => void,
   count = CHECKPOINTS,
 ): { checkpoints: C[]; losses: Record<string, number[]> } {
   const at = checkpointRounds(steps, count)
   const checkpoints: C[] = []
   const losses: Record<string, number[]> = {}
-  const wrapped: Algorithm<AlternatingState, K> = {
+  const wrapped: Algorithm<S, K> = {
     ...alg,
     init: (k) => {
       const s = alg.init(k)
@@ -135,6 +124,9 @@ function runWithCheckpoints<K extends string, C>(
   runAlgorithm(wrapped, { maxSteps: steps, key })
   return { checkpoints, losses }
 }
+
+/** Rows of a data set drawn at random, for `sampleReal`. */
+const draw = (x: Value) => (n: number, k: Key) => take(x, randint(k, [n], 0, x.shape[0] ?? 1), 0)
 
 /** Gaussian modes on a ring of radius 2 with spread 0.1 (400 points), their labels and their centres. */
 function ring(modes: number, seed: number) {
@@ -184,41 +176,22 @@ export interface StabiliserResult {
 /** Train a GAN on the eight-Gaussian ring with the chosen stabilisers and score mode coverage at each checkpoint. */
 export function stabiliserRun(input: StabiliserInput, progress: (fraction: number) => void): StabiliserResult {
   const { x, centres } = ring(8, 0)
-  const n = x.shape[0] ?? 400
   const key = (...path: (string | number)[]) => keyFromPath(0, 'gan-stabilisers', input.seed, ...path)
   const generator = generatorNet(LATENT, key('generator'))
   const discriminator = discriminatorNet(2, 1, input.spectral, key('discriminator'))
-  const objective: GanObjective = input.objective
-  type Batch = { real: Value; z: Value }
-  const alg = alternatingAlgorithm<Batch, 'generator' | 'discriminator'>({
-    name: 'stabilised-gan',
-    players: [
-      {
-        name: 'discriminator',
-        module: discriminator,
-        optimizer: adam({ learningRate: input.generatorRate * input.ratio, b1: 0.5 }),
-        loss: (own, all, batch, scope: PlayerScope) => {
-          const fake = scope.apply('generator', all['generator'] as Params, batch.z)
-          const critic = (v: Value) => first(scope.apply('discriminator', own, v))
-          const adv = discriminatorLoss(critic(batch.real), critic(fake), { objective })
-          return input.r1 > 0 ? add(adv, r1Penalty(critic, batch.real, { gamma: input.r1 })) : adv
-        },
-      },
-      {
-        name: 'generator',
-        module: generator,
-        optimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
-        loss: (own, all, batch, scope: PlayerScope) => {
-          const fake = scope.apply('generator', own, batch.z)
-          return generatorLoss(first(scope.apply('discriminator', all['discriminator'] as Params, fake)), { objective })
-        },
-      },
-    ],
-    batch: (k) => {
-      const [a, b] = split(k, 2)
-      return { real: take(x, randint(a as Key, [BATCH], 0, n), 0), z: normal(b as Key, [BATCH, LATENT]) }
-    },
+  const alg = ganAlgorithm({
+    generator,
+    discriminator,
+    generatorOptimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
+    discriminatorOptimizer: adam({ learningRate: input.generatorRate * input.ratio, b1: 0.5 }),
+    noiseDim: LATENT,
+    sampleReal: draw(x),
+    batchSize: BATCH,
     rounds: input.steps,
+    objective: input.objective,
+    r1: input.r1,
+    // The checkpoints measure the run; the engine's per-round tracking is not needed.
+    trackEvery: input.steps + 1,
   })
   const shownZ = normal(key('shown'), [SHOWN, LATENT])
   const { checkpoints, losses } = runWithCheckpoints(
@@ -276,72 +249,47 @@ const CLASSES = 3
 
 /**
  * Train a class-conditional GAN on six Gaussian modes on a ring, mode j labelled j mod 3 (each class owns two opposite
- * modes). The generator always takes [z, onehot(y)] (zeros for 'none'); the discriminator outputs 1 + K numbers
- * from [x, c], where c is onehot(y) for 'concatenate' and zeros otherwise. Its logit is output 0 ('none',
- * 'concatenate', 'auxiliary') or output 0 plus output 1 + y ('projection'); 'auxiliary' adds the cross-entropy of
- * outputs 1..K against the label for real and generated points (AC-GAN).
+ * modes), with the engine's `ganAlgorithm`. 'none' trains an unconditional GAN. The discriminator's logit is output 0
+ * ('concatenate', with the label appended to its input, and 'auxiliary') or output 0 plus output 1 + y ('projection');
+ * 'auxiliary' adds the cross-entropy of outputs 1..K against the label for real and generated points (AC-GAN).
  */
 export function conditionalRun(input: ConditionalInput, progress: (fraction: number) => void): ConditionalResult {
   const { x, y, centres } = ring(6, 1)
   const labels = y.map((v) => v % CLASSES)
   const yTensor = tensor(labels)
-  const n = labels.length
   const key = (...path: (string | number)[]) => keyFromPath(0, 'gan-conditional', input.seed, ...path)
-  const generator = generatorNet(LATENT + CLASSES, key('generator'))
-  const discriminator = discriminatorNet(2 + CLASSES, 1 + CLASSES, false, key('discriminator'))
   const mode = input.conditioning
-  const code = (labs: Value): Value => (mode === 'none' ? mul(oneHot(labs, CLASSES), 0) : oneHot(labs, CLASSES))
-  const discriminatorCode = (labs: Value): Value =>
-    mode === 'concatenate' ? oneHot(labs, CLASSES) : mul(oneHot(labs, CLASSES), 0)
-  type Batch = { real: Value; realY: Value; z: Value; fakeY: Value }
-  const outputs = (scope: PlayerScope, params: Params, points: Value, labs: Value) =>
-    scope.apply('discriminator', params, concat([points, discriminatorCode(labs)], 1))
-  const logit = (out: Value, labs: Value): Value =>
-    mode === 'projection'
-      ? add(first(out), sum(mul(sliceAxis(out, 1, 1, 1 + CLASSES), oneHot(labs, CLASSES)), 1))
-      : first(out)
-  const classLoss = (out: Value, labs: Value): Value => crossEntropy(sliceAxis(out, 1, 1, 1 + CLASSES), labs)
-  const fakeOf = (scope: PlayerScope, params: Params, batch: Batch) =>
-    scope.apply('generator', params, concat([batch.z, code(batch.fakeY)], 1))
-  const alg = alternatingAlgorithm<Batch, 'generator' | 'discriminator'>({
-    name: 'conditional-gan',
-    players: [
-      {
-        name: 'discriminator',
-        module: discriminator,
-        optimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
-        loss: (own, all, batch, scope) => {
-          const fake = fakeOf(scope, all['generator'] as Params, batch)
-          const outReal = outputs(scope, own, batch.real, batch.realY)
-          const outFake = outputs(scope, own, fake, batch.fakeY)
-          const adv = discriminatorLoss(logit(outReal, batch.realY), logit(outFake, batch.fakeY))
-          if (mode !== 'auxiliary') return adv
-          return add(adv, add(classLoss(outReal, batch.realY), classLoss(outFake, batch.fakeY)))
-        },
-      },
-      {
-        name: 'generator',
-        module: generator,
-        optimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
-        loss: (own, all, batch, scope) => {
-          const fake = fakeOf(scope, own, batch)
-          const out = outputs(scope, all['discriminator'] as Params, fake, batch.fakeY)
-          const adv = generatorLoss(logit(out, batch.fakeY))
-          return mode === 'auxiliary' ? add(adv, classLoss(out, batch.fakeY)) : adv
-        },
-      },
-    ],
-    batch: (k) => {
-      const [a, b, c] = split(k, 3) as Key[]
-      const idx = randint(a, [BATCH], 0, n)
-      return {
-        real: take(x, idx, 0),
-        realY: take(yTensor, idx, 0),
-        z: normal(b, [BATCH, LATENT]),
-        fakeY: randint(c, [BATCH], 0, CLASSES),
-      }
+  const labelled = mode !== 'none'
+  // With a label the generator takes [z, onehot(y)]; 'concatenate' feeds [x, onehot(y)] to the discriminator, and
+  // 'projection' and 'auxiliary' read 1 + K outputs from x alone.
+  const generator = generatorNet(labelled ? LATENT + CLASSES : LATENT, key('generator'))
+  const discriminator = discriminatorNet(
+    mode === 'concatenate' ? 2 + CLASSES : 2,
+    mode === 'projection' || mode === 'auxiliary' ? 1 + CLASSES : 1,
+    false,
+    key('discriminator'),
+  )
+  const alg = ganAlgorithm({
+    generator,
+    discriminator,
+    generatorOptimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
+    discriminatorOptimizer: adam({ learningRate: input.generatorRate, b1: 0.5 }),
+    noiseDim: LATENT,
+    sampleReal: (count, k) => {
+      const idx = randint(k, [count], 0, labels.length)
+      return { x: take(x, idx, 0), y: take(yTensor, idx, 0) }
     },
+    batchSize: BATCH,
     rounds: input.steps,
+    objective: 'non-saturating',
+    trackEvery: input.steps + 1,
+    ...(labelled
+      ? {
+          classes: CLASSES,
+          conditioning: mode as Exclude<Conditioning, 'none'>,
+          sampleLabels: (count: number, k: Key) => randint(k, [count], 0, CLASSES),
+        }
+      : {}),
   })
   const perClass = 80
   const shownZ = normal(key('shown'), [perClass, LATENT])
@@ -356,7 +304,8 @@ export function conditionalRun(input: ConditionalInput, progress: (fraction: num
       const modesHit: number[] = []
       for (let k = 0; k < CLASSES; k++) {
         const labs = tensor(Array.from({ length: perClass }, () => k))
-        const pts = rows(evaluate(generator, s, 'generator', concat([shownZ, code(labs)], 1)))
+        const noise = labelled ? concat([shownZ, oneHot(labs, CLASSES)], 1) : shownZ
+        const pts = rows(evaluate(generator, s, 'generator', noise))
         samples.push(pts)
         const near = (c: number[]) => pts.filter((p) => Math.hypot(p[0]! - c[0]!, p[1]! - c[1]!) < 0.3).length
         const counts = classCentres[k]!.map(near)
@@ -422,91 +371,34 @@ function domainB(k: Key, n: number): number[][] {
 
 /**
  * Train CycleGAN's two generators (G: A to B, F: B to A) and two least-squares discriminators on unpaired samples of
- * a bar and an arc. Each generator minimises its adversarial loss plus cycle times the summed L1 cycle errors
- * |F(G(a)) - a| + |G(F(b)) - b| (Zhu et al., 2017).
+ * a bar and an arc with the engine's `cycleGanAlgorithm`. Each generator minimises its adversarial loss plus cycle
+ * times the summed L1 cycle errors |F(G(a)) - a| + |G(F(b)) - b| (Zhu et al., 2017).
  */
 export function cycleRun(input: CycleInput, progress: (fraction: number) => void): CycleResult {
   const key = (...path: (string | number)[]) => keyFromPath(0, 'gan-cycle', input.seed, ...path)
   const A = domainA(keyFromPath(0, 'gan-cycle-data', 0), 300)
   const B = tensor(domainB(keyFromPath(0, 'gan-cycle-data', 1), 300))
-  const n = 300
-  const objective: GanObjective = 'least-squares'
   const nets = {
-    gab: generatorNet(2, key('gab')),
-    gba: generatorNet(2, key('gba')),
-    da: discriminatorNet(2, 1, false, key('da')),
-    db: discriminatorNet(2, 1, false, key('db')),
+    generatorAB: generatorNet(2, key('gab')),
+    generatorBA: generatorNet(2, key('gba')),
+    discriminatorA: discriminatorNet(2, 1, false, key('da')),
+    discriminatorB: discriminatorNet(2, 1, false, key('db')),
   }
-  type Name = keyof typeof nets
-  type Batch = { a: Value; b: Value }
-  const l1 = (u: Value, v: Value) => mean(sum(abs(sub(u, v)), 1))
-  const generatorLossOf = (
-    self: 'gab' | 'gba',
-    own: Params,
-    all: Readonly<Record<string, Params>>,
-    batch: Batch,
-    scope: PlayerScope,
-  ) => {
-    const gab = self === 'gab' ? own : (all['gab'] as Params)
-    const gba = self === 'gba' ? own : (all['gba'] as Params)
-    const fakeB = scope.apply('gab', gab, batch.a)
-    const fakeA = scope.apply('gba', gba, batch.b)
-    const adv =
-      self === 'gab'
-        ? generatorLoss(first(scope.apply('db', all['db'] as Params, fakeB)), { objective })
-        : generatorLoss(first(scope.apply('da', all['da'] as Params, fakeA)), { objective })
-    if (input.cycle <= 0) return adv
-    const cyc = add(l1(scope.apply('gba', gba, fakeB), batch.a), l1(scope.apply('gab', gab, fakeA), batch.b))
-    return add(adv, mul(cyc, input.cycle))
-  }
-  const discriminatorLossOf = (
-    self: 'da' | 'db',
-    own: Params,
-    all: Readonly<Record<string, Params>>,
-    batch: Batch,
-    scope: PlayerScope,
-  ) => {
-    const real = self === 'da' ? batch.a : batch.b
-    const fake =
-      self === 'da'
-        ? scope.apply('gba', all['gba'] as Params, batch.b)
-        : scope.apply('gab', all['gab'] as Params, batch.a)
-    return discriminatorLoss(first(scope.apply(self, own, real)), first(scope.apply(self, own, fake)), { objective })
-  }
-  const opt = () => adam({ learningRate: input.generatorRate, b1: 0.5 })
-  const alg = alternatingAlgorithm<Batch, Name>({
-    name: 'cycle-gan',
-    players: [
-      {
-        name: 'da',
-        module: nets.da,
-        optimizer: opt(),
-        loss: (own, all, batch, scope) => discriminatorLossOf('da', own, all, batch, scope),
-      },
-      {
-        name: 'db',
-        module: nets.db,
-        optimizer: opt(),
-        loss: (own, all, batch, scope) => discriminatorLossOf('db', own, all, batch, scope),
-      },
-      {
-        name: 'gab',
-        module: nets.gab,
-        optimizer: opt(),
-        loss: (own, all, batch, scope) => generatorLossOf('gab', own, all, batch, scope),
-      },
-      {
-        name: 'gba',
-        module: nets.gba,
-        optimizer: opt(),
-        loss: (own, all, batch, scope) => generatorLossOf('gba', own, all, batch, scope),
-      },
-    ],
-    batch: (k) => {
-      const [a, b] = split(k, 2) as Key[]
-      return { a: take(A, randint(a, [BATCH], 0, n), 0), b: take(B, randint(b, [BATCH], 0, n), 0) }
+  const alg = cycleGanAlgorithm({
+    ...nets,
+    sampleA: draw(A),
+    sampleB: draw(B),
+    optimizers: {
+      generator: adam({ learningRate: input.generatorRate, b1: 0.5 }),
+      discriminator: adam({ learningRate: input.generatorRate, b1: 0.5 }),
     },
+    batchSize: BATCH,
     rounds: input.steps,
+    cycleWeight: input.cycle,
+    objective: 'least-squares',
+    // The discriminators see the current translations only, without CycleGAN's replay pool of 50.
+    historySize: 0,
+    trackEvery: input.steps + 1,
   })
   const shown = sliceAxis(A, 0, 0, 150)
   const marked = tensor([-0.9, -0.45, 0, 0.45, 0.9].map((u) => [u, -1.5]))
@@ -515,13 +407,13 @@ export function cycleRun(input: CycleInput, progress: (fraction: number) => void
     input.steps,
     key('run'),
     (s) => {
-      const translated = evaluate(nets.gab, s, 'gab', shown)
-      const back = evaluate(nets.gba, s, 'gba', translated)
-      const markedImage = evaluate(nets.gab, s, 'gab', marked)
+      const translated = evaluate(nets.generatorAB, s, 'generatorAB', shown)
+      const back = evaluate(nets.generatorBA, s, 'generatorBA', translated)
+      const markedImage = evaluate(nets.generatorAB, s, 'generatorAB', marked)
       return {
         step: s.round,
         translated: rows(translated),
-        roundTrip: rows(evaluate(nets.gba, s, 'gba', markedImage)),
+        roundTrip: rows(evaluate(nets.generatorBA, s, 'generatorBA', markedImage)),
         markedImage: rows(markedImage),
         cycleError: toFlat(mean(sum(abs(sub(back, shown)), 1)))[0] ?? Number.NaN,
       }
@@ -568,10 +460,9 @@ const GRID = 28
 const EVAL = 100
 
 /**
- * Fit a WGAN critic (`discriminatorLoss` with the Wasserstein objective) to separate the eight-Gaussian ring from a
- * fixed Gaussian cloud (spread 0.4) at `centre`, with the Lipschitz constraint enforced by the WGAN-GP penalty
- * (`gradientPenalty`, weight 10), by spectral normalisation of every layer, or not at all. Compares the critic's
- * estimate with the exact W1 from `emd`.
+ * Fit a WGAN critic (the engine's `criticAlgorithm`) to separate the eight-Gaussian ring from a fixed Gaussian cloud
+ * (spread 0.4) at `centre`, with the Lipschitz constraint enforced by the WGAN-GP penalty (weight 10), by spectral
+ * normalisation of every layer, or not at all. Compares the critic's estimate with the exact W1 from `emd`.
  */
 export function criticFit(input: CriticInput, progress: (fraction: number) => void): CriticResult {
   const { x } = ring(8, 0)
@@ -579,27 +470,14 @@ export function criticFit(input: CriticInput, progress: (fraction: number) => vo
   const key = (...path: (string | number)[]) => keyFromPath(0, 'wgan-critic', input.seed, ...path)
   const fake = add(mul(normal(keyFromPath(0, 'wgan-critic-fake', 0), [n, 2]), 0.4), tensor([[...input.centre]]))
   const critic = discriminatorNet(2, 1, input.constraint === 'spectral', key('critic'))
-  type Batch = { real: Value; fake: Value; k: Key }
-  const alg = alternatingAlgorithm<Batch, 'critic'>({
-    name: 'wgan-critic',
-    players: [
-      {
-        name: 'critic',
-        module: critic,
-        optimizer: adam({ learningRate: 0.002, b1: 0, b2: 0.9 }),
-        loss: (own, _all, batch, scope) => {
-          const f = (v: Value) => first(scope.apply('critic', own, v))
-          const adv = discriminatorLoss(f(batch.real), f(batch.fake), { objective: 'wasserstein' })
-          if (input.constraint !== 'gradient-penalty') return adv
-          return add(adv, gradientPenalty(f, batch.real, batch.fake, { weight: 10, key: batch.k }))
-        },
-      },
-    ],
-    batch: (k) => {
-      const [a, b, c] = split(k, 3) as Key[]
-      return { real: take(x, randint(a, [BATCH], 0, n), 0), fake: take(fake, randint(b, [BATCH], 0, n), 0), k: c }
-    },
-    rounds: input.steps,
+  const alg = criticAlgorithm(critic, x, fake, {
+    steps: input.steps,
+    objective: 'wasserstein',
+    gradientPenalty: input.constraint === 'gradient-penalty' ? 10 : 0,
+    optimizer: adam({ learningRate: 0.002, b1: 0, b2: 0.9 }),
+    batchSize: BATCH,
+    // The figure's own estimate below is on 100 + 100 points; the engine's (on all 400 + 400) is only taken at the end.
+    every: input.steps,
   })
   const gridX = Array.from({ length: GRID }, (_, i) => -4 + ((i + 0.5) * 8) / GRID)
   const grid = tensor(gridX.flatMap((gy) => gridX.map((gx) => [gx, gy])))

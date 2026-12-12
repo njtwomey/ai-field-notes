@@ -17,9 +17,9 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { divergingRamp, interpolateColours } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import { predict, splineVmFit, splineVmProblem } from './fit'
 

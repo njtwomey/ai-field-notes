@@ -3,16 +3,15 @@
  * `makeMultilabelClassification`: Poisson numbers of labels per row, bag-of-words features), in the stage worker.
  * The first part counts the distinct label combinations, and those seen only once, among `n` rows as the number of
  * labels grows. The second fits binary relevance, the label powerset (omai `binaryRelevance`, `labelPowerset`) and
- * RAkEL with every subset size (the `rakel` stand-in), all over multinomial naive Bayes (omai `naiveBayes`), and
+ * RAkEL with every subset size (omai `rakel` on `labelsets`), all over multinomial naive Bayes (omai `naiveBayes`), and
  * scores them on 1000 held-out rows.
  */
 import { generate } from 'omai-engine/data'
 import { makeMultilabelClassification } from 'omai-engine/datasets'
-import { binaryRelevance, labelPowerset, naiveBayes } from 'omai-engine/learn'
+import { binaryRelevance, labelPowerset, labelsets, naiveBayes, rakel } from 'omai-engine/learn'
 import { f1Score, hammingLoss, subsetAccuracy } from 'omai-engine/metrics'
-import { keyFromPath } from 'omai-engine/random'
+import { key, keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
-import { decide, labelsets, rakel } from '../_shared/reductions'
 
 export interface PowersetInput {
   /** Training rows. */
@@ -94,8 +93,8 @@ export function powersetStudy(input: PowersetInput, progress: (fraction: number)
   progress(0.4)
   const ks: MethodScore[] = []
   for (let k = 1; k <= labels; k++) {
-    const model = rakel(base, labelsets(labels, k, labels, seed * 1000 + k), train)
-    ks.push(score(decide(model.scores(test.x))))
+    const model = rakel(base(), { sets: labelsets(labels, k, labels, key(seed * 1000 + k)) }).fit(train)
+    ks.push(score(toArray(model.predict(test.x)) as number[][]))
     progress(0.4 + (0.6 * k) / labels)
   }
   return {

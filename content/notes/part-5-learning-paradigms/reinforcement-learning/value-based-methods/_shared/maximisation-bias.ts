@@ -1,14 +1,13 @@
 /**
- * The maximisation-bias MDP of Sutton and Barto (Example 6.7, Figure 6.5), as an omai environment, and a behaviour
- * policy that acts only on the actions a state has. It stands in for a missing engine environment
+ * The maximisation-bias MDP of Sutton and Barto (Example 6.7, Figure 6.5), as an omai environment, and the actions
+ * each state has (for omai `epsilonGreedy`'s `legal`). It stands in for a missing engine environment
  * (`maximisationBias`, see OMAI_ENGINE_GAPS.md).
  *
  * State A (0) has two actions: right (0) ends the episode with reward 0; left (1) moves to state B (1) with reward 0.
  * State B has `branches` actions, each of which ends the episode with a reward drawn from N(-0.1, 1). Every route
  * through B is worth -0.1, so right is the better action at A.
  */
-import { argmaxOf } from 'omai-engine/base'
-import { foldIn, type Key, normal, uniform } from 'omai-engine/random'
+import { foldIn, type Key, normal } from 'omai-engine/random'
 import type { Env } from 'omai-engine/rl'
 import { scene } from 'omai-engine/scene'
 import { discrete } from 'omai-engine/space'
@@ -52,21 +51,9 @@ export function maximisationBiasMdp(branches: number): Env<number, number, numbe
   }
 }
 
-/** The number of actions available in a state. */
-export const actionsAt = (state: number, branches: number) => (state === STATE_A ? 2 : branches)
-
-/**
- * Epsilon-greedy over the first `n` entries of a Q row, with ties among the greedy actions broken uniformly at random
- * (omai's `epsilonGreedy` takes the first maximiser).
- */
-export function epsilonGreedyAmong(row: ArrayLike<number>, n: number, epsilon: number, k: Key): number {
-  const u = uniform(k, [3]).data
-  if ((u[0] ?? 1) < epsilon) return Math.min(n - 1, Math.floor((u[1] ?? 0) * n))
-  const q = Array.from({ length: n }, (_, a) => row[a] ?? 0)
-  const best = q[argmaxOf(q)] ?? 0
-  const ties = q.flatMap((v, a) => (v === best ? [a] : []))
-  return ties[Math.min(ties.length - 1, Math.floor((u[2] ?? 0) * ties.length))] ?? 0
-}
+/** The actions available in a state: right and left at A, the `branches` actions at B. */
+export const actionsAt = (state: number, branches: number): number[] =>
+  Array.from({ length: state === STATE_A ? 2 : branches }, (_, a) => a)
 
 /** The key of step `t` of episode `e` in a run. */
 export const stepKey = (run: Key, e: number, t: number) => foldIn(foldIn(run, e), t)

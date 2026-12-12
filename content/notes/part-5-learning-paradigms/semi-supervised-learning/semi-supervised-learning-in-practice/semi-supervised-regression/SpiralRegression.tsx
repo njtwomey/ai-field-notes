@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { tensor } from 'omai-engine/tensor'
 import { fitSpiral, POINTS, spiralData, spreadLabels } from './spiral-study'
@@ -12,16 +20,6 @@ const NG = 36
 const G = Array.from({ length: NG }, (_, j) => RANGE[0] + ((j + 0.5) * (RANGE[1] - RANGE[0])) / NG)
 const GRID = tensor(G.flatMap((gy) => G.map((gx) => [gx, gy])))
 const SWEEP = [1, 10, 100, 1e3, 1e4, 1e5, 1e6]
-
-/** The value once it has stopped changing for `ms` (the γ_I sweep reruns once the controls settle). */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /**
  * Semi-supervised regression on a spiral: kernel ridge regression on the labelled points against Laplacian

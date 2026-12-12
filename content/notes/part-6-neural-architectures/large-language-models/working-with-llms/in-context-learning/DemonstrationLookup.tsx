@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -11,7 +11,6 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { demonstrationTrace, MAX_PAIRS, TOKEN_NAMES, TOKENS } from '../_shared/demonstration-trace'
 
 const name = (t: number): string => TOKEN_NAMES[t] ?? '?'
@@ -102,12 +101,16 @@ export function DemonstrationLookup() {
       cartesian(
         keys.length
           ? [
-              histogram(keys, {
-                ...barBins(keys, [...(step?.attention ?? [])], 0.35),
-                name: 'induction head attention',
-                colour: t.tab0,
-                opacity: 1,
-              }),
+              columns([
+                {
+                  x: keys,
+                  height: [...(step?.attention ?? [])],
+                  width: 0.7,
+                  name: 'induction head attention',
+                  colour: t.tab0,
+                  opacity: 1,
+                },
+              ]),
             ]
           : [],
         {

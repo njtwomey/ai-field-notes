@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
-import { type Figure, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 
 const T = 60
 
@@ -10,14 +18,6 @@ const WINDOWS: { value: WindowKind; label: string }[] = [
   { value: 'expanding', label: 'expanding' },
   { value: 'sliding', label: 'sliding' },
 ]
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 export function CvFolds() {
   const t = useTokens()
@@ -76,10 +76,39 @@ export function CvFolds() {
       caption={`Each row is one fold over a series of ${T} observations. The model is trained on the training points and forecasts the test points, which always lie after them. An expanding window keeps all past data; a sliding window keeps only the most recent observations, as many as the initial size. A gap between training and test data leaves out observations whose features or targets would overlap the test period. Every fold contributes one forecast at each horizon from 1 to h.`}
       controls={
         <>
-          <Choice label="training window" value={windowKind} options={WINDOWS} onChange={(v) => set({ windowKind: v })} />
-          <NumberField label="initial training size" value={initial} onChange={(v) => set({ initial: v })} min={10} max={40} step={1} integer />
-          <NumberField label="forecast horizon h" value={horizon} onChange={(v) => set({ horizon: v })} min={1} max={10} step={1} integer />
-          <NumberField label="step between origins" value={step} onChange={(v) => set({ step: v })} min={1} max={10} step={1} integer />
+          <Choice
+            label="training window"
+            value={windowKind}
+            options={WINDOWS}
+            onChange={(v) => set({ windowKind: v })}
+          />
+          <NumberField
+            label="initial training size"
+            value={initial}
+            onChange={(v) => set({ initial: v })}
+            min={10}
+            max={40}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="forecast horizon h"
+            value={horizon}
+            onChange={(v) => set({ horizon: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="step between origins"
+            value={step}
+            onChange={(v) => set({ step: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
           <NumberField label="gap" value={gap} onChange={(v) => set({ gap: v })} min={0} max={5} step={1} integer />
         </>
       }

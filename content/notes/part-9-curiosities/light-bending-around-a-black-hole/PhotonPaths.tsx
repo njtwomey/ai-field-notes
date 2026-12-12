@@ -11,7 +11,6 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups } from '../_shared/figure'
 import {
   B_CRIT,
   deflection,
@@ -103,6 +102,20 @@ export function PhotonPaths() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'b − b_c (b_c = 3√3 ≈ 5.196)', value: fmt(b - B_CRIT), group: 'the ray' },
+        { label: 'fate', value: exact.fate, group: 'the ray' },
+        { label: 'closest approach r₀', value: fmt(exact.closest), group: 'the ray' },
+        { label: 'azimuth swept, in turns', value: fmt(exact.turns), group: 'the ray' },
+        { label: 'first-integral error along the RK4 ray', value: fmt(ray.residual), group: 'the ray' },
+        { label: 'deflection α', value: `${deg(exact.alpha)} (${fmt(exact.alpha)} rad)`, group: 'deflection' },
+        {
+          label: 'weak field 4/b',
+          value: `${deg(weakDeflection(b))} (${fmt(weakDeflection(b))} rad)`,
+          group: 'deflection',
+        },
+        { label: 'strong field ln(3.4823 / (b − b_c))', value: fmt(strongDeflection(b)), group: 'deflection' },
+      ]}
       title="Photon paths past a black hole"
       width="fill"
       height="auto"
@@ -145,28 +158,6 @@ export function PhotonPaths() {
               labels={['b']}
             />
           }
-        />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'the ray',
-              items: [
-                { label: 'b − b_c (b_c = 3√3 ≈ 5.196)', value: fmt(b - B_CRIT) },
-                { label: 'fate', value: exact.fate },
-                { label: 'closest approach r₀', value: fmt(exact.closest) },
-                { label: 'azimuth swept, in turns', value: fmt(exact.turns) },
-                { label: 'first-integral error along the RK4 ray', value: fmt(ray.residual) },
-              ],
-            },
-            {
-              title: 'deflection',
-              items: [
-                { label: 'deflection α', value: `${deg(exact.alpha)} (${fmt(exact.alpha)} rad)` },
-                { label: 'weak field 4/b', value: `${deg(weakDeflection(b))} (${fmt(weakDeflection(b))} rad)` },
-                { label: 'strong field ln(3.4823 / (b − b_c))', value: fmt(strongDeflection(b)) },
-              ],
-            },
-          ]}
         />
       </div>
     </FigureFrame>

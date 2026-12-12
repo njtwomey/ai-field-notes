@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -9,12 +9,14 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtr, ndtri, normalPdf } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { bars, fitRange, useHeldRange } from '../../_shared/figure-helpers'
+import { zeroRange } from '../../_shared/figure-helpers'
 
 type Alpha = '0.01' | '0.05' | '0.1'
 
@@ -86,14 +88,31 @@ export function WinnersCurse() {
     }
   }, [draws, effect, s, exact.z])
 
-  const xRange = useHeldRange(fitRange([...r.quiet.x, ...r.loud.x].flatMap((c) => [c - r.width / 2, c + r.width / 2])))
-  const yRange = useHeldRange(fitRange([r.top * 1.05], { zero: true }))
+  const xRange = useHeldRange(
+    fitRange(
+      [...r.quiet.x, ...r.loud.x].flatMap((c) => [c - r.width / 2, c + r.width / 2]),
+      [0, 1],
+      0.04,
+    ),
+  )
+  const yRange = useHeldRange(zeroRange([r.top * 1.05]))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ x: r.quiet.x, y: r.quiet.y, width: r.width, name: 'not significant', colour: t.muted }),
-          ...bars({ x: r.loud.x, y: r.loud.y, width: r.width, name: 'significant', colour: t.tab1 }),
+          columns([
+            {
+              x: r.quiet.x,
+              height: r.quiet.y,
+              width: r.width,
+              name: 'not significant',
+              colour: t.muted,
+              opacity: 0.75,
+            },
+          ]),
+          columns([
+            { x: r.loud.x, height: r.loud.y, width: r.width, name: 'significant', colour: t.tab1, opacity: 0.75 },
+          ]),
           ...(Number.isFinite(r.sigMean)
             ? [
                 lines([

@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator } from 'omai-engine/random'
 import { add, bincount, flatten, mean, softmax, toFlat, topk } from 'omai-engine/tensor'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
 
 const TOKENS = 1024
 const EXPERTS = 8
@@ -38,7 +46,7 @@ export function ExpertLoad() {
   const tk = useTokens()
   const { values, set } = useParams({ skew: 1, k: '1' as K, cf: 1.25 })
   const r = useMemo(() => route(values.skew, Number(values.k), values.cf), [values.skew, values.k, values.cf])
-  const yRange = useHeldRange(fitRange([...r.load, r.capacity], [0, undefined]))
+  const yRange = useHeldRange([0, fitRange([0, ...r.load, r.capacity], [0, 1], 0.02)[1]])
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -102,7 +110,7 @@ export function ExpertLoad() {
         { label: 'N Σ f_i P_i', value: formatNumber(r.aux) },
       ]}
     >
-      <ResponsiveChart aspect={plotAspect()} narrowAspect={1.4} build={build} />
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>
   )
 }

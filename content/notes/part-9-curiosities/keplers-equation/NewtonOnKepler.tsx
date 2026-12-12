@@ -11,7 +11,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { meanFromEccentric, newtonIterates, stepsToConverge } from './anomalies'
 
 const fmt = (v: number) => formatNumber(v)
@@ -150,6 +150,19 @@ export function NewtonOnKepler() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...shown
+          .map((r) => ({
+            title: r.label,
+            items: [
+              { label: 'E_k', value: fmt(r.E[r.upto]) },
+              { label: '|E_k − E*|', value: fmt(Math.abs(r.E[r.upto] - root)) },
+              { label: 'steps to converge', value: r.converged >= CAP ? `more than ${CAP}` : r.converged },
+            ],
+          }))
+          .flatMap((g) => g.items.map((r) => ({ ...r, group: g.title }))),
+        { label: 'E* (radians)', value: fmt(root), group: 'root' },
+      ]}
       title="Newton's method on Kepler's equation"
       width="fill"
       height="auto"
@@ -190,19 +203,6 @@ export function NewtonOnKepler() {
             overlay={<DraggableLine axis="x" value={M} onChange={setM} min={0} max={TAU} label="M" />}
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            ...shown.map((r) => ({
-              title: r.label,
-              items: [
-                { label: 'E_k', value: fmt(r.E[r.upto]) },
-                { label: '|E_k − E*|', value: fmt(Math.abs(r.E[r.upto] - root)) },
-                { label: 'steps to converge', value: r.converged >= CAP ? `more than ${CAP}` : r.converged },
-              ],
-            })),
-            { title: 'root', items: [{ label: 'E* (radians)', value: fmt(root) }] },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

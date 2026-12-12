@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -10,13 +10,15 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { FORRESTER_KERNEL, forresterAt, forresterCurve, forresterLow } from '../../_shared/forrester'
 import { constrainedBayesianOptimisation } from '../_shared/constrainedLoop'
-import { useHeldRange } from '../_shared/held'
 
 /**
  * The constrained quantity c(λ): the low-fidelity Forrester function, 0.5 f(λ) + 10(λ − 0.5) + 5, standing in for a
@@ -35,16 +37,6 @@ const bandOf = (m: readonly number[], s: readonly number[]) => ({
   lower: m.map((v, i) => v - 2 * s[i]),
 })
 
-/** The value a while after it last changed, so the run is recomputed when the handle is let go. */
-function useSettled<T>(value: T, ms = 150): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /**
  * A constrained Bayesian optimisation run: one Gaussian process for f and one for c, expected improvement over the best
  * feasible evaluation weighted by the probability that c ≤ τ, one evaluation per step.
@@ -53,7 +45,7 @@ export function FeasibleImprovement() {
   const t = useTokens()
   const { values, set } = useParams({ tau: 3, init: 6, budget: 10, seed: 2 })
   const { init, budget, seed } = values
-  const tau = useSettled(values.tau)
+  const tau = useSettled(values.tau, 150)
   const stale = tau !== values.tau
 
   const states = useMemo(
@@ -101,7 +93,7 @@ export function FeasibleImprovement() {
     }
   }, [s, tau])
 
-  const aRange = useHeldRange([0, ...s.acquisition, ...(s.ei ?? [])], key)
+  const aRange = useHeldRange(fitRange([0, ...s.acquisition, ...(s.ei ?? [])], [0, 1], 0.05), key)
   const opacity = stale ? 0.4 : 1
   const lam = { label: 'hyperparameter λ', limits: [0, 1] as const }
 

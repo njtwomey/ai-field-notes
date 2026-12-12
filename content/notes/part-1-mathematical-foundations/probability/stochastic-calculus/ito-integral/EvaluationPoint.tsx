@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -21,14 +21,6 @@ const POINTS = [
 /** The site palette's colour of categorical slot k, from the theme tokens. */
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 type Curve = {
   name: string

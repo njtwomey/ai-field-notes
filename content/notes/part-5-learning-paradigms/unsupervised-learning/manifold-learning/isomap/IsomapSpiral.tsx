@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, points, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { classicalMds } from 'omai-engine/manifold'
 import { pearson } from 'omai-engine/stats'
-import { fitRange, segmentCurve, useHeldRange } from '../../_shared/charts'
 import { componentCount, graphDistances, neighbourGraph } from '../_shared/graphs'
 import { swissRollSample } from '../_shared/rolls'
 
@@ -38,8 +38,8 @@ export function IsomapSpiral() {
     return {
       z: z.map((v) => sign * v),
       components: componentCount(N, edges),
-      graph: segmentCurve(edges.filter(([i, j]) => !isShort(i, j)).map(([i, j]) => segment(i, j))),
-      shorts: segmentCurve(edges.filter(([i, j]) => isShort(i, j)).map(([i, j]) => segment(i, j))),
+      graph: edges.filter(([i, j]) => !isShort(i, j)).map(([i, j]) => segment(i, j)),
+      shorts: edges.filter(([i, j]) => isShort(i, j)).map(([i, j]) => segment(i, j)),
       shortCount: edges.filter(([i, j]) => isShort(i, j)).length,
       edges: edges.length,
     }
@@ -52,10 +52,8 @@ export function IsomapSpiral() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            { name: 'neighbour edges', ...fit.graph, colour: tk.muted, width: 1 },
-            ...(fit.shortCount > 0 ? [{ name: 'short circuits', ...fit.shorts, colour: tk.tab1, width: 2 }] : []),
-          ]),
+          segments(fit.graph, { name: 'neighbour edges', colour: tk.muted, width: 1 }),
+          ...(fit.shortCount > 0 ? [segments(fit.shorts, { name: 'short circuits', colour: tk.tab1, width: 2 })] : []),
           points([
             {
               name: 'points',

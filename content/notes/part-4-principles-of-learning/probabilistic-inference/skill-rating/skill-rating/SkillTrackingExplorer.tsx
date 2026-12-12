@@ -9,10 +9,9 @@ import {
   ResponsiveChart,
   Select,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '../../_shared/figure'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import {
   THURSTONE_BETA,
   focalPlayerStream,
@@ -207,6 +206,28 @@ export function SkillTrackingExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...runs
+          .map((r) => ({
+            title: r.name,
+            items: [
+              ...(path === 'step'
+                ? [
+                    { label: 'lag (games to 90%)', value: fmt(r.metrics.lag) },
+                    { label: 'overshoot', value: fmt(r.metrics.overshoot) },
+                    { label: 'noise once settled', value: fmt(r.metrics.noise) },
+                  ]
+                : []),
+              { label: path === 'step' ? 'RMSE before' : 'RMSE', value: fmt(r.metrics.rmseBefore) },
+              ...(path === 'step' ? [{ label: 'RMSE after', value: fmt(r.metrics.rmseAfter) }] : []),
+              {
+                label: '±2 SD coverage',
+                value: r.sd ? `${fmt(100 * r.metrics.coverage)}%` : 'point estimate',
+              },
+            ],
+          }))
+          .flatMap((g) => g.items.map((r) => ({ ...r, group: g.title }))),
+      ]}
       width="fill"
       height="auto"
       title="Tracking non-stationary skill: Elo, Glicko, TrueSkill, and smoothing"
@@ -329,28 +350,7 @@ export function SkillTrackingExplorer() {
         />
         <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildErrors} />
       </div>
-      <div className="mt-3">
-        <ReadoutGroups
-          groups={runs.map((r) => ({
-            title: r.name,
-            items: [
-              ...(path === 'step'
-                ? [
-                    { label: 'lag (games to 90%)', value: fmt(r.metrics.lag) },
-                    { label: 'overshoot', value: fmt(r.metrics.overshoot) },
-                    { label: 'noise once settled', value: fmt(r.metrics.noise) },
-                  ]
-                : []),
-              { label: path === 'step' ? 'RMSE before' : 'RMSE', value: fmt(r.metrics.rmseBefore) },
-              ...(path === 'step' ? [{ label: 'RMSE after', value: fmt(r.metrics.rmseAfter) }] : []),
-              {
-                label: '±2 SD coverage',
-                value: r.sd ? `${fmt(100 * r.metrics.coverage)}%` : 'point estimate',
-              },
-            ],
-          }))}
-        />
-      </div>
+      <div className="mt-3"></div>
     </FigureFrame>
   )
 }

@@ -1,12 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
-import { alongAxis, chain, DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens } from 'omai-render/react'
+import {
+  alongAxis,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  ResponsiveChart,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 import { Button } from '@/components/ui/button'
-import { useHeldRange } from '../../_shared/figure'
 import { calibrate, makeConference, scoreReviews, spearman, topK } from '../_shared/reviewers'
 
 const MU = 5

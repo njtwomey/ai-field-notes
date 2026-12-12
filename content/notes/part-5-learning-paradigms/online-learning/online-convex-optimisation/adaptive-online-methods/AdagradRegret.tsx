@@ -1,10 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, regretChart, regretRange, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, regretChart, regretRange, useLastResult } from '../_shared/figure'
 import type { AdagradInput, AdagradResult } from './adagrad.stage'
 
 /**

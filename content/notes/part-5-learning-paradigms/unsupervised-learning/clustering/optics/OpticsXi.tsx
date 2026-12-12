@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points, type Curve, type PointSet } from 'omai-render/charts'
+import { cartesian, lines, points, type Curve, type PointSet, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
@@ -10,10 +10,6 @@ import { nestedBlobs, opticsXi } from '../_shared/optics-xi'
 /** Palette slot k of the site's categorical palette. */
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8] ?? t.fg
-
-/** Bars at positions xs (width 0.8) with heights ys, as one histogram layer. */
-const barLayer = (xs: number[], ys: number[], name: string, colour: string) =>
-  histogram(xs, { bins: xs.flatMap((k) => [k - 0.4, k + 0.4]), weights: ys, name, colour, opacity: 1 })
 
 /**
  * The ξ method on a reachability plot. Top: reachability in OPTICS order, bars coloured by the innermost ξ cluster,
@@ -71,12 +67,16 @@ export function OpticsXi() {
       const bars = [...byLeaf.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([k, idx]) =>
-          barLayer(
-            idx,
-            idx.map((i) => plot.bars[i]),
-            k < 0 ? 'noise' : `cluster ${k + 1}`,
-            k < 0 ? t.muted : slotColour(t, k),
-          ),
+          columns([
+            {
+              x: idx,
+              height: idx.map((i) => plot.bars[i]),
+              width: 0.8,
+              name: k < 0 ? 'noise' : `cluster ${k + 1}`,
+              colour: k < 0 ? t.muted : slotColour(t, k),
+              opacity: 1,
+            },
+          ]),
         )
       const steepCurve = (dir: 'down' | 'up'): Curve => {
         const x: number[] = []

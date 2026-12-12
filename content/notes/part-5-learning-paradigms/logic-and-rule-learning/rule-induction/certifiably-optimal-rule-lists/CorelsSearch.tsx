@@ -1,17 +1,16 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, type PointSet, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Select,
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { corels, type CorelsNode, type NodeStatus } from '../_shared/corels-trace'
@@ -57,28 +56,6 @@ function layout(nodes: readonly CorelsNode[]): number[] {
   }
   if (nodes.length > 0) visit(0)
   return x
-}
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 type Order = 'breadth' | 'best'
@@ -229,6 +206,29 @@ export function CorelsSearch() {
   if (!s || !popped) return null
   return (
     <FigureFrame
+      readouts={[
+        { label: 'popped prefix', value: text(popped.prefix), group: `step ${t}` },
+        {
+          label: 'its bound b, its risk R',
+          value: `${formatNumber(popped.bound)}, ${Number.isFinite(popped.objective) && popped.decided <= t ? formatNumber(popped.objective) : '—'}`,
+          group: `step ${t}`,
+        },
+        { label: 'outcome', value: REASON[popped.status], group: `step ${t}` },
+        {
+          label: 'best list so far',
+          value: `${text(s.best)} (risk ${formatNumber(s.bestObjective)})`,
+          group: `step ${t}`,
+        },
+        { label: 'queue', value: s.queue, group: `step ${t}` },
+        ...Object.entries(view.counts)
+          .map(([k, v]) => ({ label: REASON[k as NodeStatus], value: v }))
+          .map((r) => ({ ...r, group: 'prefixes so far' })),
+        {
+          label: 'certified at the end',
+          value: result.certified ? `yes, after ${steps.length} steps` : 'no (node budget reached)',
+          group: 'prefixes so far',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Branch and bound over rule lists"
@@ -264,33 +264,6 @@ export function CorelsSearch() {
             build={buildRisk}
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `step ${t}`,
-              items: [
-                { label: 'popped prefix', value: text(popped.prefix) },
-                {
-                  label: 'its bound b, its risk R',
-                  value: `${formatNumber(popped.bound)}, ${Number.isFinite(popped.objective) && popped.decided <= t ? formatNumber(popped.objective) : '—'}`,
-                },
-                { label: 'outcome', value: REASON[popped.status] },
-                { label: 'best list so far', value: `${text(s.best)} (risk ${formatNumber(s.bestObjective)})` },
-                { label: 'queue', value: s.queue },
-              ],
-            },
-            {
-              title: 'prefixes so far',
-              items: [
-                ...Object.entries(view.counts).map(([k, v]) => ({ label: REASON[k as NodeStatus], value: v })),
-                {
-                  label: 'certified at the end',
-                  value: result.certified ? `yes, after ${steps.length} steps` : 'no (node budget reached)',
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

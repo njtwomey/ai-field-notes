@@ -63,8 +63,8 @@ two views that no longer share the content downstream tasks need.
 The figure tests the two shortcuts with encoders that learn nothing. With $B = 64$ sources, chance accuracy is
 $1/64 = 0.016$. With no augmentation, both the raw-pixel encoder and the colour-histogram encoder find every partner.
 Crops of half the image side, with random flips, drop the raw-pixel encoder to 0.08. The colour-histogram encoder still
-finds 0.88 of partners, because both crops of an image share its two colours. Colour jitter at strength $s = 0.5$
-drops it to 0.03. Only an encoder that recognises the shapes can then do better than chance.
+finds 0.88 of partners, because both crops of an image share its two colours. Colour jitter drops it to 0.09 at
+strength $s = 0.5$ and to 0.02 at $s = 1$. Only an encoder that recognises the shapes can then do better than chance.
 
 ## Details
 

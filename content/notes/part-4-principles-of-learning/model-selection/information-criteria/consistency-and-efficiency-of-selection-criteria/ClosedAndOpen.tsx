@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
-import { useSettled } from '../../_shared/figureHooks'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { MAX_DEGREE, N_GRID, selectionStudy, type SelectionSummary } from '../_shared/polynomialSelection'
 
 const TRUE_DEGREE = 2

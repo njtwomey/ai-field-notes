@@ -9,10 +9,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, regretChart, regretRange, roundsOf, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, regretChart, regretRange, roundsOf, useLastResult } from '../_shared/figure'
 import type { BanditInput, BanditResult, BanditSweep } from './bandit.stage'
 
 const REPEATS = 20

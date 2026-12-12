@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -16,16 +16,6 @@ const MODES: { value: Mode; label: string }[] = [
   },
   { value: 'bitdepth_levels', label: 'Quantization: Bit Depth B vs Gradient False Contouring Levels' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function DigitalImagesVisualizer() {
   const tk = useTokens()
@@ -196,17 +186,16 @@ export function DigitalImagesVisualizer() {
         { label: 'Representation Metric', value: results.stat1 },
         { label: 'Dynamic Property', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'gamma_transfer'
               ? 'Encoding Mode'
               : visualizerMode === 'jpeg_compression'
                 ? 'Artifact Index'
                 : 'Medical Standard',
-            visualizerMode === 'jpeg_compression' ? tk.tab3 : tk.tab0,
-          ),
+          colour: visualizerMode === 'jpeg_compression' ? tk.tab3 : tk.tab0,
           value: results.stat3,
         },
-        { label: dotted('CV Practice Directive', tk.tab7), value: results.warning },
+        { label: 'CV Practice Directive', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

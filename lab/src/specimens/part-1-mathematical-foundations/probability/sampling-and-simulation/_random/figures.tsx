@@ -25,7 +25,7 @@ import {
 } from 'omai-engine/random'
 import { ecdf, mean, pearson, quantile, tests, variance } from 'omai-engine/stats'
 import { item, toFlat } from 'omai-engine/tensor'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -36,6 +36,7 @@ import {
   useParams,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 

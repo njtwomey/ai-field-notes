@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
@@ -29,16 +29,6 @@ const covariance = (rho: number, s1: number, s2: number) => [
   [rho * s1 * s2, s2 * s2],
 ]
 
-/** The value a while after it last changed, so a heavy estimate runs once a slider stops. */
-function useSettled<T>(value: T, ms = 150): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /**
  * The multi-point expected improvement of a pair, by Monte Carlo, against the correlation of their outcomes, between
  * its bounds: the larger single-point EI below and the sum of the two above.
@@ -63,7 +53,7 @@ export function MultiPointImprovement() {
     [p],
   )
   const latest = useMemo(() => ({ partner: values.partner, rho: values.rho }), [values.partner, values.rho])
-  const settled = useSettled(latest)
+  const settled = useSettled(latest, 150)
   const here = useMemo(() => {
     const q = PARTNERS[settled.partner]
     return multiPointExpectedImprovement([A.mean, q.mean], covariance(settled.rho, A.sd, q.sd), BEST, {

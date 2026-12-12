@@ -131,9 +131,9 @@ goal-conditioned Q-table learnt alongside on the intrinsic reward $-1$ per step 
 
 <TwoLevelMaze />
 
-At the default $k = 10$, the agent with pretrained skills reaches the goal in about 50 steps per episode after 30
+At the default $k = 10$, the agent with pretrained skills reaches the goal in 40 to 50 steps per episode after 40
 episodes, against a shortest route of 32. The agent whose skills learn alongside starts slower, because its early
-subgoal values describe skills that cannot yet reach anything, and settles between 65 and 80 steps. Flat Q-learning
+subgoal values describe skills that cannot yet reach anything, and settles near 70 steps. Flat Q-learning
 almost never reaches the goal within 400 steps, so it receives no reward and learns nothing in 150 episodes. With
 $k = 1$ the high level re-plans every step, its choices no longer carry the agent anywhere, and the pretrained hierarchy
 fails like the flat learner. The agent with learnt skills still reaches the goal at $k = 1$, because its low-level

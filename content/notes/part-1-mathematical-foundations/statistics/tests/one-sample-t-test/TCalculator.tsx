@@ -1,19 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, lines } from 'omai-render/charts'
-import { type Figure, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { studentT } from 'omai-engine/dists'
 import { normalPdf, stdtr, stdtrit } from 'omai-engine/numerics/special'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** An upper axis limit that grows with the data and never shrinks. */
 function useHeldTop(peak: number): number {

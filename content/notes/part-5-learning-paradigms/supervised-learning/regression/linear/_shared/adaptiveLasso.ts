@@ -1,15 +1,13 @@
 /**
  * The adaptive lasso and the sparse-recovery study, composed on omai.
  *
- * `adaptiveLassoPath` stands in for a missing engine estimator (OMAI_ENGINE_GAPS.md, linear-1): the adaptive lasso
- * with weights 1/|ŵⱼ|^ν from an initial least-squares fit (omai's `lstsq`) is the lasso on the columns rescaled by
- * |ŵⱼ|^ν, so omai's exact `larsPath` runs on the rescaled columns and the coefficients are scaled back.
+ * The adaptive-lasso path is omai's exact `larsPath` with per-feature penalty factors 1/|ŵⱼ|^ν from `adaptiveWeights`
+ * (ŵ the least-squares fit), so every knot of the path is exact.
  *
  * `thresholdingCurves` gives the one-coefficient (orthonormal-design) estimates of each penalty from omai's
  * proximal operators: `proxL1`, `proxHardThreshold`, `proxScad` and `proxMcp`.
  */
-import { larsPath } from 'omai-engine/linear'
-import { lstsq } from 'omai-engine/numerics/linalg'
+import { adaptiveWeights, larsPath } from 'omai-engine/linear'
 import { proxHardThreshold, proxL1, proxMcp, proxScad } from 'omai-engine/optim'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toArray, toFlat } from 'omai-engine/tensor'
@@ -49,25 +47,9 @@ export function thresholdingCurves(
 /** The lasso path of LARS with coefficients indexed [knot][feature]. */
 type Path = { coefs: number[][] }
 
-/**
- * The adaptive-lasso path: weights 1/|ŵⱼ|^ν from least squares on centred data, the LARS–lasso path on the rescaled
- * columns xⱼ|ŵⱼ|^ν, and coefficients mapped back to the original columns.
- */
-export function adaptiveLassoPath(data: { x: number[][]; y: number[] }, nu = 1): Path {
-  const n = data.y.length
-  const p = data.x[0].length
-  const xMean = Array.from({ length: p }, (_, j) => data.x.reduce((s, r) => s + r[j], 0) / n)
-  const yMean = data.y.reduce((s, v) => s + v, 0) / n
-  const initial = toFlat(
-    lstsq(
-      data.x.map((r) => r.map((v, j) => v - xMean[j])),
-      data.y.map((v) => v - yMean),
-    ),
-  )
-  const scale = initial.map((w) => Math.abs(w) ** nu)
-  const path = larsPath({ x: data.x.map((r) => r.map((v, j) => v * scale[j])), y: data.y }, { method: 'lasso' })
-  return { coefs: path.coefs.map((c) => c.map((v, j) => v * scale[j])) }
-}
+/** The adaptive-lasso path at its knots: the LARS–lasso path with penalty factors 1/|ŵⱼ|^ν from least squares. */
+const adaptiveLassoPath = (data: { x: number[][]; y: number[] }, nu = 1): Path =>
+  larsPath(data, { method: 'lasso', penaltyFactor: Array.from(adaptiveWeights(data, { nu }).weights) })
 
 /** Whether some knot of the path has exactly the support {0, …, s − 1}. */
 const recovers = (path: Path, s: number) => path.coefs.some((c) => c.every((v, j) => (j < s ? v !== 0 : v === 0)))

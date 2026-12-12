@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { laplace, logistic, normal, uniform } from 'omai-engine/dists'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
@@ -21,14 +21,6 @@ function family(sigma: number) {
     { name: 'Laplace', dist: laplace(0, b) },
     { name: 'uniform', dist: uniform(-w, w) },
   ].map(({ name, dist }) => ({ name, dist, entropy: item(dist.entropy()) }))
-}
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 /**

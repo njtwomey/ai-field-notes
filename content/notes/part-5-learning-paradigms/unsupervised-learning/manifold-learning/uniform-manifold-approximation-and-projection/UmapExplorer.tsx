@@ -10,11 +10,13 @@ import {
   Select,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
+import { fitRange } from 'omai-render/figure'
 import { tsne, tsneAlgorithm, tsneSetup, umap, umapAlgorithm, umapSetup } from 'omai-engine/manifold'
 import { keyFromPath } from 'omai-engine/random'
 import { iterate } from 'omai-engine/trace'
-import { fitRange, groupedPoints, useHeldRange } from '../../_shared/charts'
+import { groupedPoints } from '../../_shared/charts'
 import { glyphDigits } from './glyphDigits'
 
 type Method = 'umap' | 'tsne'

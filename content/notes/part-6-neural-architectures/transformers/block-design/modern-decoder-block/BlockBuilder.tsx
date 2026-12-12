@@ -1,8 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
+import { fitRange } from 'omai-render/figure'
 
 // Llama 2 7B dimensions: width, heads, head size, layers.
 const D = 4096
@@ -159,8 +167,8 @@ export function BlockBuilder() {
     ['position', 0, 0, config.position === 'rope' ? 'rotates q and k in every layer' : 'added once to the input'],
   ]
 
-  const xRange = useHeldRange(fitRange(CONTEXTS))
-  const yRange = useHeldRange(fitRange([...series.original, ...series.selected]), metric)
+  const xRange = useHeldRange(fitRange(CONTEXTS, [0, 1], 0.02))
+  const yRange = useHeldRange(fitRange([...series.original, ...series.selected], [0, 1], 0.02), metric)
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -214,7 +222,7 @@ export function BlockBuilder() {
       ]}
     >
       <div className="flex flex-col gap-4">
-        <ResponsiveChart aspect={plotAspect(260)} narrowAspect={1.4} build={build} />
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.4} build={build} />
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-muted-foreground">

@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { defineEstimator, pipeline, requireVerb, rowsOf, type LearnData } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -10,7 +18,6 @@ import { linearModel } from 'omai-engine/linear'
 import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { add, item, linspace, mean, mul, reshape, sin, std, toFlat } from 'omai-engine/tensor'
-import { useSettled } from '../../cross-validation/_shared/figure'
 
 const KNOTS = 30
 const FOLDS = 5

@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
-import { type Figure, unionRange, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { stampAlgorithm } from 'omai-engine/timeseries'
 import { iterate } from 'omai-engine/trace'
@@ -11,14 +11,6 @@ import { beats } from '../_shared/synthetic'
 const N = 400
 const M = 32
 const PCTS = Array.from({ length: 100 }, (_, k) => k + 1)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * STAMP as an anytime algorithm. Rows of the distance matrix are processed in a random order; after each row every
@@ -61,7 +53,9 @@ export function AnytimeConvergence() {
   const pRange = useHeldRange([0, Math.max(...run.exact, ...finite) * 1.05])
   const buildProfiles = useCallback(
     (fig: Figure) => {
-      const curves: Curve[] = [{ name: 'exact profile', x: run.idx, y: run.exact, colour: tk.muted, width: 1, opacity: 0.7 }]
+      const curves: Curve[] = [
+        { name: 'exact profile', x: run.idx, y: run.exact, colour: tk.muted, width: 1, opacity: 0.7 },
+      ]
       if (rows > 0) curves.push({ name: `after ${percent}% of rows`, x: run.idx, y: approx, colour: tk.tab0, width: 2 })
       return cartesian([lines(curves)], {
         figure: fig,
@@ -76,7 +70,13 @@ export function AnytimeConvergence() {
       cartesian(
         [
           lines([
-            { name: 'share of entries exact', x: PCTS, y: PCTS.map((k) => run.exactShare[k]), colour: tk.tab1, width: 2 },
+            {
+              name: 'share of entries exact',
+              x: PCTS,
+              y: PCTS.map((k) => run.exactShare[k]),
+              colour: tk.tab1,
+              width: 2,
+            },
             {
               name: 'predicted, 1 − (1 − r)²',
               x: PCTS,
@@ -88,7 +88,9 @@ export function AnytimeConvergence() {
             },
             { name: 'mean excess / 2√m', x: PCTS, y: PCTS.map((k) => run.excess[k]), colour: tk.tab2, width: 2 },
           ]),
-          ...(rows > 0 ? [points([{ name: 'now', x: [percent], y: [run.exactShare[percent]], colour: tk.fg, size: 9 }])] : []),
+          ...(rows > 0
+            ? [points([{ name: 'now', x: [percent], y: [run.exactShare[percent]], colour: tk.fg, size: 9 }])]
+            : []),
         ],
         { figure: fig, x: { label: 'rows computed (%)', limits: [0, 100] }, y: { label: 'share', limits: [0, 1] } },
       ),

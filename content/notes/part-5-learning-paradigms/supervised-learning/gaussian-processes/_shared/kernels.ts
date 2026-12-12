@@ -1,7 +1,7 @@
 /**
  * Covariance functions for the figures of the covariance-functions note, built from omai-engine's kernels and kernel
- * algebra (`sumKernel`, `productKernel`, `scaleKernel`), with prior draws through omai's Cholesky factorisation, and
- * the spectral densities of the stationary kernels on the real line.
+ * algebra (`sumKernel`, `productKernel`, `scaleKernel`), with prior draws through omai's Cholesky factorisation. The
+ * spectral densities are omai's (`maternSpectralDensity`, `spectralMixtureDensity`).
  */
 
 import {
@@ -16,8 +16,7 @@ import {
   type Kernel,
 } from 'omai-engine/kernels'
 import { cholesky } from 'omai-engine/numerics/linalg'
-import { lgamma } from 'omai-engine/numerics/special'
-import { add, eye, item, matmul, mul, tensor, toArray, transpose, type Value } from 'omai-engine/tensor'
+import { add, eye, matmul, mul, tensor, toArray, transpose, type Value } from 'omai-engine/tensor'
 
 /** The kernels of the prior-samples figure. */
 export type PriorKernelName =
@@ -79,50 +78,9 @@ export function priorDraws(factor: Value, normals: readonly (readonly number[])[
   return toArray(matmul(tensor(normals.map((z) => [...z])), transpose(factor))) as number[][]
 }
 
-/**
- * The spectral density S(s) of a stationary kernel on the real line with unit variance, at frequency s in cycles per
- * unit input, so that k(τ) = ∫ S(s) e^{2πisτ} ds and ∫ S(s) ds = 1 (Rasmussen and Williams, equations 4.15 and 4.20
- * with D = 1). The Matérn density has a power-law tail S(s) ∝ s^{−(2ν+1)}; the squared exponential's (ν = ∞) is
- * Gaussian with standard deviation 1/(2πℓ). Stands in for a spectral density the engine's kernels do not expose
- * (OMAI_ENGINE_GAPS.md, gaussian-processes-1, `spectralDensity`).
- *
- * @param nu - Smoothness ν of the Matérn kernel, or Infinity for the squared exponential.
- * @param ell - Length-scale ℓ.
- * @param s - Frequency.
- * @returns S(s).
- */
-export function maternSpectralDensity(nu: number, ell: number, s: number): number {
-  if (!Number.isFinite(nu)) return Math.sqrt(2 * Math.PI) * ell * Math.exp(-2 * Math.PI ** 2 * ell ** 2 * s ** 2)
-  // log of 2 √π Γ(ν + 1/2) (2ν)^ν / (Γ(ν) ℓ^{2ν}), then times (2ν/ℓ² + 4π²s²)^{−(ν + 1/2)}.
-  const logC =
-    Math.log(2 * Math.sqrt(Math.PI)) +
-    item(lgamma(nu + 0.5)) -
-    item(lgamma(nu)) +
-    nu * Math.log(2 * nu) -
-    2 * nu * Math.log(ell)
-  return Math.exp(logC - (nu + 0.5) * Math.log((2 * nu) / ell ** 2 + 4 * Math.PI ** 2 * s ** 2))
-}
-
 /** One component of a spectral mixture on the real line: weight w, mean frequency μ and spectral scale σ. */
 export interface SpectralComponent {
   readonly weight: number
   readonly mean: number
   readonly scale: number
-}
-
-/**
- * The spectral density of a one-dimensional spectral mixture kernel, a sum over components of
- * (w/2)[N(s; μ, σ²) + N(s; −μ, σ²)], symmetric in s, whose Fourier transform is omai's `spectralMixtureKernel`.
- *
- * @param components - The components.
- * @param s - Frequency.
- * @returns S(s).
- */
-export function spectralMixtureDensity(components: readonly SpectralComponent[], s: number): number {
-  const normal = (x: number, m: number, sd: number) =>
-    Math.exp(-0.5 * ((x - m) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI))
-  return components.reduce(
-    (acc, c) => acc + (c.weight / 2) * (normal(s, c.mean, c.scale) + normal(s, -c.mean, c.scale)),
-    0,
-  )
 }

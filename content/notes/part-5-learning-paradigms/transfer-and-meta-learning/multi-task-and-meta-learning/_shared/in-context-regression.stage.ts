@@ -41,6 +41,7 @@ export function inContextRun(input: InContextInput, progress: (f: number) => voi
     (f) => progress(0.95 * f),
   )
   const curves = evaluate(r.params, {
+    layers: input.layers,
     d: DIM,
     sigma: input.sigma,
     maxContext: MAX_CONTEXT,

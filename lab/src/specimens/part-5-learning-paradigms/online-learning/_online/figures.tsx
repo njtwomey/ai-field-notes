@@ -20,7 +20,7 @@ import {
 import { bernoulli, foldIn, keyFromPath, permutation, uniform } from 'omai-engine/random'
 import { toArray, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, columns, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -184,7 +184,6 @@ export function HedgeRegretSpecimen() {
   const regretTop = Math.max(1, ...series.regret, ...(series.bound ?? []))
   const regretLow = Math.min(0, ...series.regret)
   const lossTop = Math.max(1, last.learnerLoss, ...last.cumulative)
-  const bars = (x: number[], y: number[]) => ({ bins: x.flatMap((k) => [k - 0.4, k + 0.4]), weights: y })
   const buildRegret = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -211,20 +210,24 @@ export function HedgeRegretSpecimen() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(expertsIdx, { ...bars(expertsIdx, weights), name: 'weight pₜ', colour: t.tab1 }),
-          ...(leaderNow >= 0
-            ? [
-                histogram([leaderNow], {
-                  ...bars([leaderNow], [weights[leaderNow] ?? 0]),
-                  name: 'truly best now',
-                  colour: t.fg,
-                }),
-              ]
-            : []),
+          columns([
+            { x: expertsIdx, height: weights, width: 0.8, name: 'weight pₜ', colour: t.tab1, opacity: 0.75 },
+            ...(leaderNow >= 0
+              ? [
+                  {
+                    x: [leaderNow],
+                    height: [weights[leaderNow] ?? 0],
+                    width: 0.8,
+                    name: 'truly best now',
+                    colour: t.fg,
+                    opacity: 0.75,
+                  },
+                ]
+              : []),
+          ]),
         ],
         { figure: fig, x: { label: 'expert i', limits: [-0.6, N - 0.4] }, y: { label: 'weight pₜ,ᵢ', limits: [0, 1] } },
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bars is pure
     [expertsIdx, weights, leaderNow, N, t],
   )
   const buildLoss = useCallback(
@@ -245,11 +248,16 @@ export function HedgeRegretSpecimen() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(expertsIdx, {
-            ...bars(expertsIdx, [...s.cumulative]),
-            name: 'cumulative loss Lₜ,ᵢ',
-            colour: t.tab2,
-          }),
+          columns([
+            {
+              x: expertsIdx,
+              height: [...s.cumulative],
+              width: 0.8,
+              name: 'cumulative loss Lₜ,ᵢ',
+              colour: t.tab2,
+              opacity: 0.75,
+            },
+          ]),
         ],
         {
           figure: fig,
@@ -257,7 +265,6 @@ export function HedgeRegretSpecimen() {
           y: { label: 'cumulative loss', limits: [0, lossTop] },
         },
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bars is pure
     [expertsIdx, s, N, lossTop, t],
   )
   const bestSoFar = s.cumulative.indexOf(Math.min(...s.cumulative))

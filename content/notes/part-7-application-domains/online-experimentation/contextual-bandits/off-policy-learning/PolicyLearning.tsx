@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { BEST_VALUE, logData, thresholdValue } from '../_shared/ope'
-import { fitRange, useHeldRange } from '../../_shared/held'
 
 const THETAS = toFlat(linspace(0, 1, 201))
 const SIZES = ['200', '1000', '5000'] as const
@@ -68,7 +76,7 @@ export function PolicyLearning() {
     }),
     [curves],
   )
-  const yRange = useHeldRange(fitRange([...truth, ...curves.ips, ...curves.snips, ...curves.pessimistic]))
+  const yRange = useHeldRange(fitRange([...truth, ...curves.ips, ...curves.snips, ...curves.pessimistic], [0, 1], 0.04))
   const build = useCallback(
     (fig: Figure) => {
       const learned = [picks.ips, picks.snips, picks.pessimistic]

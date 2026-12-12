@@ -13,12 +13,12 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath, Generator } from 'omai-engine/random'
 import { numericTarget, randomWalkMetropolis, sampleChain } from 'omai-engine/sampling'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/figure'
 import { effectiveSampleSize, splitRhat } from '../../_shared/mcmc'
 
 type Target = 'banana' | 'bimodal'

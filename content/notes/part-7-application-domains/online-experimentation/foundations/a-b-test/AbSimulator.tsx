@@ -1,13 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtri, normalPdf } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
 import { requiredN, sampleBinomial, twoProportionZ, zTestPower } from '../../_shared/ab'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 const SIMULATIONS = 400
 const pct = (v: number) => `${(100 * v).toFixed(2)}%`
@@ -56,8 +57,8 @@ export function AbSimulator() {
     return { x, h0, h1, tails, crit, tick }
   }, [n, p0, p1, alpha])
 
-  const xRange = useHeldRange(fitRange([...chart.x, 100 * r.one.ci[0], 100 * r.one.ci[1]]))
-  const yRange = useHeldRange(fitRange([...chart.h0, ...chart.h1, chart.tick], { zero: true }))
+  const xRange = useHeldRange(fitRange([...chart.x, 100 * r.one.ci[0], 100 * r.one.ci[1]], [0, 1], 0.04))
+  const yRange = useHeldRange(zeroRange([...chart.h0, ...chart.h1, chart.tick]))
   const build = useCallback(
     (fig: Figure) => {
       const c = 100 * chart.crit

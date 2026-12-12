@@ -9,9 +9,10 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, plotAspect, useHeldRange } from '../../../_shared/figure-helpers'
+import { zeroRange } from '../../../_shared/figure-helpers'
 
 // NVIDIA A100 80 GB SXM: 2.039 TB/s memory bandwidth, 312 TFLOP/s dense bf16, 80 GB of memory.
 const BANDWIDTH = 2.039e12
@@ -87,8 +88,8 @@ export function ServingRoofline() {
   }, [weightBytes, kvPerToken, values.context, maxBatch])
 
   const now = step(values.batch, weightBytes, kvPerToken, values.context)
-  const throughputRange = useHeldRange(fitRange(throughput.all, { zero: true }))
-  const latencyRange = useHeldRange(fitRange(latency.all, { zero: true }))
+  const throughputRange = useHeldRange(zeroRange(throughput.all))
+  const latencyRange = useHeldRange(zeroRange(latency.all))
 
   const buildThroughput = useCallback(
     (fig: Figure) => chart(fig, 'tokens per second', throughput, t.tab0, t.muted, throughputRange),
@@ -150,8 +151,8 @@ export function ServingRoofline() {
       caption="Each decode step reads every weight and every cached key and value once, and does two operations per weight per sequence. At small batch sizes the weights dominate the traffic, so throughput grows almost linearly with batch size at little cost in latency. At larger batches the KV cache dominates, and throughput levels off. Grey marks batch sizes whose cache does not fit in memory. Drag either vertical line to change the batch size."
     >
       <div className="space-y-4">
-        <ResponsiveChart aspect={plotAspect(220)} narrowAspect={1.8} build={buildThroughput} overlay={batchLine} />
-        <ResponsiveChart aspect={plotAspect(220)} narrowAspect={1.8} build={buildLatency} overlay={batchLine} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildThroughput} overlay={batchLine} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildLatency} overlay={batchLine} />
       </div>
     </FigureFrame>
   )

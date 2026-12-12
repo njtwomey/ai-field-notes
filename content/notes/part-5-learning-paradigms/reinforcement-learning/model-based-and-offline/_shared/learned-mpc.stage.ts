@@ -4,18 +4,18 @@
  * velocity ω, torque u in [−2, 2], 0.05 s per step) is learned from transitions under random torques: a tanh `mlp` from
  * (cos θ, sin θ, ω / 8, u / 2) to the change (Δθ, Δω), fitted with `fit` and Adam, one network per ensemble member
  * (different seeds), whose predictions are averaged. The learned model is wrapped as an omai `ControlModel` with the
- * pendulum's known cost, and omai's `mpcAgent` plans with the cross-entropy method in it at every step, from the
+ * pendulum's known cost (omai `controlModelFromNetworks`), and omai's `mpcAgent` plans with the cross-entropy method in it at every step, from the
  * hanging position. The same agent planning in the exact `pendulumModel` is the reference. For the learned run each
  * decision's plan is also rolled out in the learned model and in the true pendulum, to show what the planner believed.
  */
-import { mpcAgent } from 'omai-engine/agents'
+import { controlModelFromNetworks, mpcAgent } from 'omai-engine/agents'
 import { xy } from 'omai-engine/data'
 import { type ControlModel, pendulumDynamics, pendulumModel } from 'omai-engine/environments'
 import { mse } from 'omai-engine/losses'
 import { fit, mlp, type Params, Tanh } from 'omai-engine/nn'
 import { adam } from 'omai-engine/optim'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { add, concat, cos, fromStorage, mul, sin, sliceAxis, toFlat, type Value } from 'omai-engine/tensor'
+import { concat, cos, fromStorage, mul, sin, sliceAxis, toFlat, type Value } from 'omai-engine/tensor'
 
 const HIDDEN = [32, 32]
 /** Steps per collected episode of random torques. */
@@ -92,24 +92,11 @@ function collect(n: number, start: DataStart, seed: number) {
   return { x, y }
 }
 
-/** A learned ensemble as a `ControlModel`: batched states [P, 2] and torques [P, 1], the members' mean step. */
-function learnedModel(net: ReturnType<typeof mlp>, members: readonly Params[]): ControlModel {
-  const exact = pendulumModel()
-  return {
-    ...exact,
-    id: 'Pendulum-v1-learned',
-    dynamics: (x: Value, u: Value) => {
-      const th = sliceAxis(x, -1, 0, 1)
-      const om = sliceAxis(x, -1, 1, 2)
-      const features = concat([cos(th), sin(th), mul(om, 1 / 8), mul(u, 1 / 2)], -1)
-      let delta: Value | undefined
-      for (const p of members) {
-        const d = net.apply(p, features)
-        delta = delta === undefined ? d : add(delta, d)
-      }
-      return add(x, mul(delta ?? 0, 1 / Math.max(1, members.length)))
-    },
-  }
+/** The network input from batched states [P, 2] and torques [P, 1]: (cos θ, sin θ, ω / 8, u / 2). */
+function features(x: Value, u: Value): Value {
+  const th = sliceAxis(x, -1, 0, 1)
+  const om = sliceAxis(x, -1, 1, 2)
+  return concat([cos(th), sin(th), mul(om, 1 / 8), mul(u, 1 / 2)], -1)
 }
 
 /** The angles and return of a plan from one state, in the learned model and on the true pendulum. */
@@ -197,7 +184,7 @@ export function learnedMpcStudy(inp: LearnedMpcInput, progress: (fraction: numbe
     loss.push(r.losses[r.losses.length - 1] ?? Number.NaN)
     params.push(r.params as Params)
   }
-  const model = learnedModel(net, params)
+  const model = controlModelFromNetworks(net, params, { base: pendulumModel(), encode: features })
   const exactRun = swingUp(pendulumModel(), horizon, seed)
   progress(0.6)
   const imagined: number[][] = []

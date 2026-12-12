@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -16,16 +16,6 @@ const MODES: { value: Mode; label: string }[] = [
     label: 'Nested Arrays: Row Explosion vs Deep Set Pooling (Zaheer 2017)',
   },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function SemiStructuredDataVisualizer() {
   const tk = useTokens()
@@ -202,17 +192,16 @@ export function SemiStructuredDataVisualizer() {
         { label: 'Record Scope', value: results.stat1 },
         { label: 'Structure Metric', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'flattening_sparsity_explosion'
               ? 'Sparsity'
               : visualizerMode === 'schema_drift_polymorphism'
                 ? 'Conflict Risk'
                 : 'Pooled Rows',
-            visualizerMode === 'array_aggregation_tradeoff' ? tk.tab0 : tk.tab3,
-          ),
+          colour: visualizerMode === 'array_aggregation_tradeoff' ? tk.tab0 : tk.tab3,
           value: results.stat3,
         },
-        { label: dotted('Architecture Warning', tk.tab7), value: results.warning },
+        { label: 'Architecture Warning', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

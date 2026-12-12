@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, RotateCcw } from 'lucide-react'
-import { cartesian, contours, type Curve, heatmap, lines, type PointSet, points } from 'omai-render/charts'
+import { cartesian, contours, heatmap, type PointSet, points, segments, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
@@ -44,17 +44,6 @@ function predictLabels(model: RuleModel, data: Float64Array, mode: Mode): number
     { length: counts.length / k },
     (_, i) => model.classes[argmaxOf(counts.subarray(i * k, (i + 1) * k))],
   )
-}
-
-/** Box edges as one curve, each segment ended by a NaN break. */
-function segmentCurve(segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) {
-  const x: number[] = []
-  const y: number[] = []
-  for (const s of segs) {
-    x.push(s.from[0], s.to[0], Number.NaN)
-    y.push(s.from[1], s.to[1], Number.NaN)
-  }
-  return { x, y }
 }
 
 /** A click on the chart, reported in data coordinates. */
@@ -190,34 +179,30 @@ export function DecisionListOrder() {
               },
             ]
       })
-      const boxes: Curve[] = []
+      const boxes: Layer[] = []
       if (current.rules.length > 1)
-        boxes.push({
-          name: 'other rules',
-          ...segmentCurve(
+        boxes.push(
+          segments(
             current.rules.flatMap((r, k) =>
               k === selected ? [] : boxSegments(intervalsOf(r.literals), MOONS_X, MOONS_Y),
             ),
+            { name: 'other rules', colour: tokens.muted, width: 1 },
           ),
-          colour: tokens.muted,
-          width: 1,
-        })
+        )
       if (chosen)
-        boxes.push({
-          name: 'selected rule',
-          ...segmentCurve(boxSegments(intervalsOf(chosen.literals), MOONS_X, MOONS_Y)),
-          colour: tokens.fg,
-          width: 2.5,
-        })
-      return cartesian(
-        [...surface, ...(sets.length > 0 ? [points(sets)] : []), ...(boxes.length > 0 ? [lines(boxes)] : [])],
-        {
-          figure: fig,
-          aspect: 'equal',
-          x: { label: 'x₁', limits: MOONS_X },
-          y: { label: 'x₂', limits: MOONS_Y },
-        },
-      )
+        boxes.push(
+          segments(boxSegments(intervalsOf(chosen.literals), MOONS_X, MOONS_Y), {
+            name: 'selected rule',
+            colour: tokens.fg,
+            width: 2.5,
+          }),
+        )
+      return cartesian([...surface, ...(sets.length > 0 ? [points(sets)] : []), ...boxes], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'x₁', limits: MOONS_X },
+        y: { label: 'x₂', limits: MOONS_Y },
+      })
     },
     [surface, train, current, selected, chosen, tokens],
   )

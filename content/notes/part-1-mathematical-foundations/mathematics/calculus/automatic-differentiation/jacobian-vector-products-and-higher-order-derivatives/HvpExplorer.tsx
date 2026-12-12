@@ -25,8 +25,6 @@ import {
   DraggablePoints,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
@@ -39,20 +37,6 @@ const fmt = (v: number | null | undefined, digits = 3) =>
 // ── 1. Hessian-Vector Product Explorer ─────────────────────────────────────────────────────────────────────────────
 
 const RING = Array.from({ length: 121 }, (_, i) => (2 * Math.PI * i) / 120)
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups(props: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {props.groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function HvpExplorer() {
   const [angle, setAngle] = useState(0.5)
@@ -127,6 +111,24 @@ export function HvpExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'Input Vector v', value: `(${fmt(v[0])}, ${fmt(v[1])})`, group: 'Hessian-Vector Product Comparisons' },
+        { label: 'hvp(q, x, v)', value: `(${fmt(hv[0])}, ${fmt(hv[1])})`, group: 'Hessian-Vector Product Comparisons' },
+        { label: 'Direct Q · v', value: `(${fmt(qv[0])}, ${fmt(qv[1])})`, group: 'Hessian-Vector Product Comparisons' },
+        {
+          label: 'jvp(grad(q), x, v)',
+          value: `(${fmt(directional[0])}, ${fmt(directional[1])})`,
+          group: 'Hessian-Vector Product Comparisons',
+        },
+        {
+          label: 'Absolute Difference ‖hvp − Qv‖',
+          value: fmt(diffNorm, 2),
+          group: 'Hessian-Vector Product Comparisons',
+        },
+        { label: 'H₁₁', value: fmt(H[0]), group: 'Hessian Matrix Entries H = Q' },
+        { label: 'H₁₂ = H₂₁', value: fmt(H[1]), group: 'Hessian Matrix Entries H = Q' },
+        { label: 'H₂₂', value: fmt(H[3]), group: 'Hessian Matrix Entries H = Q' },
+      ]}
       width="fill"
       height="auto"
       title="Hessian-Vector Product: Action of H without Materializing Matrices"
@@ -194,28 +196,6 @@ export function HvpExplorer() {
             }}
           />
         }
-      />
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'Hessian-Vector Product Comparisons',
-            items: [
-              { label: 'Input Vector v', value: `(${fmt(v[0])}, ${fmt(v[1])})` },
-              { label: 'hvp(q, x, v)', value: `(${fmt(hv[0])}, ${fmt(hv[1])})` },
-              { label: 'Direct Q · v', value: `(${fmt(qv[0])}, ${fmt(qv[1])})` },
-              { label: 'jvp(grad(q), x, v)', value: `(${fmt(directional[0])}, ${fmt(directional[1])})` },
-              { label: 'Absolute Difference ‖hvp − Qv‖', value: fmt(diffNorm, 2) },
-            ],
-          },
-          {
-            title: 'Hessian Matrix Entries H = Q',
-            items: [
-              { label: 'H₁₁', value: fmt(H[0]) },
-              { label: 'H₁₂ = H₂₁', value: fmt(H[1]) },
-              { label: 'H₂₂', value: fmt(H[3]) },
-            ],
-          },
-        ]}
       />
     </FigureFrame>
   )
@@ -360,6 +340,27 @@ export function HigherOrderDerivativesExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'x₀', value: fmt(at), group: 'Autodiff Derivative Values at x₀' },
+        { label: 'f(x₀)', value: fmt(y0), group: 'Autodiff Derivative Values at x₀' },
+        { label: 'f′(x₀) = grad(f)', value: fmt(p), group: 'Autodiff Derivative Values at x₀' },
+        { label: 'f″(x₀) = grad(grad(f))', value: fmt(q), group: 'Autodiff Derivative Values at x₀' },
+        {
+          label: 'Curvature κ',
+          value: isFlat ? '≈ 0 (Inflection)' : fmt(kappa),
+          group: 'Differential Geometry (Curvature & Radius)',
+        },
+        {
+          label: 'Osculating Radius R = 1/|κ|',
+          value: isFlat ? '∞' : fmt(radius),
+          group: 'Differential Geometry (Curvature & Radius)',
+        },
+        {
+          label: 'gradCheck Relative Error',
+          value: fmt(check.maxRelError, 2),
+          group: 'Differential Geometry (Curvature & Radius)',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Higher-Order Autodiff: Tangents, Curvature, and Osculating Circles"
@@ -401,27 +402,6 @@ export function HigherOrderDerivativesExplorer() {
         />
         <ResponsiveChart aspect={4.5} narrowAspect={2.6} build={buildBottom} />
       </div>
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'Autodiff Derivative Values at x₀',
-            items: [
-              { label: 'x₀', value: fmt(at) },
-              { label: 'f(x₀)', value: fmt(y0) },
-              { label: 'f′(x₀) = grad(f)', value: fmt(p) },
-              { label: 'f″(x₀) = grad(grad(f))', value: fmt(q) },
-            ],
-          },
-          {
-            title: 'Differential Geometry (Curvature & Radius)',
-            items: [
-              { label: 'Curvature κ', value: isFlat ? '≈ 0 (Inflection)' : fmt(kappa) },
-              { label: 'Osculating Radius R = 1/|κ|', value: isFlat ? '∞' : fmt(radius) },
-              { label: 'gradCheck Relative Error', value: fmt(check.maxRelError, 2) },
-            ],
-          },
-        ]}
-      />
     </FigureFrame>
   )
 }

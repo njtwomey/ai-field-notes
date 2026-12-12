@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
 import { edgeRecovery } from 'omai-engine/covariance'
-import { segmentCurve, type Segment } from '../../_shared/charts'
 import { glassoAt, glassoStudy, pairs, ringPrecision } from '../_shared/graphs'
 
 const P = 10
@@ -88,19 +87,11 @@ export function GlassoPath() {
       })
       return cartesian(
         [
-          lines(
-            [
-              {
-                name: 'missed true edge',
-                ...segmentCurve(missed),
-                colour: t.muted,
-                width: 1.5,
-                dash: 'dashed' as const,
-              },
-              { name: 'false edge', ...segmentCurve(wrong), colour: t.tab7, width: 2 },
-              { name: 'true edge found', ...segmentCurve(found), colour: t.tab0, width: 2.5 },
-            ].filter((s) => s.x.length > 0),
-          ),
+          ...(missed.length > 0
+            ? [segments(missed, { name: 'missed true edge', colour: t.muted, width: 1.5, dash: 'dashed' })]
+            : []),
+          ...(wrong.length > 0 ? [segments(wrong, { name: 'false edge', colour: t.tab7, width: 2 })] : []),
+          ...(found.length > 0 ? [segments(found, { name: 'true edge found', colour: t.tab0, width: 2.5 })] : []),
           points([
             { name: 'variable', x: NODE.map((v) => v[0]), y: NODE.map((v) => v[1]), colour: t.fg, size: 12 },
             {

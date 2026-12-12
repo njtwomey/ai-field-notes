@@ -16,9 +16,10 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { clutterFactor, clutterWalk, frameDetails, gaussianOn } from './clutter-walk'
 
 const LO = -4
@@ -30,7 +31,7 @@ const maxOf = (xs: readonly number[]) => xs.reduce((m, v) => (Number.isFinite(v)
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
   )
@@ -83,13 +84,31 @@ export function ClutterSpecimen() {
       cartesian(
         [
           lines([
-            ...(v.showExact ? [{ name: 'exact posterior', x: exact.x, y: exact.y, colour: t.muted, width: 0, area: 0.25 }] : []),
+            ...(v.showExact
+              ? [{ name: 'exact posterior', x: exact.x, y: exact.y, colour: t.muted, width: 0, area: 0.25 }]
+              : []),
             ...(i >= 0
-              ? [{ name: `factor t_${i}(θ), scaled`, x: THETA, y: curves.factor, colour: slot(t, 3), dash: 'dashed' as const }]
+              ? [
+                  {
+                    name: `factor t_${i}(θ), scaled`,
+                    x: THETA,
+                    y: curves.factor,
+                    colour: slot(t, 3),
+                    dash: 'dashed' as const,
+                  },
+                ]
               : []),
             ...(curves.cavity ? [{ name: 'cavity q∖i', x: THETA, y: curves.cavity, colour: slot(t, 2) }] : []),
             ...(curves.tilted
-              ? [{ name: 'tilted, moment-matched', x: THETA, y: curves.tilted, colour: slot(t, 1), dash: 'dashed' as const }]
+              ? [
+                  {
+                    name: 'tilted, moment-matched',
+                    x: THETA,
+                    y: curves.tilted,
+                    colour: slot(t, 1),
+                    dash: 'dashed' as const,
+                  },
+                ]
               : []),
             { name: 'EP posterior q', x: THETA, y: curves.qd, colour: slot(t, 0) },
           ]),
@@ -135,7 +154,15 @@ export function ClutterSpecimen() {
               max={0.8}
               step={0.05}
             />
-            <NumberField label="seed" value={v.seed} onChange={(seed) => set({ seed })} min={1} max={30} step={1} integer />
+            <NumberField
+              label="seed"
+              value={v.seed}
+              onChange={(seed) => set({ seed })}
+              min={1}
+              max={30}
+              step={1}
+              integer
+            />
           </Row>
           <Row label="2 · EP">
             <NumberField

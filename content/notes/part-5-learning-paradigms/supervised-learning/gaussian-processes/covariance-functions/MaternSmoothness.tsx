@@ -3,10 +3,10 @@ import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { maternKernel, rbfKernel, type Kernel } from 'omai-engine/kernels'
+import { maternKernel, maternSpectralDensity, rbfKernel, type Kernel } from 'omai-engine/kernels'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-import { maternSpectralDensity, priorDraws, priorFactor } from '../_shared/kernels'
+import { priorDraws, priorFactor } from '../_shared/kernels'
 
 const GRID = toFlat(linspace(0, 10, 201))
 const X_RANGE: [number, number] = [0, 10]
@@ -40,7 +40,7 @@ export function MaternSmoothness() {
         const k = m.kernel(ell)
         return {
           path: priorDraws(priorFactor(k, GRID), normals)[0],
-          spectrum: FREQS.map((s) => maternSpectralDensity(m.nu, ell, s)),
+          spectrum: Array.from(toFlat(maternSpectralDensity(FREQS, { nu: m.nu, lengthScale: ell }))),
           // The correlation one length-scale apart, k(ℓ)/k(0).
           atEll: item(k.k([0], [ell])),
         }

@@ -1,21 +1,21 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { exclusionZone, mass, movingStats } from '../_shared/matrix-profile'
 import { beats } from '../_shared/synthetic'
 
 const N = 480
 const TIMES = Array.from({ length: N }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`), and starts again when `key` changes. */
-function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
 
@@ -70,7 +70,11 @@ export function DistanceProfileExplorer() {
           lines([{ name: 'distance profile', x: r.profile.map((_, i) => i), y: r.profile, colour: tk.tab0, width: 2 }]),
           points([{ name: 'nearest match', x: [r.best], y: [r.profile[r.best]], colour: tk.tab2, size: 9 }]),
         ],
-        { figure: fig, x: { label: 'subsequence start i', limits: [0, N - 1] }, y: { label: 'distance', limits: [0, dRange[1]] } },
+        {
+          figure: fig,
+          x: { label: 'subsequence start i', limits: [0, N - 1] },
+          y: { label: 'distance', limits: [0, dRange[1]] },
+        },
       ),
     [r, tk, dRange],
   )
@@ -84,8 +88,25 @@ export function DistanceProfileExplorer() {
       caption="Top: a heartbeat-like series with one abnormal beat; the query is the highlighted subsequence starting at the dashed line (drag it). Bottom: the distance profile, the z-normalised distance from the query to every subsequence, computed by MASS with one FFT convolution. It dips to near 0 wherever another beat aligns with the query and rises between them. The profile is exactly 0 at the query itself; matches inside the exclusion zone around it are trivial and ignored. Drag the query onto the abnormal beat and every other position is far away."
       controls={
         <>
-          <NumberField label="subsequence length m" value={m} onChange={(v) => set({ m: v })} min={8} max={80} step={4} ladder={[8, 20, 40, 80]} integer />
-          <NumberField label="query start q (at most N − m)" value={values.q} onChange={setQuery} min={0} max={N - 8} step={1} integer />
+          <NumberField
+            label="subsequence length m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={8}
+            max={80}
+            step={4}
+            ladder={[8, 20, 40, 80]}
+            integer
+          />
+          <NumberField
+            label="query start q (at most N − m)"
+            value={values.q}
+            onChange={setQuery}
+            min={0}
+            max={N - 8}
+            step={1}
+            integer
+          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
@@ -101,7 +122,9 @@ export function DistanceProfileExplorer() {
           aspect={720 / 200}
           narrowAspect={2}
           build={buildSeries}
-          overlay={<DraggableLine axis="x" value={r.start} onChange={setQuery} min={0} max={N - m} step={1} label="query" />}
+          overlay={
+            <DraggableLine axis="x" value={r.start} onChange={setQuery} min={0} max={N - m} step={1} label="query" />
+          }
         />
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildProfile} />
       </div>

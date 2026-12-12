@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cartesian, type Curve, type Layer, lines, points as pointLayer } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -13,6 +13,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { Point2 } from 'omai-engine/numerics/geometry'
@@ -177,14 +178,6 @@ const LOWER_OPTIONS = [
   { value: 'derivatives' as const, label: 'first and second derivatives' },
   { value: 'curvature' as const, label: 'curvature' },
 ]
-
-/** An axis range that only grows while `key` stays the same (a held, union-of-fits range), and starts again when it changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /** Curves as one layer, or nothing when there are none. */
 const curveLayer = (curves: Curve[]): Layer[] => (curves.length > 0 ? [lines(curves)] : [])

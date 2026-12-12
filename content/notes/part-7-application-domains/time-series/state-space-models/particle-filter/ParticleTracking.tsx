@@ -5,7 +5,6 @@ import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { Resampling } from 'omai-engine/dynamics/filtering'
-import { plotAspect } from '../../_shared/figure-helpers'
 import { extendedKalman, particleFilter, simulate, STEPS, type When } from '../_shared/growth-model'
 
 type Scheme = Extract<Resampling, 'multinomial' | 'systematic'>
@@ -183,8 +182,8 @@ export function ParticleTracking() {
       caption="The state follows strongly nonlinear dynamics and is observed through z²/20 plus noise, so each observation fits both z and −z. The shading is the particle filter's estimate of the filtering distribution at each step (each column scaled to a maximum of 1). It is often bimodal, with modes at ±z, and the filter keeps both until the dynamics break the tie. The extended Kalman filter keeps one Gaussian and frequently locks onto the wrong sign. Without resampling, the weights collapse onto a few particles within a few steps. The light lines are the ancestral lineages of particles spread evenly through the final population, traced back through the resampling steps; the lineages slider sets how many are drawn (at most N). With resampling at every step they coalesce into one or a few ancestors a few steps back: this is path degeneracy."
     >
       <div className="space-y-4">
-        <ResponsiveChart aspect={plotAspect(320)} narrowAspect={1.4} build={buildState} />
-        <ResponsiveChart aspect={plotAspect(160)} narrowAspect={2.4} build={buildEss} />
+        <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={buildState} />
+        <ResponsiveChart aspect={720 / 160} narrowAspect={2.4} build={buildEss} />
       </div>
     </FigureFrame>
   )

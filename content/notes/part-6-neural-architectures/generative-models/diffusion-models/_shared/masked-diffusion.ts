@@ -1,6 +1,8 @@
 /**
- * Absorbing-state (masked) diffusion on a short token sequence, for the discrete-diffusion figure. Stands in for a
- * missing engine module (`maskedDiffusion`: absorbing forward corruption and the parallel unmasking sampler).
+ * Absorbing-state (masked) diffusion on a short token sequence, for the discrete-diffusion figure. The mask schedule is
+ * the engine's `maskingSchedule`. The sampler is figure-specific: the engine's `unmaskSampler` counts reveals with
+ * ⌈L m⌉ and orders by the model's probability of the token it draws, while this one rounds L m and orders by a planted
+ * confidence of an oracle that always draws the right token.
  *
  * The mask schedule m(t) is the probability that a token is masked at time t ∈ [0, 1] (m(0) = 0, m(1) = 1). The
  * sampler runs K steps from t = 1 to t = 0; between t and s < t the expected number of tokens revealed is
@@ -9,6 +11,7 @@
  * tokens are revealed when, not about predicting them.
  */
 import { foldIn, keyFromPath, permutation, uniform } from 'omai-engine/random'
+import { maskingSchedule } from 'omai-engine/stochastic'
 import { toFlat } from 'omai-engine/tensor'
 
 export type MaskSchedule = 'linear' | 'cosine'
@@ -16,30 +19,14 @@ export type RevealOrder = 'random' | 'confidence'
 
 /**
  * The mask probability m(t): linear m = t, or the cosine schedule of MaskGIT, m = sin(π t / 2), which keeps most
- * tokens masked through the early (noisy) steps and reveals many at the end.
+ * tokens masked through the early (noisy) steps and reveals many at the end (`maskingSchedule`).
  *
  * @param schedule - The schedule.
  * @param t - The time in [0, 1].
  * @returns The probability that a token is masked.
  */
 export function maskRate(schedule: MaskSchedule, t: number): number {
-  const u = Math.min(1, Math.max(0, t))
-  return schedule === 'linear' ? u : Math.sin((Math.PI * u) / 2)
-}
-
-/**
- * The loss weight of masked diffusion at time t (Sahoo et al., 2024; Shi et al., 2024): the negative ELBO is the
- * expectation over t ~ U(0, 1) of w(t) times the cross-entropy summed over the masked positions, with
- * w(t) = m'(t) / m(t) (for linear m, 1 / t).
- *
- * @param schedule - The schedule.
- * @param t - The time in (0, 1].
- * @returns w(t).
- */
-export function lossWeight(schedule: MaskSchedule, t: number): number {
-  const h = 1e-6
-  const slope = (maskRate(schedule, Math.min(1, t + h)) - maskRate(schedule, Math.max(0, t - h))) / (2 * h)
-  return slope / maskRate(schedule, t)
+  return maskingSchedule(schedule).rate(Math.min(1, Math.max(0, t)))
 }
 
 /**

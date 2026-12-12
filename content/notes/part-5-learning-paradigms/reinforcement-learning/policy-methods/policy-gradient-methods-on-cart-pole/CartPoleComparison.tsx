@@ -13,7 +13,8 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { binCentres, binnedReturns, meanCurve, type Run } from '../_shared/learning-curves'
+import { episodeCurve } from 'omai-engine/rl'
+import { meanCurve, type Run } from '../_shared/learning-curves'
 import type { CartPoleInput, Method } from './cart-pole-runs.stage'
 
 const METHODS: readonly { key: Method; label: string }[] = [
@@ -87,7 +88,11 @@ export function CartPoleComparison() {
     [shown, shownSteps],
   )
   const visible = curves.filter((c) => values[c.key] && c.mean.x.length > 0)
-  const grid = useMemo(() => binCentres(shownSteps, BINS), [shownSteps])
+  /** One seed's binned curve on the shared grid. */
+  const binned = useCallback(
+    (r: Run) => episodeCurve(r.endSteps, r.returns, { steps: shownSteps, bins: BINS }),
+    [shownSteps],
+  )
 
   const build = useCallback(
     (fig: Figure) =>
@@ -111,14 +116,17 @@ export function CartPoleComparison() {
             ? [
                 lines(
                   visible.flatMap((c) =>
-                    c.runs.map((r) => ({
-                      name: `${c.label}, seed ${r.seed}`,
-                      x: grid,
-                      y: binnedReturns(r, shownSteps, BINS),
-                      colour: colour[c.key],
-                      width: 0.8,
-                      opacity: 0.5,
-                    })),
+                    c.runs.map((r) => {
+                      const curve = binned(r)
+                      return {
+                        name: `${c.label}, seed ${r.seed}`,
+                        x: curve.x,
+                        y: curve.values,
+                        colour: colour[c.key],
+                        width: 0.8,
+                        opacity: 0.5,
+                      }
+                    }),
                   ),
                 ),
               ]
@@ -143,13 +151,13 @@ export function CartPoleComparison() {
           y: { label: 'episode return (mean over seeds)', limits: [0, 500] },
         },
       ),
-    [visible, values.eachSeed, grid, shownSteps, colour],
+    [visible, values.eachSeed, binned, shownSteps, colour],
   )
 
   const final = (key: Method) => {
     const c = curves.find((x) => x.key === key)
     if (!c || c.runs.length === 0) return running ? 'training…' : '–'
-    const last = c.runs.map((r) => binnedReturns(r, shownSteps, BINS)[BINS - 1])
+    const last = c.runs.map((r) => binned(r).values[BINS - 1])
     return `${formatNumber(last.reduce((a, b) => a + b, 0) / last.length)} (seeds: ${last.map((v) => formatNumber(Math.round(v))).join(', ')})`
   }
 

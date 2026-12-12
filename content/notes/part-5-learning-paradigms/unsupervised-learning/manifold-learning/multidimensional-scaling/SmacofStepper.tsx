@@ -10,11 +10,13 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { keyFromPath, permutation } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, groupedPoints, useHeldRange } from '../../_shared/charts'
+import { groupedPoints } from '../../_shared/charts'
 import { irisDissimilarities, smacofTrace } from '../_shared/scaling'
 
 type Start = 'random' | 'classical'

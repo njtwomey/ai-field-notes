@@ -3,15 +3,13 @@
  *
  * - `lowRankPlusNoise`: an n × d matrix with a chosen singular spectrum (Haar-random singular vectors from omai's
  *   `haarOrthogonal`) plus Gaussian noise: a fast decay over the first `rank` values and a flat noise floor.
- * - `subspaceAngles`: stands in for a missing engine function (scipy.linalg.subspace_angles; see
- *   OMAI_ENGINE_GAPS.md, dimensionality-reduction-1): the principal angles between two spans, from the singular
- *   values (`svdvals`) of Q_Aᵀ Q_B after orthonormalising both by `qr`.
- * - `ojaSubspace`: stands in for a missing engine function (Oja's subspace rule, streaming PCA; see
- *   OMAI_ENGINE_GAPS.md): one stochastic step W ← W + η (x − W y) yᵀ, y = Wᵀx, per row, re-orthonormalised by `qr`
- *   after each batch.
+ * - `ojaSubspace`: the teaching form of Oja's subspace rule, one stochastic step W ← W + η (x − W y) yᵀ, y = Wᵀx,
+ *   per row with a fixed η from a given start, re-orthonormalised by `qr` after each batch. The engine's
+ *   `ojaPcaAlgorithm` averages the step over a mini-batch and divides it by the running variance, so its rate is on
+ *   another scale and it does not show the divergence of a too-large η that the figure is about.
  * - `hiddenFactors`: the three-factor example of Zou, Hastie and Tibshirani for sparse PCA.
  */
-import { haarOrthogonal, qr, svdvals } from 'omai-engine/numerics/linalg'
+import { haarOrthogonal, qr } from 'omai-engine/numerics/linalg'
 import { keyFromPath, normal } from 'omai-engine/random'
 import { toArray, toFlat } from 'omai-engine/tensor'
 
@@ -44,17 +42,6 @@ export function lowRankPlusNoise(
 
 /** Columns of a rows matrix given as k rows of length d (components), as a d × k matrix. */
 const columns = (rows: Rows): Rows => rows[0].map((_, j) => rows.map((r) => r[j]))
-
-/**
- * Principal angles in radians, smallest first, between the spans of two sets of d-vectors given as rows (k × d and
- * l × d). Each set is orthonormalised by QR first, so any basis of the span will do.
- */
-export function subspaceAngles(a: Rows, b: Rows): number[] {
-  const qa = toArray(qr(columns(a)).q) as Rows
-  const qb = toArray(qr(columns(b)).q) as Rows
-  const m = columns(qa).map((ca) => columns(qb).map((cb) => ca.reduce((s, v, i) => s + v * cb[i], 0)))
-  return Array.from(toFlat(svdvals(m))).map((c) => Math.acos(Math.min(1, Math.max(-1, c))))
-}
 
 /** Each column of x minus its mean. */
 export const centre = (x: Rows): Rows => {

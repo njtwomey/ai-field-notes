@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
-import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { emd } from '../_shared/emd'
 import { hilbertSpectrum } from '../_shared/hht'
@@ -22,14 +22,6 @@ const SIGNALS: { value: SignalName; label: string }[] = [
   { value: 'wave', label: 'nonlinear wave' },
   { value: 'close', label: 'close tones' },
 ]
-
-/** A range that only grows while `key` stays the same, and restarts when it changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /** Test signals, frequencies in cycles per sample. */
 function makeSignal(name: SignalName): Float64Array {

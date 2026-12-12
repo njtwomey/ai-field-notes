@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, type Layer, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -16,7 +16,6 @@ import { beamSearchAlgorithm, decodingAlgorithm, type BeamState, type DecodeStat
 import { keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { barBins, segmentCurve } from '../../../_shared/axis-helpers'
 import { CHARS, characterModel, decode, encode, showChar } from '../_shared/character-language-model'
 
 const TOP = 16
@@ -163,13 +162,12 @@ export function DecodingStrategiesExplorer() {
       if (dist) {
         const xs = range(dist.order.length)
         layers.push(
-          histogram(xs, { ...barBins(xs, dist.raw, 0.4), name: 'raw model probability', colour: t.muted, opacity: 1 }),
-          histogram(xs, {
-            ...barBins(xs, dist.filtered, 0.2),
-            name: 'sampled distribution',
-            colour: t.tab0,
-            opacity: 1,
-          }),
+          columns([
+            { x: xs, height: dist.raw, width: 0.8, name: 'raw model probability', colour: t.muted, opacity: 1 },
+          ]),
+          columns([
+            { x: xs, height: dist.filtered, width: 0.4, name: 'sampled distribution', colour: t.tab0, opacity: 1 },
+          ]),
         )
         if (dist.chosen >= 0)
           layers.push(
@@ -197,9 +195,9 @@ export function DecodingStrategiesExplorer() {
       if (tree) {
         const yOf = (id: number) => tree.y.get(id) ?? 0
         layers.push(
+          segments(tree.prunedEdges, { name: 'pruned', colour: t.muted, width: 1 }),
+          segments(tree.keptEdges, { name: 'kept', colour: t.tab0, width: 1.5 }),
           lines([
-            { name: 'pruned', ...segmentCurve(tree.prunedEdges), colour: t.muted, width: 1 },
-            { name: 'kept', ...segmentCurve(tree.keptEdges), colour: t.tab0, width: 1.5 },
             {
               name: 'best hypothesis',
               x: tree.bestPath.map((n) => n.step),

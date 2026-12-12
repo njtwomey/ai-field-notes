@@ -1,12 +1,12 @@
 /**
  * Token arithmetic of multimodal language models, for the figures of the multimodal-language-models chapter: visual
- * tokens of a patch grid under each kind of connector, any-resolution tiling, audio token rates, interleaved sequences
+ * tokens of a patch grid under each kind of connector, audio token rates, interleaved sequences
  * with their loss and attention masks, and per-dimension binning of robot actions.
  */
 import { kBinsDiscretizer } from 'omai-engine/learn/preprocessing'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { quantile } from 'omai-engine/stats'
-import { toFlat } from 'omai-engine/tensor'
+import { attentionMask as causalMask } from 'omai-engine/nn'
+import { toArray, toFlat } from 'omai-engine/tensor'
 
 /** How patch embeddings reach the language model. */
 export type Connector = 'projector' | 'merge' | 'resampler'
@@ -40,42 +40,6 @@ export function visualTokens(options: {
         ? Math.ceil(cols / m) * Math.ceil(rows / m)
         : Math.max(1, Math.round(options.queries ?? 64))
   return { cols, rows, patches, tokens }
-}
-
-/**
- * Any-resolution tiling as InternVL 1.5 does it; stands in for a missing engine function (`anyResolutionGrid` in
- * OMAI_ENGINE_GAPS.md). The grids of i × j tiles with at most `maxTiles` tiles are ordered by tile count; the grid
- * whose aspect ratio i / j is closest to the image's wins, and on a tie the larger grid wins when
- * the image has more than half its area. The image is resized to i·tile × j·tile and cut into i·j crops; a thumbnail
- * of the whole image, resized to one tile, is added when there is more than one crop.
- */
-export function tileGrid(options: {
-  width: number
-  height: number
-  tile: number
-  maxTiles: number
-  thumbnail: boolean
-}) {
-  const { width, height, tile } = options
-  const max = Math.max(1, Math.round(options.maxTiles))
-  const grids: [number, number][] = []
-  for (let i = 1; i <= max; i++) for (let j = 1; i * j <= max; j++) grids.push([i, j])
-  grids.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0])
-  const aspect = width / height
-  const area = width * height
-  let best: [number, number] = [1, 1]
-  let bestDiff = Number.POSITIVE_INFINITY
-  for (const g of grids) {
-    const diff = Math.abs(aspect - g[0] / g[1])
-    if (diff < bestDiff) {
-      bestDiff = diff
-      best = g
-    } else if (diff === bestDiff && area > 0.5 * tile * tile * g[0] * g[1]) best = g
-  }
-  const [cols, rows] = best
-  const crops = cols * rows
-  const withThumbnail = options.thumbnail && crops > 1
-  return { cols, rows, crops, images: crops + (withThumbnail ? 1 : 0), resized: [cols * tile, rows * tile] as const }
 }
 
 /**
@@ -145,16 +109,21 @@ export function lossMask(seq: readonly Position[], task: LossTask): boolean[] {
 }
 
 /**
- * The attention mask: row = query, column = key; stands in for a missing engine mask builder with bidirectional
- * spans. Causal everywhere, or causal with full attention among the tokens of the same image (Transfusion's
- * bidirectional image blocks).
+ * The attention mask: row = query, column = key. Causal everywhere, or causal with full attention among the tokens of
+ * the same image (Transfusion's bidirectional image blocks), from the engine's `attentionMask` with one bidirectional
+ * span per image.
  */
 export function attentionMask(seq: readonly Position[], bidirectionalImages: boolean): boolean[][] {
-  return seq.map((q, i) =>
-    seq.map(
-      (k, j) =>
-        j <= i || (bidirectionalImages && q.modality === 'image' && k.modality === 'image' && q.segment === k.segment),
-    ),
+  const spans: [number, number][] = []
+  if (bidirectionalImages)
+    seq.forEach((p, t) => {
+      if (p.modality !== 'image') return
+      const last = spans[spans.length - 1]
+      if (last && last[1] === t && seq[t - 1]?.segment === p.segment) last[1] = t + 1
+      else spans.push([t, t + 1])
+    })
+  return (toArray(causalMask(seq.length, { bidirectional: spans })) as (boolean | number)[][]).map((row) =>
+    row.map(Boolean),
   )
 }
 
@@ -173,11 +142,10 @@ export function sampleActions(seed: number, n: number, outlierRate: number): num
 export type Bounds = 'minmax' | 'quantile'
 
 /**
- * Stands in for a `range` option of the engine's `kBinsDiscretizer` (OMAI_ENGINE_GAPS.md). Discretise one action
- * dimension into `bins` equal-width bins between the chosen bounds, as action tokens: values outside quantile bounds
- * are clipped to them. Built on the engine's `kBinsDiscretizer` (uniform strategy) fitted to the
- * clipped sample, and `quantile` for the bounds. Returns the bounds, the bin width and a coder: a value's bin index and
- * the bin centre it decodes to.
+ * Discretise one action dimension into `bins` equal-width bins between the chosen bounds, as action tokens, with the
+ * engine's `kBinsDiscretizer` (uniform strategy, `range` at the quantiles, linear quantiles); values outside the bounds
+ * fall in the edge bins. Returns the bounds, the bin width and a coder: a value's bin index and the bin centre it
+ * decodes to.
  */
 export function actionBins(
   sample: readonly number[],
@@ -185,11 +153,16 @@ export function actionBins(
   bounds: Bounds,
   levels: [number, number] = [0.01, 0.99],
 ) {
-  const lo = bounds === 'quantile' ? quantile([...sample], levels[0]) : Math.min(...sample)
-  const hi = bounds === 'quantile' ? quantile([...sample], levels[1]) : Math.max(...sample)
-  const clip = (v: number) => Math.min(hi, Math.max(lo, v))
-  const fitted = kBinsDiscretizer({ nBins: bins, strategy: 'uniform' }).fit({ x: sample.map((v) => [clip(v)]) })
-  const encode = (xs: readonly number[]): number[] => toFlat(fitted.transform(xs.map((v) => [clip(v)])))
+  const fitted = kBinsDiscretizer({
+    nBins: bins,
+    strategy: 'uniform',
+    quantileMethod: 'linear',
+    ...(bounds === 'quantile' ? { range: { quantiles: levels } } : {}),
+  }).fit({ x: sample.map((v) => [v]) })
+  const edges = fitted.params.edges[0] ?? [0, 1]
+  const lo = edges[0] ?? 0
+  const hi = edges[edges.length - 1] ?? 1
+  const encode = (xs: readonly number[]): number[] => toFlat(fitted.transform(xs.map((v) => [v])))
   const decode = (codes: readonly number[]): number[] => toFlat(fitted.inverseTransform(codes.map((c) => [c])))
   return { lo, hi, width: (hi - lo) / bins, encode, decode }
 }

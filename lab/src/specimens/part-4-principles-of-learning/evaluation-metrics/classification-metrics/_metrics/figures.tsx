@@ -43,15 +43,13 @@ import {
 import { ndtr, ndtri } from 'omai-engine/numerics/special'
 import { Generator, keyFromPath, normal } from 'omai-engine/random'
 import { asTensor, item, type TensorLike, toFlat } from 'omai-engine/tensor'
-import { cartesian, lines, points, polygons, type Polygon } from 'omai-render/charts'
+import { cartesian, columns, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   ControlPanel,
   DraggableLine,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
@@ -66,20 +64,6 @@ const flat = (t: TensorLike) => toFlat(asTensor(t))
 
 /** n standard normal draws from a keyed path, as numbers. */
 const gaussians = (path: string, n: number) => flat(normal(keyFromPath(0, path), [n]))
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 /**
  * A binormal sample: n cases, a fraction `prevalence` positive; negative scores ~ N(0, 1), positive ~ N(d, 1). The
@@ -329,6 +313,16 @@ export function ReliabilitySpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'MCE', value: fmt(r.mce), group: 'calibration' },
+        { label: 'RMS CE', value: fmt(r.rms), group: 'calibration' },
+        { label: 'ECE', value: fmt(r.ece), group: 'calibration' },
+        { label: 'log loss', value: fmt(r.logLoss), group: 'Brier decomposition' },
+        { label: 'Brier', value: fmt(r.brier), group: 'Brier decomposition' },
+        { label: 'reliability', value: fmt(r.reliability), group: 'Brier decomposition' },
+        { label: 'resolution', value: fmt(r.resolution), group: 'Brier decomposition' },
+        { label: 'uncertainty', value: fmt(r.uncertainty), group: 'Brier decomposition' },
+      ]}
       width="fill"
       height="auto"
       title="Reliability diagram of a mis-scaled model"
@@ -363,28 +357,6 @@ export function ReliabilitySpecimen() {
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 420} narrowAspect={1} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'calibration',
-              items: [
-                { label: 'MCE', value: fmt(r.mce) },
-                { label: 'RMS CE', value: fmt(r.rms) },
-                { label: 'ECE', value: fmt(r.ece) },
-              ],
-            },
-            {
-              title: 'Brier decomposition',
-              items: [
-                { label: 'log loss', value: fmt(r.logLoss) },
-                { label: 'Brier', value: fmt(r.brier) },
-                { label: 'reliability', value: fmt(r.reliability) },
-                { label: 'resolution', value: fmt(r.resolution) },
-                { label: 'uncertainty', value: fmt(r.uncertainty) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )
@@ -394,20 +366,6 @@ export function ReliabilitySpecimen() {
 
 /** Ten items with graded relevance 0–3, in their ideal order. */
 const GRADES = [3, 3, 2, 2, 2, 1, 1, 0, 0, 0]
-
-/** One bar from 0 to the value at x, w wide. */
-const bar = (x: number, value: number, w: number, colour: string, name: string): Polygon => ({
-  name,
-  colour,
-  opacity: 0.85,
-  edges: false,
-  points: [
-    [x - w / 2, 0],
-    [x + w / 2, 0],
-    [x + w / 2, value],
-    [x - w / 2, value],
-  ],
-})
 
 export function RankingSpecimen() {
   const t = useTokens()
@@ -448,7 +406,7 @@ export function RankingSpecimen() {
     (fig: Figure) =>
       cartesian(
         [
-          polygons(bars.ranks.map((r, i) => bar(r, bars.actual[i], 0.7, t.tab0, 'gain / log₂(i + 1)'))),
+          columns([{ x: bars.ranks, height: bars.actual, width: 0.7, colour: t.tab0, name: 'gain / log₂(i + 1)' }]),
           lines([
             {
               name: 'ideal gain / log₂(i + 1)',
@@ -717,15 +675,39 @@ export function TextSpecimen() {
   }, [reference, candidate])
   const build = useCallback(
     (fig: Figure) =>
-      cartesian([polygons(scores.precisions.map((p, i) => bar(i + 1, p, 0.6, t.tab0, 'clipped n-gram precision')))], {
-        figure: fig,
-        x: { label: 'n-gram order n', limits: [0.4, 4.6], ticks: { interval: 1 } },
-        y: { label: 'pₙ', limits: [0, 1] },
-      }),
+      cartesian(
+        [
+          columns([
+            {
+              x: scores.precisions.map((_, i) => i + 1),
+              height: scores.precisions,
+              width: 0.6,
+              colour: t.tab0,
+              name: 'clipped n-gram precision',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'n-gram order n', limits: [0.4, 4.6], ticks: { interval: 1 } },
+          y: { label: 'pₙ', limits: [0, 1] },
+        },
+      ),
     [scores, t],
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'BLEU', value: fmt(scores.bleu), group: 'overlap' },
+        { label: 'BLEU (add-one)', value: fmt(scores.smoothed), group: 'overlap' },
+        { label: 'chrF₂', value: fmt(scores.chrf), group: 'overlap' },
+        { label: 'ROUGE-1', value: fmt(scores.rouge1), group: 'overlap' },
+        { label: 'ROUGE-2', value: fmt(scores.rouge2), group: 'overlap' },
+        { label: 'ROUGE-L', value: fmt(scores.rougeL), group: 'overlap' },
+        { label: 'WER', value: fmt(scores.wer), group: 'edit rates' },
+        { label: 'CER', value: fmt(scores.cer), group: 'edit rates' },
+        { label: 'TER', value: fmt(scores.ter), group: 'edit rates' },
+      ]}
       width="fill"
       height="auto"
       title="Text metrics of one sentence pair"
@@ -740,29 +722,6 @@ export function TextSpecimen() {
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 260} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'overlap',
-              items: [
-                { label: 'BLEU', value: fmt(scores.bleu) },
-                { label: 'BLEU (add-one)', value: fmt(scores.smoothed) },
-                { label: 'chrF₂', value: fmt(scores.chrf) },
-                { label: 'ROUGE-1', value: fmt(scores.rouge1) },
-                { label: 'ROUGE-2', value: fmt(scores.rouge2) },
-                { label: 'ROUGE-L', value: fmt(scores.rougeL) },
-              ],
-            },
-            {
-              title: 'edit rates',
-              items: [
-                { label: 'WER', value: fmt(scores.wer) },
-                { label: 'CER', value: fmt(scores.cer) },
-                { label: 'TER', value: fmt(scores.ter) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

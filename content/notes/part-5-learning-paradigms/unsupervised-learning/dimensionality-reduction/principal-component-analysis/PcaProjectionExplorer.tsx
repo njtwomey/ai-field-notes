@@ -32,7 +32,7 @@ export function PcaProjectionExplorer() {
     return { x: x as number[][] }
   }, [angle, ratio])
 
-  const full = useMemo(() => pca.with({ nComponents: 2 }).fit({ x: data.x }), [data])
+  const full = useMemo(() => pca.fit({ x: data.x }), [data])
   const one = useMemo(() => pca.with({ nComponents: 1 }).fit({ x: data.x }), [data])
 
   const mean = full.params.mean as Vec2

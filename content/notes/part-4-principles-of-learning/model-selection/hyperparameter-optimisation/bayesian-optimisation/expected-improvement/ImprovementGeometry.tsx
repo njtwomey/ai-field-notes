@@ -1,13 +1,21 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { normal } from 'omai-engine/dists'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { expectedImprovement, probabilityOfImprovement } from 'omai-engine/tune'
 import palette from '@design/palette.json'
-import { useHeldRange } from '../_shared/held'
 
 const F_AXIS = toFlat(linspace(-2.5, 2.5, 401))
 const MU_AXIS = toFlat(linspace(-0.5, 2, 101))
@@ -51,7 +59,7 @@ export function ImprovementGeometry() {
   const pi = item(probabilityOfImprovement(mu, sigma, best, xi))
   const exploit = (best - xi - mu) * pi
   const explore = ei - exploit
-  const pRange = useHeldRange([0, ...density.p], 'density')
+  const pRange = useHeldRange(fitRange([0, ...density.p], [0, 1], 0.05), 'density')
 
   const buildDensity = useCallback(
     (fig: Figure) =>

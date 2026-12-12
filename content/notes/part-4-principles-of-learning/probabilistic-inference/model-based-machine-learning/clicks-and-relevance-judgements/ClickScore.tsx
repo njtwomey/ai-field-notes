@@ -1,9 +1,17 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, useHeldRange } from '../../_shared/figure'
+import { zeroRange } from '../../_shared/figure'
 import { grid } from '../_shared/gaussian'
 import { CLICK_MODEL, labelProbabilities, scoreDensities } from '../_shared/clicks'
 
@@ -28,7 +36,7 @@ export function ClickScore() {
 
   const d = useMemo(() => scoreDensities(S, clicks, exams, lab), [clicks, exams, lab])
   const probs = labelProbabilities(d.clicks.mean, d.clicks.variance)
-  const yRange = useHeldRange(fitRange([...d.prior, ...d.fromClicks, ...(lab !== null ? d.both : [])], 0))
+  const yRange = useHeldRange(zeroRange([...d.prior, ...d.fromClicks, ...(lab !== null ? d.both : [])]))
 
   const build = useCallback(
     (fig: Figure) => {

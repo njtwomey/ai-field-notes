@@ -1,12 +1,21 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, referenceLines } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { crossValidate, shuffleSplit } from 'omai-engine/learn/model-selection'
 import { rootMeanSquaredError } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { mean, std } from 'omai-engine/stats'
-import { fmt, useHeldRange, useSettled } from '../_shared/figure'
+import { fmt } from '../_shared/figure'
 import { freshSineSample, ridgePolynomial, sineSample, testMse } from '../_shared/problems'
 
 const FRACTIONS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]

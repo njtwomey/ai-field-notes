@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
-import { bars, plotAspect, segmentCurve } from '../../../_shared/figure-helpers'
 
 const N = 20000
 const LO = -50
@@ -54,11 +53,9 @@ export function LossScaling() {
 
   const bounds = useMemo(
     () =>
-      segmentCurve(
-        [lim.sub, lim.normal, lim.max]
-          .filter((v) => v > LO && v < HI)
-          .map((v) => ({ from: [v, 0] as const, to: [v, 0.09] as const })),
-      ),
+      [lim.sub, lim.normal, lim.max]
+        .filter((v) => v > LO && v < HI)
+        .map((v) => ({ from: [v, 0] as const, to: [v, 0.09] as const })),
     [lim],
   )
 
@@ -66,10 +63,10 @@ export function LossScaling() {
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ name: 'rounds to zero', x: xs, y: counts[0], width: BIN, colour: t.muted }),
-          ...bars({ name: 'representable', x: xs, y: counts[1], width: BIN, colour: t.tab0 }),
-          ...bars({ name: 'overflows to inf', x: xs, y: counts[2], width: BIN, colour: t.tab1 }),
-          lines([{ name: 'format limits', ...bounds, colour: t.muted, width: 1 }]),
+          columns([{ name: 'rounds to zero', x: xs, height: counts[0], width: BIN, colour: t.muted, opacity: 0.75 }]),
+          columns([{ name: 'representable', x: xs, height: counts[1], width: BIN, colour: t.tab0, opacity: 0.75 }]),
+          columns([{ name: 'overflows to inf', x: xs, height: counts[2], width: BIN, colour: t.tab1, opacity: 0.75 }]),
+          segments(bounds, { name: 'format limits', colour: t.muted, width: 1 }),
         ],
         {
           figure: fig,
@@ -107,7 +104,7 @@ export function LossScaling() {
       ]}
       caption="A histogram of 20,000 illustrative gradient magnitudes on a log2 scale, after multiplying the loss by 2^k. Grey lines mark the smallest subnormal, the smallest normal and the largest finite number of the format. In fp16 many unscaled gradients round to zero; a scale of about 2^8 to 2^16 rescues them without overflow. bf16 has the exponent range of fp32 and needs no scaling."
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.6} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>
   )
 }

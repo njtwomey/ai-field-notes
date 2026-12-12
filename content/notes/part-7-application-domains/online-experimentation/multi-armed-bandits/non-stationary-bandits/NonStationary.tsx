@@ -1,11 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, checkpoints, sampleBeta, type Rand } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
-import { slotColour, useHeldRange, fitRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 5000
 const RUNS = 10
@@ -169,12 +178,7 @@ export function NonStationary() {
     [means, t],
   )
 
-  const regretY = useHeldRange(
-    fitRange(
-      [...results.values()].flatMap((r) => r.regret),
-      { zero: true },
-    ),
-  )
+  const regretY = useHeldRange(zeroRange([...results.values()].flatMap((r) => r.regret)))
   const buildRegret = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = active.map((p) => {

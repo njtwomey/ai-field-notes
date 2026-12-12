@@ -36,8 +36,8 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 const N = 300

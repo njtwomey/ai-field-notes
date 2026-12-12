@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 import { Phi, gaussPdf, grid } from '../_shared/gaussian'
 import { predict, prior, update, type Belief } from '../_shared/probit'
 
@@ -54,7 +62,7 @@ export function AdPredictorStream() {
   const b = BELIEFS[step]
 
   const densities = useMemo(() => [1, 2, 3].map((ad) => W.map((w) => gaussPdf(w, b.mean[ad], b.variance[ad]))), [b])
-  const yRange = useHeldRange(fitRange(densities.flat(), 0))
+  const yRange = useHeldRange(zeroRange(densities.flat()))
 
   const buildDensities = useCallback(
     (fig: Figure) =>

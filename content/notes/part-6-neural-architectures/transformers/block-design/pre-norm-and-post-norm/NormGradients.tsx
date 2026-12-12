@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
+import { fitRange } from 'omai-render/figure'
 import { D, H, SEEDS, simulateNormStack, T } from '../_shared/norm-stack'
 
 const DEPTHS = ['6', '12', '24', '48'] as const
@@ -24,8 +24,11 @@ export function NormGradients() {
   const layers = useMemo(() => Array.from({ length: L }, (_, i) => i + 1), [L])
   const post = values.view === 'grad' ? sims.post.grad : sims.post.rms
   const pre = values.view === 'grad' ? sims.pre.grad : sims.pre.rms
-  const xRange = useHeldRange(fitRange(layers))
-  const yRange = fitRange([...post, ...pre], values.view === 'rms' ? [0, undefined] : [undefined, undefined])
+  const xRange = useHeldRange(fitRange(layers, [0, 1], 0.02))
+  const yRange =
+    values.view === 'rms'
+      ? ([0, fitRange([0, ...post, ...pre], [0, 1], 0.02)[1]] as const)
+      : fitRange([...post, ...pre], [0, 1], 0.02)
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -63,7 +66,7 @@ export function NormGradients() {
         { label: 'pre-norm residual RMS at layer L', value: formatNumber(sims.pre.rms[L - 1]) },
       ]}
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.4} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
     </FigureFrame>
   )
 }

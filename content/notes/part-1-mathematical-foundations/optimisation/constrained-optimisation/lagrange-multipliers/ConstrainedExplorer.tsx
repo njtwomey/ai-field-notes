@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { fminbound } from 'omai-engine/optim'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { cartesian, contours, type Layer, lines, type PointSet, points, vectorField } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, fitRange } from 'omai-render/figure'
 import {
   DraggableLine,
   DraggablePoints,
@@ -11,6 +11,7 @@ import {
   type ReadoutItem,
   ResponsiveChart,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { quantileLevels, sampleGrid } from './contours'
@@ -58,18 +59,6 @@ const norm = (a: Vec2) => Math.hypot(a[0], a[1])
 /** Round to the field's step, as the slider would. */
 const snapTo = (v: number, step: number | undefined) =>
   step === undefined ? v : Number((Math.round(v / step) * step).toFixed(6))
-
-/**
- * An axis range that fits the data and never shrinks while the figure is open: the union of
- * every range shown so far, kept in state (React's derived-state pattern).
- */
-export function useHeldRange(values: readonly number[]): Range {
-  const fit = niceRange(padRange(extentOf(values) ?? [0, 1], 0.04))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Everything that depends on the problem only: samples of the curve, f along it, stationary points and contours. */
 function analyse(problem: ConstrainedProblem) {
@@ -316,7 +305,7 @@ export function ConstrainedExplorer({
     ],
   )
 
-  const fRange = useHeldRange(a.values)
+  const fRange = useHeldRange(fitRange(a.values, [0, 1], 0.04))
   const buildProfile = useCallback(
     (fig: Figure) => {
       const sets: PointSet[] = []
@@ -466,7 +455,7 @@ export function SensitivityPanel({
     return { x, y: x.map(optimum) }
   }, [param.min, param.max, optimum])
   const c = param.value
-  const yRange = useHeldRange(curve.y)
+  const yRange = useHeldRange(fitRange(curve.y, [0, 1], 0.04))
   const build = useCallback(
     (fig: Figure) => {
       const f0 = optimum(c)

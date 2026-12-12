@@ -9,9 +9,10 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { slotColour, useHeldRange } from '../../../_shared/axis-helpers'
+import { slotColour } from '../../../_shared/axis-helpers'
 import {
   longTask,
   runStrategy,

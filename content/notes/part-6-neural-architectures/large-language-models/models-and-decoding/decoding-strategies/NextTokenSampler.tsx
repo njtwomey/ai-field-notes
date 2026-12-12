@@ -1,13 +1,12 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { entropy } from 'omai-engine/information'
 import { composeProcessors, temperatureProcessor, topKProcessor, topPProcessor } from 'omai-engine/nn'
 import { Generator } from 'omai-engine/random'
 import { item, softmax, toFlat } from 'omai-engine/tensor'
-import { barBins, useHeldRange } from '../../../_shared/axis-helpers'
 
 const V = 30
 const RANKS = Array.from({ length: V }, (_, i) => i + 1)
@@ -43,18 +42,12 @@ export function NextTokenSampler() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(RANKS, {
-            ...barBins(RANKS, r.tempered, 0.4),
-            name: 'after temperature',
-            colour: tk.muted,
-            opacity: 1,
-          }),
-          histogram(RANKS, {
-            ...barBins(RANKS, r.final, 0.4),
-            name: 'sampling distribution',
-            colour: tk.tab0,
-            opacity: 0.85,
-          }),
+          columns([
+            { x: RANKS, height: r.tempered, width: 0.8, name: 'after temperature', colour: tk.muted, opacity: 1 },
+          ]),
+          columns([
+            { x: RANKS, height: r.final, width: 0.8, name: 'sampling distribution', colour: tk.tab0, opacity: 0.85 },
+          ]),
         ],
         {
           figure: fig,

@@ -1,7 +1,16 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, rug, type Curve } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { splineFeatures } from 'omai-engine/learn/preprocessing'
 import { linearModel } from 'omai-engine/linear'
@@ -58,14 +67,6 @@ function noisyDraws(fn: Fn, part: string, n: number) {
   return { x, y: x.map((v, i) => f(v) + NOISE * eps[i]) }
 }
 
-/** An axis range that only grows, and restarts when the key changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
-
 /** One number encoded as bins, hat functions or cubic B-splines, and a linear model fitted on the encoding. */
 export function NumericEncodingFit() {
   const { values, set } = useParams({
@@ -111,12 +112,8 @@ export function NumericEncodingFit() {
     const full = encoder.params.knots[0] ?? []
     // The base knots: the full knot vector without the degree extra knots added at each end.
     const knotsAt = full.slice(degree, full.length - degree)
-    const lo = knotsAt[0] ?? a
-    const hi = knotsAt[knotsAt.length - 1] ?? b
-    // 'constant' holds every feature at its value at the nearest end of the training range, so the basis is
-    // evaluated at the clamped input (omai's own 'constant' extrapolation zeroes degree-0 bins outside the range).
-    const encode = (x: readonly number[]) =>
-      encoder.transform(column(extrapolation === 'constant' ? x.map((v) => Math.min(hi, Math.max(lo, v))) : x))
+    // 'constant' holds every feature at its value at the nearest end of the training range.
+    const encode = (x: readonly number[]) => encoder.transform(column(x))
     const model = linearModel({ alpha: L2 / TRAIN_N }).fit({ x: encode(train.x), y: train.y })
     const decide = (x: readonly number[]) => model.predict(encode(x))
     const rows = toArray(encode(xs)) as number[][]

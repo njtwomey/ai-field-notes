@@ -1,13 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { homophily as edgeHomophily } from 'omai-engine/graph'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 import { slotColour } from '../../_shared/graph-drawing'
-import { useSettled } from '../_shared/figure-helpers'
 import {
   drawBlockModel,
   homophilySweep,

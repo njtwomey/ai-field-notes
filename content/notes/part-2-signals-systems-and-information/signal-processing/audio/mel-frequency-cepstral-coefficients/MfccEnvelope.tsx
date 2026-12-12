@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines, type Layer, points } from 'omai-render/charts'
+import { cartesian, lines, type Layer, points, columns } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -45,9 +45,6 @@ function vowelFrame(vowel: Vowel, f0: number): number[] {
 
 /** Inverse of the orthonormal DCT-II (the orthonormal DCT-III). */
 const idct = (c: number[]): number[] => toFlat(trigIdct(c, 2, { norm: 'ortho' }))
-
-/** Bars of width 0.8 centred on whole numbers: one bin around each, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /** An axis range that grows with the data and never shrinks (restarting when `key` changes). */
 function useHeld(values: readonly number[], key = ''): Range {
@@ -102,23 +99,22 @@ export function MfccEnvelope() {
       const kept = ks.slice(0, values.keep)
       const dropped = ks.slice(values.keep)
       const bars: Layer[] = [
-        histogram(kept, {
-          bins: barBins(kept),
-          weights: r.mfcc.slice(0, values.keep),
-          name: 'kept',
-          colour: tk.tab1,
-          opacity: 1,
-        }),
+        columns([
+          { x: kept, height: r.mfcc.slice(0, values.keep), width: 0.8, name: 'kept', colour: tk.tab1, opacity: 1 },
+        ]),
       ]
       if (dropped.length > 0)
         bars.push(
-          histogram(dropped, {
-            bins: barBins(dropped),
-            weights: r.mfcc.slice(values.keep),
-            name: 'discarded',
-            colour: tk.muted,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: dropped,
+              height: r.mfcc.slice(values.keep),
+              width: 0.8,
+              name: 'discarded',
+              colour: tk.muted,
+              opacity: 1,
+            },
+          ]),
         )
       return cartesian(bars, {
         figure: fig,

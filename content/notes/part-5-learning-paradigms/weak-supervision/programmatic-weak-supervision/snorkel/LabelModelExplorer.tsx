@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, points } from 'omai-render/charts'
+import { cartesian, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, ResponsiveChart, Select, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -35,9 +35,6 @@ function labelModelReport(votes: number[][], classes: number, truth: number[], s
 }
 
 type NoisePreset = 'clean' | 'noisy' | 'adversarial'
-
-/** Bars of the given width centred on integer positions, as a histogram with one weighted bin per bar. */
-const barBins = (xs: readonly number[], width: number) => xs.flatMap((k) => [k - width / 2, k + width / 2])
 
 const LF_OPTIONS: { value: number; label: string }[] = [
   { value: 6, label: '6 LFs' },
@@ -115,13 +112,16 @@ export function LabelModelExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(lfIndices, {
-            bins: barBins(lfIndices, 0.5),
-            weights: estimatedAccuracies,
-            name: 'Snorkel estimated',
-            colour: t.tab1,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: lfIndices,
+              height: estimatedAccuracies,
+              width: 0.5,
+              name: 'Snorkel estimated',
+              colour: t.tab1,
+              opacity: 1,
+            },
+          ]),
           points([{ name: 'empirical', x: lfIndices, y: empiricalAccuracies, colour: t.tab0, size: 6 }]),
         ],
         {
@@ -138,13 +138,16 @@ export function LabelModelExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(METHODS, {
-            bins: barBins(METHODS, 0.6),
-            weights: overallAccuracies,
-            name: 'training label accuracy',
-            colour: t.tab0,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: METHODS,
+              height: overallAccuracies,
+              width: 0.6,
+              name: 'training label accuracy',
+              colour: t.tab0,
+              opacity: 1,
+            },
+          ]),
         ],
         {
           figure: fig,

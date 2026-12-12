@@ -9,10 +9,10 @@
  *   result is lost or garbled in the handoff with probability `handoff`. A single agent (n = 1) has no handoff.
  *
  * Costs are in units of one agent's full run; the orchestrated team also pays `overhead` per worker (the task
- * message, the returned summary and the orchestrator reading it). Majority votes use the engine's binomial.
+ * message, the returned summary and the orchestrator reading it). Majority votes are the engine's
+ * `majorityVoteAccuracy` with one wrong answer.
  */
-import { binomial } from 'omai-engine/dists'
-import { toFlat } from 'omai-engine/tensor'
+import { majorityVoteAccuracy } from 'omai-engine/stats'
 
 /** Settings of the model. */
 export interface TeamModel {
@@ -32,19 +32,6 @@ export interface TeamModel {
   readonly overhead: number
 }
 
-/** Probability that the right answer wins a majority vote of n independent answers, each right with probability p. */
-export function majorityAccuracy(n: number, p: number): number {
-  const ks = Array.from({ length: n + 1 }, (_, k) => k)
-  const pmf = toFlat(binomial(n, p).prob(ks)) as number[]
-  let total = 0
-  for (const k of ks) {
-    const w = pmf[k] ?? 0
-    if (2 * k > n) total += w
-    else if (2 * k === n) total += w / 2
-  }
-  return total
-}
-
 /** Accuracy and cost of a team of n agents on each kind of task. */
 export interface TeamPoint {
   readonly votingAccuracy: number
@@ -57,7 +44,7 @@ export interface TeamPoint {
 
 /** The model's figures for a team of n agents (n a positive integer). */
 export function teamPoint(n: number, m: TeamModel): TeamPoint {
-  const votingAccuracy = m.correlation * m.p + (1 - m.correlation) * majorityAccuracy(n, m.p)
+  const votingAccuracy = m.correlation * m.p + (1 - m.correlation) * majorityVoteAccuracy(n, m.p, 1)
   const covered = Math.min(m.subtopics, n * m.capacity)
   const coverage = covered / m.subtopics
   const delivered = n === 1 ? 1 : 1 - m.handoff

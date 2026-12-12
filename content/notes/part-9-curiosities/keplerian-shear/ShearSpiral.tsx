@@ -3,7 +3,6 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups } from '../_shared/figure'
 import { omega, pitchAngle, windTracers } from './shear'
 
 const R_IN = 1
@@ -67,6 +66,26 @@ export function ShearSpiral() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'orbits at r = 1',
+          value: formatNumber((omega(R_IN, q) * t) / (2 * Math.PI)),
+          group: `at t = ${t.toFixed(2)}`,
+        },
+        {
+          label: 'orbits at r = 3',
+          value: formatNumber((omega(R_OUT, q) * t) / (2 * Math.PI)),
+          group: `at t = ${t.toFixed(2)}`,
+        },
+        {
+          label: 'turns of the spiral, (Ω(1) − Ω(3)) t / 2π',
+          value: formatNumber(windings),
+          group: `at t = ${t.toFixed(2)}`,
+        },
+        { label: 'pitch angle at r = 2', value: `${pitchAngle(2, q, t).toFixed(1)}°`, group: `at t = ${t.toFixed(2)}` },
+        { label: 'Ω(2)', value: formatNumber(omega(2, q)), group: 'shear at r = 2' },
+        { label: 'r dΩ/dr = −qΩ', value: formatNumber(-q * omega(2, q)), group: 'shear at r = 2' },
+      ]}
       title="Shear winds a line into a spiral"
       width="fill"
       height="auto"
@@ -113,26 +132,6 @@ export function ShearSpiral() {
         <div className="mx-auto w-full max-w-xl">
           <ResponsiveChart square build={build} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `at t = ${t.toFixed(2)}`,
-              items: [
-                { label: 'orbits at r = 1', value: formatNumber((omega(R_IN, q) * t) / (2 * Math.PI)) },
-                { label: 'orbits at r = 3', value: formatNumber((omega(R_OUT, q) * t) / (2 * Math.PI)) },
-                { label: 'turns of the spiral, (Ω(1) − Ω(3)) t / 2π', value: formatNumber(windings) },
-                { label: 'pitch angle at r = 2', value: `${pitchAngle(2, q, t).toFixed(1)}°` },
-              ],
-            },
-            {
-              title: 'shear at r = 2',
-              items: [
-                { label: 'Ω(2)', value: formatNumber(omega(2, q)) },
-                { label: 'r dΩ/dr = −qΩ', value: formatNumber(-q * omega(2, q)) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, useHeldRange } from '../../_shared/figure'
+import { zeroRange } from '../../_shared/figure'
 import { gaussPdf, grid } from '../_shared/gaussian'
 import { exactS, vmp } from '../_shared/product'
 
@@ -30,7 +30,7 @@ export function ProductFactor() {
     }
   }, [values.mt, values.z, values.noise])
 
-  const yRange = useHeldRange(fitRange([...curves.exact, ...curves.matched, ...curves.vmp, ...curves.prior], 0))
+  const yRange = useHeldRange(zeroRange([...curves.exact, ...curves.matched, ...curves.vmp, ...curves.prior]))
 
   const build = useCallback(
     (fig: Figure) =>

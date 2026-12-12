@@ -29,8 +29,9 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import { type AdditiveData, additiveData, FAMILY_LINKS, type FamilyName, type LinkName } from './showcase-data'
 import {

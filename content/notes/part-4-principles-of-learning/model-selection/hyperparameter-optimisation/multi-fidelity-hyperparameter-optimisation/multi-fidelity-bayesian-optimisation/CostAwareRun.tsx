@@ -11,11 +11,12 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { keyFromPath } from 'omai-engine/random'
-import { ReadoutGroups } from '../../../_shared/ReadoutGroups'
-import { fitRange, useHeldRange, useLastResult } from '../../../_shared/figureHooks'
+import { useLastResult } from '../../../_shared/figureHooks'
 import { FORRESTER_MIN, forresterAt, forresterCurve, forresterLow } from '../../_shared/forrester'
 import { costAwareRun, type CostAwareAcquisition, type CostAwareState } from '../_shared/costAwareLoop'
 
@@ -226,6 +227,16 @@ export function CostAwareRun() {
   const counts = s ? [s.fidelity.filter((f) => f === 0).length, s.fidelity.filter((f) => f === 1).length] : [0, 0]
   return (
     <FigureFrame
+      readouts={[
+        { label: 'cost spent', value: s ? formatNumber(s.cost) : '—', group: 'run' },
+        { label: 'evaluations, cheap / full', value: `${counts[0]} / ${counts[1]}`, group: 'run' },
+        { label: 'best full-fidelity loss', value: s ? formatNumber(s.best) : '—', group: 'run' },
+        { label: 'at x', value: s ? formatNumber(s.bestX) : '—', group: 'run' },
+        { label: 'fitted ρ (truth 2)', value: s ? formatNumber(s.rho) : '—', group: 'run' },
+        { label: 'x', value: s ? formatNumber(s.next) : '—', group: 'next' },
+        { label: 'fidelity', value: s ? (s.nextFidelity === 0 ? 'cheap' : 'full') : '—', group: 'next' },
+        { label: 'minimum of f', value: `${formatNumber(F_MIN)} at x = 0.757`, group: 'truth' },
+      ]}
       width="fill"
       height="auto"
       title="Choosing the point and the fidelity"
@@ -282,28 +293,6 @@ export function CostAwareRun() {
         <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={buildModel} />
         <ResponsiveChart aspect={720 / 160} narrowAspect={2.4} build={buildAcquisition} />
         <ResponsiveChart aspect={720 / 160} narrowAspect={2.4} build={buildProgress} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'run',
-              items: [
-                { label: 'cost spent', value: s ? formatNumber(s.cost) : '—' },
-                { label: 'evaluations, cheap / full', value: `${counts[0]} / ${counts[1]}` },
-                { label: 'best full-fidelity loss', value: s ? formatNumber(s.best) : '—' },
-                { label: 'at x', value: s ? formatNumber(s.bestX) : '—' },
-                { label: 'fitted ρ (truth 2)', value: s ? formatNumber(s.rho) : '—' },
-              ],
-            },
-            {
-              title: 'next',
-              items: [
-                { label: 'x', value: s ? formatNumber(s.next) : '—' },
-                { label: 'fidelity', value: s ? (s.nextFidelity === 0 ? 'cheap' : 'full') : '—' },
-              ],
-            },
-            { title: 'truth', items: [{ label: 'minimum of f', value: `${formatNumber(F_MIN)} at x = 0.757` }] },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

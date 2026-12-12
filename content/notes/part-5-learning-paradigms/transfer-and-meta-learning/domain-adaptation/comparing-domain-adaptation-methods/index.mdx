@@ -76,19 +76,19 @@ Averaged over five seeds, target accuracy at four angles is:
 | -------------------- | ---- | ---- | ---- | ---- |
 | source only          | 1.00 | 0.89 | 0.54 | 0.31 |
 | importance weighting | 1.00 | 0.91 | 0.56 | 0.31 |
-| CORAL                | 1.00 | 0.87 | 0.51 | 0.37 |
-| MMD                  | 1.00 | 0.88 | 0.53 | 0.38 |
-| DANN                 | 1.00 | 0.93 | 0.82 | 0.50 |
+| CORAL                | 0.99 | 0.88 | 0.54 | 0.35 |
+| MMD                  | 0.99 | 0.82 | 0.53 | 0.41 |
+| DANN                 | 1.00 | 0.96 | 0.80 | 0.65 |
 
 With the target's share of class 1 lowered from 0.5 to 0.1, and the source left balanced, the 20° column becomes 0.90
-(source only), 0.93 (importance weighting), 0.78 (CORAL), 0.76 (MMD) and 0.87 (DANN).
+(source only), 0.93 (importance weighting), 0.80 (CORAL), 0.76 (MMD) and 0.89 (DANN).
 
 ## Simulation
 
 <MethodComparison />
 
 The panels show one draw at a time; the table above averages five. At 30° the default draw gives target accuracies of
-0.80 (source only), 0.82 (importance weighting), 0.76 (CORAL), 0.75 (MMD) and 0.86 (DANN).
+0.80 (source only), 0.82 (importance weighting), 0.81 (CORAL), 0.73 (MMD) and 0.81 (DANN).
 
 ## What it illustrates
 
@@ -99,15 +99,15 @@ The panels show one draw at a time; the table above averages five. At 30° the d
 - **A learnt statistic finds more than a fixed one.** CORAL and MMD compare fixed summaries of the features:
   covariances, or kernel mean embeddings at three bandwidths. The domain classifier of DANN learns whatever difference
   remains, and the features are trained to remove it (<NoteLink to="domain-adversarial-training" />). At 40° DANN keeps
-  0.82 accuracy against 0.51 to 0.56 for the other methods.
-- **Alignment has a limit.** At 60° every method is at or below one half. A rotation that large carries each arc onto
-  ground that the other class held in the source. Marginal alignment then has two near-equal matches, one of which swaps
-  the classes. The bound of <NoteLink to="domain-adaptation-theory" /> expresses this through its term $\lambda$, the
-  error of the best joint hypothesis on the aligned features.
+  0.80 accuracy against 0.53 to 0.56 for the other methods.
+- **Alignment has a limit.** At 60° the four other methods are at or below 0.41 and DANN reaches 0.65. A rotation that
+  large carries each arc onto ground that the other class held in the source. Marginal alignment then has two near-equal
+  matches, one of which swaps the classes. The bound of <NoteLink to="domain-adaptation-theory" /> expresses this
+  through its term $\lambda$, the error of the best joint hypothesis on the aligned features.
 - **Label shift breaks marginal alignment.** With 10% of the target in
   class 1, matching the marginal feature distributions forces some class 0 target points onto features that the source
-  assigns to class 1. CORAL and MMD lose 10 and 13 points of accuracy at 20° relative to the balanced target, DANN loses
-  6, and source-only training loses none <Cite id="zhao2019invariant" />. <NoteLink to="label-shift-and-target-shift" />
+  assigns to class 1. CORAL, MMD and DANN lose 8, 6 and 7 points of accuracy at 20° relative to the balanced target, and
+  source-only training loses none <Cite id="zhao2019invariant" />. <NoteLink to="label-shift-and-target-shift" />
   covers the correction by <NoteLink to="class-weights">class weights</NoteLink>, and
   <NoteLink to="open-set-and-partial-domain-adaptation" /> the case of a class missing from the target.
 
@@ -120,7 +120,7 @@ The panels show one draw at a time; the table above averages five. At 30° the d
   classifier's error on held-out features, and reverse validation, which trains a second model on target pseudo-labels
   and scores it on the source.
 - **Larger alignment weights.** Raising $\lambda$ to 1000 for CORAL or to 5 for MMD improves the 60° accuracy by up to
-  0.15 in the same setting. The price is paid at small angles: MMD at $\lambda = 5$ falls to about 0.88 on an unrotated
+  0.10 in the same setting. The price is paid at small angles: MMD at $\lambda = 5$ falls to about 0.89 on an unrotated
   target, because the alignment term distorts features that needed no change.
 - **Real data.** <NoteLink to="distribution-shift-datasets" /> lists benchmarks (Office-31, VisDA, DomainNet, WILDS)
   where the same comparison is run with pretrained image encoders. The ordering of methods there depends on the dataset

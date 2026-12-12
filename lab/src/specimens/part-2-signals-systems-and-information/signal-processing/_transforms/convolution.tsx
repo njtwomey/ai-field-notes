@@ -20,9 +20,9 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo, useState } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { fmt, range, stems } from './common'
 
 const N = 48

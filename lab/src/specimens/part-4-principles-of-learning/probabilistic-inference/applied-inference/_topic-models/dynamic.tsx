@@ -20,6 +20,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  TrainControls,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'
@@ -28,42 +29,14 @@ import { dtmCorpus, PLANTED, type DtmInput, type DtmRun } from './dtm'
 const SHOWN_WORDS = 12
 const fmt = (v: number | undefined) =>
   v !== undefined && Number.isFinite(v) ? formatNumber(Number(v.toPrecision(4))) : '—'
-const button = 'rounded border border-current px-2 py-0.5 text-xs font-semibold disabled:opacity-50'
 
 const createWorker = () => new Worker(new URL('./dtm.worker.ts', import.meta.url), { type: 'module' })
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
-    </div>
-  )
-}
-
-/** The Train button, a progress bar and a status line (aifn TrainControls). */
-function TrainBar({
-  running,
-  progress,
-  text,
-  onTrain,
-  colour,
-}: {
-  running: boolean
-  progress: number
-  text: string
-  onTrain: () => void
-  colour: string
-}) {
-  return (
-    <div className="flex items-center gap-3 text-xs">
-      <button type="button" className={button} disabled={running} onClick={onTrain}>
-        {running ? 'training…' : 'Train'}
-      </button>
-      <div className="h-1.5 w-48 rounded bg-current/10">
-        <div className="h-1.5 rounded" style={{ width: `${Math.round(100 * progress)}%`, background: colour }} />
-      </div>
-      <span className="opacity-70">{text}</span>
     </div>
   )
 }
@@ -278,7 +251,15 @@ export function DynamicTopicFigure() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <Row label="1 · corpus">
-            <NumberField label="time slices" value={v.slices} onChange={(slices) => set({ slices })} min={2} max={12} integer ladder={[4, 6, 10]} />
+            <NumberField
+              label="time slices"
+              value={v.slices}
+              onChange={(slices) => set({ slices })}
+              min={2}
+              max={12}
+              integer
+              ladder={[4, 6, 10]}
+            />
             <NumberField
               label="documents per slice"
               value={v.perSlice}
@@ -300,7 +281,15 @@ export function DynamicTopicFigure() {
             />
           </Row>
           <Row label="2 · model">
-            <NumberField label="topics K" value={v.topics} onChange={(topics) => set({ topics })} min={2} max={8} integer ladder={[3, 4, 6]} />
+            <NumberField
+              label="topics K"
+              value={v.topics}
+              onChange={(topics) => set({ topics })}
+              min={2}
+              max={8}
+              integer
+              ladder={[3, 4, 6]}
+            />
             <NumberField
               label="drift variance σ²"
               value={v.variance}
@@ -331,13 +320,21 @@ export function DynamicTopicFigure() {
               ladder={[10, 30, 60]}
               slider={false}
             />
-            <NumberField label="seed" value={v.seed} onChange={(seed) => set({ seed })} min={0} max={9999} integer slider={false} />
-            <TrainBar
-              running={trained.running}
-              progress={trained.running ? trained.progress : run ? 1 : 0}
-              text={trained.error ? 'the fit failed' : `${done} / ${trained.held?.job.steps ?? v.steps} steps`}
+            <NumberField
+              label="seed"
+              value={v.seed}
+              onChange={(seed) => set({ seed })}
+              min={0}
+              max={9999}
+              integer
+              slider={false}
+            />
+            <TrainControls
               onTrain={onTrain}
-              colour={slot(t, 0)}
+              running={trained.running}
+              label={trained.running ? 'training…' : 'Train'}
+              progress={trained.running ? trained.progress : run ? 1 : 0}
+              status={trained.error ? 'the fit failed' : `${done} / ${trained.held?.job.steps ?? v.steps} steps`}
             />
           </Row>
           <Row label="4 · topic shown">
@@ -356,7 +353,7 @@ export function DynamicTopicFigure() {
           <div className="w-full overflow-x-auto">
             <table className="my-2 w-full text-sm">
               <thead>
-                <tr className="text-muted-foreground text-left">
+                <tr className="text-left text-muted-foreground">
                   <th className="w-28 py-1 font-normal">topic</th>
                   {slices.map((tt) => (
                     <th key={tt} className="py-1 font-normal">
@@ -386,7 +383,7 @@ export function DynamicTopicFigure() {
             </table>
           </div>
         ) : (
-          <div className="text-muted-foreground px-2 py-3 text-sm">{empty ?? 'fitting…'}</div>
+          <div className="px-2 py-3 text-sm text-muted-foreground">{empty ?? 'fitting…'}</div>
         )}
         <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-3">
           <ResponsiveChart aspect={1} build={buildFitted} />

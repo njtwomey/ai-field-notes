@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
@@ -15,14 +23,6 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
   { value: 'discord', label: 'heartbeat with one abnormal beat' },
 ]
 const TIMES = Array.from({ length: N }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
 
@@ -124,7 +124,13 @@ export function MatrixProfileExplorer() {
         [
           lines([{ name: 'matrix profile', x: r.profile.map((_, i) => i), y: r.profile, colour: tk.tab0, width: 2 }]),
           points([
-            { name: 'motif (minimum)', x: [r.motif, r.pair], y: [r.profile[r.motif], r.profile[r.pair]], colour: tk.tab1, size: 9 },
+            {
+              name: 'motif (minimum)',
+              x: [r.motif, r.pair],
+              y: [r.profile[r.motif], r.profile[r.pair]],
+              colour: tk.tab1,
+              size: 9,
+            },
             { name: 'discord (maximum)', x: [r.discord], y: [r.profile[r.discord]], colour: tk.tab2, size: 9 },
           ]),
         ],
@@ -141,8 +147,24 @@ export function MatrixProfileExplorer() {
       controls={
         <>
           <Select label="series" value={state.scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
-          <NumberField label="subsequence length m" value={state.m} onChange={(v) => set({ m: v })} min={8} max={80} step={4} integer />
-          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
+          <NumberField
+            label="subsequence length m"
+            value={state.m}
+            onChange={(v) => set({ m: v })}
+            min={8}
+            max={80}
+            step={4}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={

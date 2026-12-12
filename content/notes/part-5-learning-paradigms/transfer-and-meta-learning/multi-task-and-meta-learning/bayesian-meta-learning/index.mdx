@@ -156,15 +156,16 @@ $(x, y) = (0, 1)$ and $(1, 0.5)$.
    moved most of the way back to the prior, mean $0$ and standard deviation $1$.
 
 A neural process meets the same support set with no kernel in sight. After 1000 meta-training steps on such functions
-(the figure's default), the CNP predicts $0.92 \pm 0.29$ at $x_* = 0.5$, close to the posterior but less certain. At
-$x_* = 2$ it predicts $0.61 \pm 0.37$: it extrapolates the support values with half the posterior's spread. The CNP has
-learnt where to be uncertain in typical support sets but not the exact posterior.
+(the figure's default), the CNP predicts $0.65 \pm 0.43$ at $x_* = 0.5$, below the posterior mean and more than twice as
+uncertain. At $x_* = 2$ it predicts $-0.05 \pm 0.74$, close to the posterior's $0.048 \pm 0.742$: away from the support
+set it falls back to the prior, as the posterior does. The CNP has learnt where to be uncertain in typical support sets
+but not the exact posterior.
 
 <NeuralProcess />
 
-Averaged over 30 new tasks, the exact posterior's log-likelihood per held-out point rises from $-0.79$ with one context
-point to $1.21$ with twelve, against $-1.27$ for the prior alone. The CNP rises from $-1.12$ to $-0.42$ after 1000 steps
-and to $-0.22$ after 3000. It uses its context, but the fixed-size average limits how much of it reaches the decoder.
+Averaged over 30 new tasks, the exact posterior's log-likelihood per held-out point rises from $-1.06$ with one context
+point to $1.13$ with twelve, against $-1.46$ for the prior alone. The CNP rises from $-1.49$ to $-0.65$ after 1000 steps
+and to $-0.37$ after 3000. It uses its context, but the fixed-size average limits how much of it reaches the decoder.
 
 ## Assumptions
 

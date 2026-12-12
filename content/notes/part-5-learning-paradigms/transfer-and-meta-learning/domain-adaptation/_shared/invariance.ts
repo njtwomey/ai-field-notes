@@ -14,14 +14,14 @@
  * - `erm`: the mean of the environments' risks (engine `irmObjective` with weight 0);
  * - `irm`: IRMv1 (engine `irmObjective`), the weight ramped in after a quarter of the steps;
  * - `vrex`: the mean risk plus the weighted variance of the risks (engine `vrexObjective`);
- * - `group-dro`: the q-weighted sum of risks, with q updated by exponentiated gradient on the risks
- *   (Sagawa et al.'s online algorithm), a stand-in for an engine group DRO objective.
+ * - `group-dro`: the q-weighted sum of risks, with q updated by exponentiated gradient on the risks (engine `groupDro`,
+ *   Sagawa et al.'s online algorithm).
  */
 import { valueAndGrad } from 'omai-engine/autodiff'
-import { irmObjective, mse, vrexObjective } from 'omai-engine/losses'
+import { groupDro, type GroupDroState, irmObjective, mse, vrexObjective } from 'omai-engine/losses'
 import { adam, applyUpdates } from 'omai-engine/optim'
 import { keyFromPath, normal } from 'omai-engine/random'
-import { add, item, matmul, mul, tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { matmul, mul, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 export type Variant = 'label' | 'spurious'
 export type Objective = 'erm' | 'irm' | 'vrex' | 'group-dro'
@@ -96,7 +96,10 @@ export function fitInvariant(envs: readonly Environment[], o: FitOptions): Fit {
   const ys = envs.map((e) => tensor(e.y))
   const every = o.every ?? 10
   const ramp = Math.floor(o.steps / 4)
-  let q = envs.map(() => 1 / envs.length)
+  const dro = groupDro({ stepSize: o.weight, risk: mse })
+  // Group DRO's weights q: the state of the engine objective, carried from one step to the next.
+  let droState: GroupDroState | undefined
+  let nextDroState: GroupDroState | undefined
   const batches = (beta: Value) => xs.map((x, k) => ({ scores: matmul(x, beta), target: ys[k] as Value }))
   const loss =
     (stepIndex: number) =>
@@ -114,8 +117,11 @@ export function fitInvariant(envs: readonly Environment[], o: FitOptions): Fit {
           const w = stepIndex < ramp ? 1 : o.weight
           return mul(1 / Math.max(1, w), vrexObjective(env, { risk: mse, penaltyWeight: w }).total)
         }
-        case 'group-dro':
-          return env.map((e, k) => mul(q[k] ?? 0, mse(e.scores, e.target))).reduce((s, r) => add(s, r))
+        case 'group-dro': {
+          const r = dro(env, droState)
+          nextDroState = r.state
+          return r.total
+        }
       }
     }
   const opt = adam({ learningRate: o.rate })
@@ -124,14 +130,8 @@ export function fitInvariant(envs: readonly Environment[], o: FitOptions): Fit {
   let state = opt.init(params)
   const path: [number, number][] = [[0, 0]]
   for (let t = 0; t < o.steps; t++) {
-    if (o.objective === 'group-dro') {
-      // Exponentiated gradient on the group weights: raise the weight of the environments with the larger risk.
-      const risks = batches(params.beta).map((e) => item(mse(e.scores, e.target)))
-      const raised = q.map((v, k) => v * Math.exp(o.weight * (risks[k] ?? 0)))
-      const total = raised.reduce((s, v) => s + v, 0)
-      q = raised.map((v) => v / total)
-    }
     const { grad } = valueAndGrad(loss(t))(params)
+    droState = nextDroState
     const u = opt.update(grad, state, params)
     state = u.state
     params = applyUpdates(params, u.updates) as P
@@ -141,5 +141,5 @@ export function fitInvariant(envs: readonly Environment[], o: FitOptions): Fit {
     }
   }
   const b = toFlat(params.beta) as number[]
-  return { path, beta: [b[0] ?? 0, b[1] ?? 0], q }
+  return { path, beta: [b[0] ?? 0, b[1] ?? 0], q: [...(droState?.q ?? envs.map(() => 1 / envs.length))] }
 }

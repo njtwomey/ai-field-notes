@@ -1,17 +1,17 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Select,
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -25,39 +25,6 @@ const LENGTHS = [
 ] as const
 
 const text = (a: Antecedent) => ruleText(a.conditions, { names: TITANIC_NAMES, levels: TITANIC_LEVELS })
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
-
-/** The value once it has stopped changing for `ms` (a heavy run waits for a slider to stop). Memoise what you pass. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    if (Object.is(value, settled)) return
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, settled, ms])
-  return settled
-}
 
 /** Metropolis-Hastings over decision lists for Titanic survival: the chain, the current list and its rule probabilities. */
 export function BrlSampler() {
@@ -191,6 +158,25 @@ export function BrlSampler() {
   if (!s) return null
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'log prior + log likelihood',
+          value: `${formatNumber(current.score.logPrior)} + ${formatNumber(current.score.logLikelihood)} = ${formatNumber(current.score.logPosterior)}`,
+          group: `step ${s.t}: proposal ${s.proposal}, ${s.accepted ? 'accepted' : 'rejected'}`,
+        },
+        ...current.lines
+          .map((l, k) => ({
+            label: `${k + 1}`,
+            value: `${l}  (${current.counts[k][0]} died : ${current.counts[k][1]} survived)`,
+          }))
+          .map((r) => ({
+            ...r,
+            group: `step ${s.t}: proposal ${s.proposal}, ${s.accepted ? 'accepted' : 'rejected'}`,
+          })),
+        ...best.lines
+          .map((l, k) => ({ label: `${k + 1}`, value: l }))
+          .map((r) => ({ ...r, group: `best list so far, log posterior ${formatNumber(s.bestLogPosterior)}` })),
+      ]}
       width="fill"
       height="auto"
       title="Sampling decision lists for Titanic survival"
@@ -249,27 +235,6 @@ export function BrlSampler() {
             build={buildLengths}
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `step ${s.t}: proposal ${s.proposal}, ${s.accepted ? 'accepted' : 'rejected'}`,
-              items: [
-                {
-                  label: 'log prior + log likelihood',
-                  value: `${formatNumber(current.score.logPrior)} + ${formatNumber(current.score.logLikelihood)} = ${formatNumber(current.score.logPosterior)}`,
-                },
-                ...current.lines.map((l, k) => ({
-                  label: `${k + 1}`,
-                  value: `${l}  (${current.counts[k][0]} died : ${current.counts[k][1]} survived)`,
-                })),
-              ],
-            },
-            {
-              title: `best list so far, log posterior ${formatNumber(s.bestLogPosterior)}`,
-              items: best.lines.map((l, k) => ({ label: `${k + 1}`, value: l })),
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

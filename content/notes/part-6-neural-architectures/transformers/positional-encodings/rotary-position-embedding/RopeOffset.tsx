@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { applyRotary, rotaryAngles, sinusoidalPositions } from 'omai-engine/nn'
 import { Generator } from 'omai-engine/random'
 import { add, broadcastTo, div, matmul, mul, reshape, toFlat, type Value } from 'omai-engine/tensor'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
 
 const D = 64
 const MAX_OFFSET = 48
@@ -58,8 +66,8 @@ export function RopeOffset() {
     return { a, b, gap }
   }, [values.method, values.m2, base])
 
-  const xRange = useHeldRange(fitRange(OFFSETS))
-  const yRange = useHeldRange(fitRange([...r.a, ...r.b]))
+  const xRange = useHeldRange(fitRange(OFFSETS, [0, 1], 0.02))
+  const yRange = useHeldRange(fitRange([...r.a, ...r.b], [0, 1], 0.02))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -104,7 +112,7 @@ export function RopeOffset() {
       }
       readouts={[{ label: 'largest gap between the curves', value: formatNumber(r.gap) }]}
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.4} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
     </FigureFrame>
   )
 }

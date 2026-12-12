@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -12,6 +12,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -25,16 +26,6 @@ const BINS = 30
 const STEP = 0.05
 const clamp = (v: number) => Math.min(BOX - 0.5, Math.max(-BOX + 0.5, v))
 const snap = (v: number) => Number((Math.round(clamp(v) / STEP) * STEP).toFixed(2))
-
-/** The value once it has stopped changing for `ms` milliseconds, so heavy work follows a slider when it is released. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /**
  * The kernel two-sample test built one permutation at a time: each step shuffles the pooled sample's labels, splits it

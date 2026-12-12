@@ -1,33 +1,20 @@
 /**
  * Self-supervised pre-training of a one-layer GCN encoder on a two-community graph with noisy node features
  * (omai-engine `makeContextualSbm`), by Deep Graph Infomax, by two-view contrast (GRACE) or by masked feature
- * reconstruction (GraphMAE), then a linear probe on the frozen embeddings with five labels per community. DGI is the
- * engine's `dgiLoss` (the sum of the two mean binary cross-entropies, twice the paper's mean over all 2n scores); GRACE
- * and GraphMAE are composed from omai-engine layers and losses. Each is trained with `fit`; runs in the stage worker.
+ * reconstruction (GraphMAE), then a linear probe on the frozen embeddings with five labels per community. The
+ * objectives are the engine's: `dgiLoss` (the sum of the two mean binary cross-entropies, twice the paper's mean over
+ * all 2n scores), `graceLoss` (views by `dropEdge` and `maskFeatures`, negatives within and across the views) and
+ * `graphMaeLoss` (a learned token, re-masking, the scaled cosine error). Each is trained with `fit`; runs in the stage
+ * worker.
  */
 
 import { xy } from 'omai-engine/data'
 import { makeContextualSbm } from 'omai-engine/datasets'
-import { dgiLoss, infoNce } from 'omai-engine/losses'
-import { Bilinear, fit, GCNConv, Linear, ModuleDict, type Params } from 'omai-engine/nn'
+import { dgiLoss } from 'omai-engine/losses'
+import { Bilinear, fit, GCNConv, graceLoss, graphMaeLoss, Linear, ModuleDict, type Params } from 'omai-engine/nn'
 import { adam } from 'omai-engine/optim'
 import { Generator, type Key, keyFromPath } from 'omai-engine/random'
-import {
-  add,
-  div,
-  matmul,
-  mul,
-  ones,
-  relu,
-  sqrt,
-  square,
-  sub,
-  sum,
-  tensor,
-  toArray,
-  toFlat,
-  type Value,
-} from 'omai-engine/tensor'
+import { relu, reshape, tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
 import { probeAccuracy } from '../_shared/graphs'
 import { principalPlane } from '../_shared/walks'
 
@@ -82,7 +69,6 @@ export function pretrainGraph(input: PretrainInput, progress: (fraction: number)
   const edges = g ? (toArray(g.edges) as [number, number][]) : []
   const features = g?.nodeFeatures ? (toArray(g.nodeFeatures) as number[][]) : []
   const labels = g?.nodeLabels ? Array.from(toFlat(g.nodeLabels), Number) : []
-  const n = labels.length
   const edgeIndex = (es: readonly (readonly [number, number])[]) =>
     tensor([es.flatMap(([a, b]) => [a, b]), es.flatMap(([a, b]) => [b, a])], { dtype: 'int32' })
   const full = edgeIndex(edges)
@@ -117,47 +103,44 @@ export function pretrainGraph(input: PretrainInput, progress: (fraction: number)
     )
   }
 
-  // GRACE: two views by edge dropping and feature masking, a projection head, and InfoNCE in both directions.
-  const grace = (p: Params, gen: Generator) => {
-    const view = () => {
-      const keepEdge = toFlat(gen.uniform([edges.length]))
-      const kept = edges.filter((_, i) => keepEdge[i] >= input.edgeDrop)
-      const keepColumn = Array.from(toFlat(gen.uniform([FEATURES])), (u) => (u >= input.featureMask ? 1 : 0))
-      return encode(p, mul(x, tensor([keepColumn])), edgeIndex(kept.length > 0 ? kept : edges.slice(0, 1)))
-    }
+  // GRACE: two views by edge dropping (an edge and its reverse together) and feature masking, a projection head, and
+  // the contrastive loss in both directions.
+  const grace = (p: Params, key: Key) => {
     const head = (h: Value) =>
       (net.get('projection2') as Linear).apply(
         part(p, 'projection2'),
         relu((net.get('projection1') as Linear).apply(part(p, 'projection1'), h)),
       )
-    const z1 = head(view())
-    const z2 = head(view())
-    return mul(add(infoNce(z1, z2, { temperature: 0.5 }), infoNce(z2, z1, { temperature: 0.5 })), 0.5)
+    return graceLoss(
+      (features, e) => encode(p, features, e),
+      x,
+      full,
+      head,
+      { edgeDrop: input.edgeDrop, featureMask: input.featureMask, undirected: true, temperature: 0.5 },
+      key,
+    )
   }
 
   // GraphMAE: replace masked nodes' features by a learned token, re-mask their codes, decode, and score the masked
   // nodes by the scaled cosine error (1 − cos)².
-  const graphmae = (p: Params, gen: Generator) => {
-    const draw = toFlat(gen.uniform([n]))
-    const masked: number[] = Array.from({ length: n }, (_, i) => (draw[i] < input.nodeMask ? 1 : 0))
-    const m = tensor(masked.map((v) => [v]))
-    const keep = sub(ones([n, 1]), m)
-    const token = (net.get('token') as Linear).apply(part(p, 'token'), tensor([[1]]))
-    const h = encode(p, add(mul(x, keep), mul(m, matmul(ones([n, 1]), token))), full)
-    const decoded = (net.get('decoder') as GCNConv).apply(part(p, 'decoder'), { x: mul(h, keep), edgeIndex: full })
-    const norm = (a: Value) => sqrt(add(sum(square(a), 1, true), 1e-12))
-    const cos = sum(mul(div(decoded, norm(decoded)), div(x, norm(x))), 1, true)
-    const count = Math.max(
-      1,
-      masked.reduce((s, v) => s + v, 0),
+  const graphmae = (p: Params, key: Key) => {
+    const token = reshape((net.get('token') as Linear).apply(part(p, 'token'), tensor([[1]])), [FEATURES])
+    const decode = (h: Value, e: Value) =>
+      (net.get('decoder') as GCNConv).apply(part(p, 'decoder'), { x: h, edgeIndex: e })
+    return graphMaeLoss(
+      (features, e) => encode(p, features, e),
+      decode,
+      x,
+      full,
+      token,
+      { maskRate: input.nodeMask },
+      key,
     )
-    return div(sum(mul(square(sub(ones([n, 1]), cos)), m)), count)
   }
 
   // The untrained encoder's embeddings, taken before fit updates the parameters.
   const random = toArray(encode(net.params, x, full)) as number[][]
-  const objective = (p: Params, key: Key) =>
-    input.method === 'dgi' ? dgi(p, key) : { grace, graphmae }[input.method](p, new Generator(key))
+  const objective = (p: Params, key: Key) => ({ dgi, grace, graphmae })[input.method](p, key)
   const start = Date.now()
   let done = 0
   const result = fit(net, xy([[0]], [0]), {

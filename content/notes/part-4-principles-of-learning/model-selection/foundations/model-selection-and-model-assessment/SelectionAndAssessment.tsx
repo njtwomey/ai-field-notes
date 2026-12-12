@@ -1,13 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { lstsq } from 'omai-engine/numerics/linalg'
 import { polyval, polyvander } from 'omai-engine/numerics/polynomial'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { add, item, mean as average, mul, sin, square, sub, toFlat } from 'omai-engine/tensor'
-import { useSettled } from '../../cross-validation/_shared/figure'
 
 /** The candidates: least-squares polynomials of degree 0 to 8. */
 const CANDIDATES = Array.from({ length: 9 }, (_, degree) => degree)

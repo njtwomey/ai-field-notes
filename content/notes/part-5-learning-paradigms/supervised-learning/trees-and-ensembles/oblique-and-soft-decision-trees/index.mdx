@@ -121,9 +121,10 @@ harder.
 
 The figure fits three trees of depth 2 to 200 points from two Gaussian classes whose Bayes boundary is a line at a
 draggable angle. At the default angle of 46°, the axis-aligned tree's test accuracy is $0.897$, and an axis-aligned tree
-of depth 6, with 13 leaves, reaches $0.934$. The oblique tree, with a logistic regression at each node, reaches $0.964$,
-the Bayes accuracy. The soft tree, started from the oblique tree and refined by <Gloss name="l-bfgs" /> at $T = 0.3$,
-reaches $0.967$. Turning the angle to 0° or 90° lets the axis-aligned tree match the others.
+of depth 6, with 13 leaves, reaches $0.934$. The oblique tree takes each split's direction from a logistic regression at
+the node and cuts along it where the Gini impurity is least; it reaches $0.963$, within $0.001$ of the Bayes accuracy.
+The soft tree, started from the oblique tree and refined by <Gloss name="l-bfgs" /> at $T = 0.3$, reaches $0.967$.
+Turning the angle to 0° or 90° lets the axis-aligned tree match the others.
 
 <ObliqueSoftTrees />
 

@@ -1,14 +1,23 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { solve } from 'omai-engine/numerics/linalg'
 import { proxL1, proxTv1d } from 'omai-engine/optim'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { differencePenalty } from 'omai-engine/stats/smoothing'
 import { add, eye, mul, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
 
 const N = 100
 const T = Array.from({ length: N }, (_, i) => i)

@@ -13,7 +13,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cellShapes, grid, percent } from '../_shared/figure-helpers'
-import { adaBoostPredictions, conflictingMoons, trAdaBoost, trAdaVote } from '../_shared/tradaboost'
+import { adaBoostPredictions, conflictingMoons, trAdaBoost } from '../_shared/tradaboost'
 
 const BOX = { x: [-1.8, 2.8] as const, y: [-1.6, 2.2] as const }
 const GRID = grid(BOX.x, BOX.y, 47, 39)
@@ -44,7 +44,7 @@ export function TrAdaBoostRounds() {
     const tr = trAdaBoost(d, { rounds, depth, at, targetShare: share })
     const test = d.xtest.length
     const options = { rounds, depth, at: d.xtest }
-    const votes = Array.from({ length: rounds }, (_, k) => trAdaVote(tr, k + 1))
+    const votes = tr.votes
     const keep = d.xs.flatMap((p, i) => ((p[0] ?? 0) <= cut ? [i] : []))
     return {
       d,

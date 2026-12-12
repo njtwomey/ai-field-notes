@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, points, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { spearman } from 'omai-engine/stats'
-import { fitRange, segmentCurve, useHeldRange } from '../../_shared/charts'
 import { rampPoints } from '../_shared/colour'
 import { heatEigenmaps } from '../_shared/graphs'
 import { swissRollSample } from '../_shared/rolls'
@@ -36,7 +36,7 @@ export function HeatKernelRoll() {
       eigenvalues: r.eigenvalues,
       shortCount: short.filter(Boolean).length,
       shortShare: total > 0 ? shortWeight / total : 0,
-      shorts: segmentCurve(r.edges.filter((_, e) => short[e]).map(segment)),
+      shorts: r.edges.filter((_, e) => short[e]).map(segment),
     }
   }, [data, state.k, state.width])
   const rho = Math.abs(spearman(fit.f1, data.t).statistic)
@@ -49,7 +49,9 @@ export function HeatKernelRoll() {
     (fig: Figure) =>
       cartesian(
         [
-          lines(fit.shorts.x.length > 0 ? [{ name: 'short circuits', ...fit.shorts, colour: tk.tab1, width: 1 }] : []),
+          ...(fit.shorts.length > 0
+            ? [segments(fit.shorts, { name: 'short circuits', colour: tk.tab1, width: 1 })]
+            : []),
           points(
             rampPoints(
               data.t,

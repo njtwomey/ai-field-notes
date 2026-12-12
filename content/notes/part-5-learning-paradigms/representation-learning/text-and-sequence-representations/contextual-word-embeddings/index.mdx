@@ -112,11 +112,11 @@ of one ambiguous word in 400 held-out sentences, and the right panel scores each
 
 At layer 0, every "bank" has the same vector, and a probe for the sense can only guess the commoner one (0.56 of the
 held-out sentences). At the defaults (2 layers, width 16, 2 topic words per sentence, 300 steps), a nearest-centroid
-probe on layer 2 names the sense of every held-out "bank". Self-similarity there is 0.86, against 0.24 for two random
+probe on layer 2 names the sense of every held-out "bank". Self-similarity there is 0.79, against 0.25 for two random
 words, so the vectors still share a large common part. With 0 training steps the probe already reaches 0.73 to 0.78 on
 layers 1 and 2, because attention with random weights still averages the context into each position. Training raises it
 to 1.00 on both layers. With 1 topic word per sentence, the sense is written in a single word, and the trained probe
-scores between 0.73 and 0.77 on layers 1 and 2.
+scores 0.80 on layer 1 and 0.64 on layer 2.
 
 ## Worked example
 

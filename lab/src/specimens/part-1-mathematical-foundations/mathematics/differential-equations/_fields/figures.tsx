@@ -20,7 +20,6 @@ import {
   inBox,
   NumberField,
   Player,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
@@ -212,20 +211,6 @@ const FIXED_LABEL: Record<FixedPointReport['type'], string> = {
   degenerate: 'degenerate',
 }
 
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups(props: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {props.groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 export function PhasePortraitSpecimen() {
   const tk = useTokens()
   const { values, set } = useParams({
@@ -382,6 +367,19 @@ export function PhasePortraitSpecimen() {
   })
   return (
     <FigureFrame
+      readouts={[
+        ...fixedItems.map((r) => ({ ...r, group: 'fixed points' })),
+        { label: 'time', value: time(frame), group: 'flow' },
+        ...(cycle
+          ? [
+              {
+                label: 'limit cycle',
+                value: `period ${fmt(cycle.period)}, Floquet multiplier ${fmt(cycle.multiplier)}${cycle.converged ? '' : ' (not converged)'}`,
+              },
+            ]
+          : []
+        ).map((r) => ({ ...r, group: 'flow' })),
+      ]}
       width="fill"
       height="auto"
       title="Phase portrait"
@@ -433,25 +431,6 @@ export function PhasePortraitSpecimen() {
             }}
           />
         }
-      />
-      <ReadoutGroups
-        groups={[
-          { title: 'fixed points', items: fixedItems },
-          {
-            title: 'flow',
-            items: [
-              { label: 'time', value: time(frame) },
-              ...(cycle
-                ? [
-                    {
-                      label: 'limit cycle',
-                      value: `period ${fmt(cycle.period)}, Floquet multiplier ${fmt(cycle.multiplier)}${cycle.converged ? '' : ' (not converged)'}`,
-                    },
-                  ]
-                : []),
-            ],
-          },
-        ]}
       />
     </FigureFrame>
   )

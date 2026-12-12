@@ -12,6 +12,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -28,7 +29,6 @@ import {
   type LinearPolicy,
   type Vec,
 } from './linear'
-import { useHeldRange } from '../../_shared/held'
 
 /** A seeded random source in the shape `play` takes. */
 const rng = (seed: number) => {

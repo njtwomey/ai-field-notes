@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, niceRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { beta as betaDistribution, normal } from 'omai-engine/dists'
 import { erfc, lbeta } from 'omai-engine/numerics/special'
@@ -9,14 +9,6 @@ import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const GRID = toFlat(linspace(0.0005, 0.9995, 600))
 const logBeta = (a: number, b: number) => item(lbeta(a, b))
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * A coin's exact beta posterior against its Laplace approximation, a Gaussian at the MAP estimate with variance equal to

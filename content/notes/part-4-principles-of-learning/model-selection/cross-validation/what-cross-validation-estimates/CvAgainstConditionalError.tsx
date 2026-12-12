@@ -1,7 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursRegressor, requireVerb, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -10,7 +19,6 @@ import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { pearson } from 'omai-engine/stats'
 import { fromStorage } from 'omai-engine/tensor'
-import { useSettled } from '../_shared/figure'
 
 const TEST = 5000
 const LEARNERS = ['least squares', '10-nearest neighbours'] as const

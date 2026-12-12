@@ -1,13 +1,22 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { entropy } from 'omai-engine/information'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 import { shapeletDistance, shapeletSplit } from 'omai-engine/timeseries'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const PER_CLASS = 8
 const LENGTH = 60
@@ -123,8 +132,20 @@ export function ShapeletSplit() {
   )
   const curves0 = useMemo(() => panel(0), [panel])
   const curves1 = useMemo(() => panel(1), [panel])
-  const range0 = useHeldRange(fitRange(curves0.flatMap((c) => c.y)))
-  const range1 = useHeldRange(fitRange(curves1.flatMap((c) => c.y)))
+  const range0 = useHeldRange(
+    fitRange(
+      curves0.flatMap((c) => c.y),
+      [0, 1],
+      0.04,
+    ),
+  )
+  const range1 = useHeldRange(
+    fitRange(
+      curves1.flatMap((c) => c.y),
+      [0, 1],
+      0.04,
+    ),
+  )
   const build0 = useCallback(
     (fig: Figure) =>
       cartesian([lines(curves0)], {
@@ -144,7 +165,7 @@ export function ShapeletSplit() {
     [curves1, range1],
   )
 
-  const distanceRange = useHeldRange(fitRange(r.distances, { zero: true }))
+  const distanceRange = useHeldRange(zeroRange(r.distances))
   const buildOrderline = useCallback(
     (fig: Figure) =>
       cartesian(

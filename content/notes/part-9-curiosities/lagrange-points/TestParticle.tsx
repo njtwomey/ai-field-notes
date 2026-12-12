@@ -12,9 +12,10 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useKeptPlayback, useSettled } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { lagrangePoints, linspace, potentialGrid, runParticle } from './restricted'
 
 const XS = linspace(-1.5, 1.5, 201)

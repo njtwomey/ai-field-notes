@@ -3,7 +3,7 @@
  * `kNeighboursRegressor`; the study is in bias-variance-study.ts): fits to many training sets, their mean against the
  * truth, the decomposition per x, and the totals across complexity (in a worker) with the complexity draggable.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
@@ -17,9 +17,10 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { decompose, GRID, type Sweep, type SweepInput, type Target, trainingSets } from './bias-variance-study'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
@@ -40,16 +41,6 @@ const LOW = 1e-3
 const HIGH = 10
 const clip = (a: readonly number[]) => a.map((v) => Math.max(LOW, Math.min(HIGH, v)))
 const EMPTY: Sweep = { values: [], bias2: [], variance: [], error: [], trainError: [] }
-
-/** The value, once it has stopped changing for `ms`: the study runs when a control settles, not on every drag frame. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /** Keep the last finished value while a new one runs. */
 function useLastResult<R>(result: R | undefined, initial: R): R {

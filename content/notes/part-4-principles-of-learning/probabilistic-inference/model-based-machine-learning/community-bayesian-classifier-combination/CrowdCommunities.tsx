@@ -2,11 +2,10 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item as tensorItem } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/figure'
 import {
   accuracy,
   argmax,

@@ -12,8 +12,9 @@
  * - `diffusion`: a DDPM with 50 steps of a linear schedule, trained by the engine's `diffusionTrainer` on noise
  *   prediction and sampled by its DDPM sampler; its held-out score is the variational bound of Ho et al. (2020),
  *   estimated with one noise draw per point and step.
- * - `flow-matching`: a velocity network trained by conditional flow matching on straight paths; its log-likelihood is
- *   exact up to ODE error, computed by the engine's `CNF` block (instantaneous change of variables, exact trace).
+ * - `flow-matching`: a velocity network trained by conditional flow matching on straight paths (`trainFlowMatching`);
+ *   its log-likelihood is exact up to ODE error, computed by the engine's `CNF` block (instantaneous change of
+ *   variables, exact trace).
  *
  * Every run reports its samples, its held-out negative log-likelihood (or bound), the network passes per sample, the
  * training time and two sample scores from the data's exact density: the share of samples in the data's high-density
@@ -28,21 +29,20 @@ import { adam, applyUpdates, chain, clipByGlobalNorm, cosineDecay } from 'omai-e
 import { foldIn, type Key, keyFromPath, normal, randint, uniform } from 'omai-engine/random'
 import { target, ulaKernel } from 'omai-engine/sampling'
 import {
+  diffusionElbo,
   diffusionTrainer,
   discreteSchedule,
   linearBetas,
   networkModel,
   sampleDiffusion,
   scoreNetwork,
+  trainFlowMatching as fitFlowMatching,
 } from 'omai-engine/stochastic'
-import { quantile } from 'omai-engine/stats'
+import { modeCoverage } from 'omai-engine/metrics'
 import {
   add,
-  argmax,
-  concat,
   div,
   exp,
-  full,
   item,
   mean,
   mul,
@@ -370,7 +370,7 @@ const BETAS = linearBetas(T, { start: 0.002, end: 0.4 })
 /**
  * A DDPM (Ho et al., 2020) with T = 50 steps: the engine's `scoreNetwork` (two hidden layers of 64, Fourier time
  * features) trained on noise prediction by `diffusionTrainer`, sampled by the engine's DDPM sampler, and scored by the
- * variational bound on −log p(x) (`diffusionBound`, standing in for a missing engine function).
+ * variational bound on −log p(x) (`diffusionElbo`, one noise draw per point and step).
  */
 function trainDiffusion(c: Context): Trained {
   const schedule = discreteSchedule(BETAS)
@@ -405,50 +405,9 @@ function trainDiffusion(c: Context): Trained {
   )
   const model = networkModel(network, run.state.params)
   const samples = sampleDiffusion({ schedule, model, shape: [SAMPLES, 2], steps: T, method: 'ddpm' }, c.key(5, 2)).x
-  // The network's step t sits at time t / T of the discrete schedule.
-  const nll = diffusionBound((x, t) => model(x, t / T), BETAS, c.test, c.key(5, 3))
+  // diffusionElbo calls the model at time t / T for step t, the times of the discrete schedule.
+  const nll = item(mean(diffusionElbo(model, BETAS, c.test, c.key(5, 3))))
   return { samples, likelihood: 'bound', nll, passes: T, loss }
-}
-
-/**
- * The variational bound of a DDPM on −log p(x₀) in nats per point, for a noise-prediction network ε(x_t, t) at integer
- * steps t = 1, …, T and reverse variance σ_t² = β_t: L_T + Σ_{t ≥ 2} L_{t−1} + L_0 (Ho et al., 2020), with one noise
- * draw per point and step. Stands in for a missing engine function (`diffusionElbo` in OMAI_ENGINE_GAPS.md).
- */
-export function diffusionBound(
-  epsilon: (xt: Value, t: number) => Value,
-  betas: readonly number[],
-  x0: Value,
-  k: Key,
-): number {
-  const steps = betas.length
-  const alphaBar: number[] = [1]
-  betas.forEach((b, i) => alphaBar.push((alphaBar[i] as number) * (1 - b)))
-  const n = x0.shape[0] ?? 1
-  const d = x0.shape[1] ?? 1
-  const last = alphaBar[steps] as number
-  // L_T = KL(q(x_T | x_0) ‖ N(0, I)), per coordinate ½ (ᾱ_T x² − ᾱ_T − log(1 − ᾱ_T)).
-  let bound = item(mean(sum(sub(mul(square(x0), last * 0.5), 0.5 * (last + Math.log(1 - last))), -1)))
-  for (let t = 1; t <= steps; t++) {
-    const b = betas[t - 1] as number
-    const a = 1 - b
-    const ab = alphaBar[t] as number
-    const eps = normal(foldIn(k, t), [n, d])
-    const xt = add(mul(x0, Math.sqrt(ab)), mul(eps, Math.sqrt(1 - ab)))
-    const e = epsilon(xt, t)
-    if (t >= 2) {
-      // KL(N(μ̃, β̃_t I) ‖ N(μ_θ, β_t I)): the variance mismatch per coordinate plus ‖μ̃ − μ_θ‖² / (2 β_t), where
-      // μ̃ − μ_θ = β_t (ε_θ − ε) / √(α_t (1 − ᾱ_t)).
-      const ratio = (1 - (alphaBar[t - 1] as number)) / (1 - ab)
-      const error = item(mean(sum(square(sub(e, eps)), -1)))
-      bound += 0.5 * d * (ratio - 1 - Math.log(ratio)) + (error * b) / (2 * a * (1 - ab))
-    } else {
-      // L_0 = −log N(x_0; μ_θ(x_1, 1), β_1 I).
-      const mu = div(sub(xt, mul(e, b / Math.sqrt(1 - ab))), Math.sqrt(a))
-      bound += item(mean(sum(square(sub(x0, mu)), -1))) / (2 * b) + 0.5 * d * Math.log(2 * Math.PI * b)
-    }
-  }
-  return bound
 }
 
 /** Euler steps when sampling a flow-matching model, and the RK4 step of its likelihood. */
@@ -457,34 +416,44 @@ const FM_LIKELIHOOD_DT = 1 / 20
 
 /**
  * Conditional flow matching on straight paths (Lipman et al., 2023): x_t = (1 − t) x₀ + t x₁ with x₀ ~ N(0, I), and the
- * velocity network v_θ(x, t) regressed onto x₁ − x₀. Samples integrate dx/dt = v_θ from t = 0 to 1 with Euler steps;
- * the log-likelihood comes from the engine's `CNF` block, which carries data from t = 1 back to t = 0.
+ * velocity network v_θ(x, t) (an MLP over [x, t]) regressed onto x₁ − x₀ by the engine's `trainFlowMatching`. Samples
+ * integrate dx/dt = v_θ from t = 0 to 1 with Euler steps; the log-likelihood comes from the engine's `CNF` block, which
+ * carries data from t = 1 back to t = 0.
  */
 function trainFlowMatching(c: Context): Trained {
-  const net = mlp([3, 2 * HIDDEN, 2 * HIDDEN, 2], { activation: () => new SiLU(), key: c.key(6, 0) })
-  const { params, loss } = adamLoop<Params>(
-    net.params,
-    (p, s) => {
-      const x1 = c.batch(s)
-      const x0 = normal(c.key(6, 1, s), [BATCH, 2])
-      const t = uniform(c.key(6, 2, s), [BATCH, 1])
-      const xt = add(mul(sub(1, t), x0), mul(t, x1))
-      return mean(sum(square(sub(net.apply(p, concat([xt, t], 1)), sub(x1, x0))), -1))
+  const network = scoreNetwork({ dim: 2, hidden: [2 * HIDDEN, 2 * HIDDEN], encode: (t) => [t], key: c.key(6, 0) })
+  const every = Math.max(1, Math.floor(c.steps / RECORDS))
+  const run = fitFlowMatching(network, c.train, {
+    steps: c.steps,
+    optimizer: chain(clipByGlobalNorm(10), adam({ learningRate: cosineDecay(RATE, c.steps, 0.05) })),
+    batch: BATCH,
+    key: c.key(6, 1),
+    onProgress: (step) => {
+      if (step % every === 0 || step === c.steps) c.progress((0.9 * step) / c.steps)
     },
-    c.steps,
-    c.progress,
-  )
-  const v = (t: number, x: Value): Value => net.apply(params, concat([x, full([x.shape[0] ?? 1, 1], t)], 1))
+  })
+  // The engine's loss is the mean over the two coordinates; the objective of the note is the squared norm, twice that.
+  const loss = { step: [] as number[], value: [] as number[] }
+  let total = 0
+  run.losses.forEach((value, s) => {
+    total += value
+    if ((s + 1) % every === 0 || s + 1 === c.steps) {
+      loss.step.push(s + 1)
+      loss.value.push((2 * total) / ((s % every) + 1))
+      total = 0
+    }
+  })
+  const v = (t: number, x: Value): Value => run.model(x, t)
   const times = Array.from({ length: FM_STEPS + 1 }, (_, i) => i / FM_STEPS)
   const path = odeint(v, normal(c.key(6, 3), [SAMPLES, 2]), times, { method: euler({ dt: 1 / FM_STEPS }) })
   const samples = reshape(take(path, tensor([FM_STEPS]), 0), [SAMPLES, 2])
   const cnf = new blocks.CNF(2, {
     solver: odeSolver('RK4', { dt: FM_LIKELIHOOD_DT }),
-    field: net,
+    field: network.module,
     timeDependent: true,
     interval: [1, 0],
   })
-  const nll = -item(mean(cnf.logProb({ field: params }, c.test)))
+  const nll = -item(mean(cnf.logProb({ field: run.params }, c.test)))
   return { samples, likelihood: 'exact', nll, passes: FM_STEPS, loss }
 }
 
@@ -538,21 +507,9 @@ export function trainFamily(
   const started = performance.now()
   const trained = TRAINERS[input.family](context)
   const trainMs = performance.now() - started
-  // The data's high-density region: log p at least the 1% quantile over held-out points.
-  const threshold = quantile(test.logProb(test.x), 0.01)
+  // High quality: log p at least the 1% quantile over held-out points; a mode is hit with a fifth of its share.
   const priors = Array.from({ length: test.classes }, (_, j) => test.y.filter((v) => v === j).length / test.y.length)
-  const lp = toFlat(test.logProb(trained.samples))
-  const mode = toFlat(argmax(test.posterior(trained.samples), 1))
-  const counts = priors.map(() => 0)
-  let good = 0
-  lp.forEach((v, j) => {
-    if (v >= threshold) {
-      good++
-      const m = mode[j] ?? 0
-      counts[m] = (counts[m] ?? 0) + 1
-    }
-  })
-  const n = lp.length
+  const scores = modeCoverage(trained.samples, test, test.x, { priors })
   progress(1)
   return {
     data: points,
@@ -566,8 +523,8 @@ export function trainFamily(
       passes: trained.passes,
       trainMs,
       loss: trained.loss,
-      precision: good / n,
-      modes: { hit: counts.filter((c, j) => c >= 0.2 * (priors[j] ?? 0) * n).length, total: priors.length },
+      precision: scores.precision,
+      modes: { hit: scores.hit, total: scores.total },
     },
   }
 }

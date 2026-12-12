@@ -7,7 +7,7 @@
  * the Beta law of coverage over calibration draws. Each data set is split into a calibration half (where maps and
  * quantiles are fitted) and a test half (where they are judged).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { beta } from 'omai-engine/dists'
 import {
   betaCalibration,
@@ -55,42 +55,17 @@ import {
   ControlPanel,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 const flat = (t: TensorLike) => Array.from(toFlat(asTensor(t)))
-
-/** The value, once it has stopped changing for `ms`: a study runs when a control settles, not on every drag frame. */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 // ── Model outputs with a known truth ─────────────────────────────────────────────────────────────────────────────────
 
@@ -188,7 +163,7 @@ export function ReliabilityMapsSpecimen() {
     bins: 12,
   })
   const inputs = useMemo(() => ({ ...s }), [s])
-  const at = useSettled(inputs)
+  const at = useSettled(inputs, 250)
   const r = useMemo(() => {
     const { classes: K, temperature, bias, n, seed, map: m, bins } = at
     const d = classifierOutputs(keyFromPath(0, 'calibration/outputs', seed), n, K, temperature, bias)
@@ -471,6 +446,14 @@ export function ConformalRegressionSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        ...BANDS.map((b) => ({
+          label: b.label,
+          value: `${fmt(r.coverage[b.value].coverage)} · width ${fmt(r.coverage[b.value].meanSize)}`,
+        })).map((r) => ({ ...r, group: `coverage on ${nTest} test cases (target ${fmt(1 - alpha)})` })),
+        { label: 'split q̂', value: fmt(r.qSplit), group: 'quantiles' },
+        { label: 'CQR q̂', value: fmt(r.qCqr), group: 'quantiles' },
+      ]}
       width="fill"
       height="auto"
       title="Conformal intervals reach the target coverage"
@@ -538,24 +521,6 @@ export function ConformalRegressionSpecimen() {
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: `coverage on ${nTest} test cases (target ${fmt(1 - alpha)})`,
-              items: BANDS.map((b) => ({
-                label: b.label,
-                value: `${fmt(r.coverage[b.value].coverage)} · width ${fmt(r.coverage[b.value].meanSize)}`,
-              })),
-            },
-            {
-              title: 'quantiles',
-              items: [
-                { label: 'split q̂', value: fmt(r.qSplit) },
-                { label: 'CQR q̂', value: fmt(r.qCqr) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )
@@ -569,7 +534,7 @@ export function CoverageLawSpecimen() {
   const { calibration: n, alpha, repeats } = s
   const nTest = 2000
   const inputs = useMemo(() => ({ n, alpha, repeats }), [n, alpha, repeats])
-  const at = useSettled(inputs)
+  const at = useSettled(inputs, 250)
   const coverage = useMemo(() => {
     const out: number[] = []
     for (let r = 0; r < at.repeats; r++) {
@@ -705,7 +670,7 @@ export function ConformalSetsSpecimen() {
     lambda: 0.05,
   })
   const inputs = useMemo(() => ({ ...s }), [s])
-  const at = useSettled(inputs)
+  const at = useSettled(inputs, 250)
   const n = 4000
   const r = useMemo(() => {
     const { classes: K, temperature, separation, seed, alpha, lambda } = at
@@ -761,6 +726,18 @@ export function ConformalSetsSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        ...r
+          .map((sc, k) => ({
+            title: SCORES[k].label,
+            items: [
+              { label: 'coverage', value: fmt(sc.coverage) },
+              { label: 'mean size', value: fmt(sc.meanSize) },
+              { label: 'q̂', value: fmt(sc.quantile) },
+            ],
+          }))
+          .flatMap((g) => g.items.map((r) => ({ ...r, group: g.title }))),
+      ]}
       width="fill"
       height="auto"
       title="Conformal sets: LAC, APS and RAPS"
@@ -827,16 +804,6 @@ export function ConformalSetsSpecimen() {
     >
       <div className="flex flex-col gap-2" style={{ opacity: at !== inputs ? 0.6 : 1 }}>
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={r.map((sc, k) => ({
-            title: SCORES[k].label,
-            items: [
-              { label: 'coverage', value: fmt(sc.coverage) },
-              { label: 'mean size', value: fmt(sc.meanSize) },
-              { label: 'q̂', value: fmt(sc.quantile) },
-            ],
-          }))}
-        />
       </div>
     </FigureFrame>
   )

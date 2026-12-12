@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -21,9 +21,6 @@ const WINDOWS: { value: Win; label: string }[] = [
   { value: 'blackman', label: 'Blackman' },
   { value: 'kaiser', label: 'Kaiser' },
 ]
-
-/** Bars of width 0.8 centred on whole numbers: one bin around each, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /** An axis range that grows with the data and never shrinks (restarting when `key` changes). */
 function useHeld(values: readonly number[], key = ''): Range {
@@ -82,7 +79,7 @@ export function FirDesignExplorer() {
   )
   const impulse = useCallback(
     (fig: Figure) =>
-      cartesian([histogram(taps, { bins: barBins(taps), weights: r.h, name: 'h[n]', colour: tk.tab0, opacity: 1 })], {
+      cartesian([columns([{ x: taps, height: r.h, width: 0.8, name: 'h[n]', colour: tk.tab0, opacity: 1 }])], {
         figure: fig,
         x: { label: 'n', limits: nRange },
         y: { label: 'h[n]', limits: hRange },

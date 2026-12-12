@@ -19,8 +19,9 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { FitRow } from './fit-row'
 import { fmt, useTrainedMlp } from './mlp'
 import type { MlpSetup } from './network'

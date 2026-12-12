@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { kalmanFilter, type LinearGaussianModel, rtsSmoother } from 'omai-engine/dynamics/filtering'
 import { covarianceEllipse } from 'omai-engine/numerics/geometry'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 import { constantVelocity, positionRmse, simulate, type Vec } from '../_shared/linear-gaussian'
 
 const STEPS = 40
@@ -126,7 +134,7 @@ export function SmootherTracking() {
     [r],
   )
   const tRange = useHeldRange([1, STEPS])
-  const sdRange = useHeldRange(fitRange([...spread.filter, ...spread.smoother], { zero: true }))
+  const sdRange = useHeldRange(zeroRange([...spread.filter, ...spread.smoother]))
   const buildSpread = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -179,7 +187,7 @@ export function SmootherTracking() {
         <div className="mx-auto w-full max-w-xl">
           <ResponsiveChart square build={buildPlane} />
         </div>
-        <ResponsiveChart aspect={plotAspect(180)} narrowAspect={2.2} build={buildSpread} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildSpread} />
       </div>
     </FigureFrame>
   )

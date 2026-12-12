@@ -16,15 +16,7 @@ import { formatNumber } from 'omai-render/theme'
 import { makeBlobs } from 'omai-engine/datasets'
 import { keyFromPath } from 'omai-engine/random'
 import { linspace, toArray, toFlat } from 'omai-engine/tensor'
-import {
-  laplaceLogistic,
-  latentMoments,
-  moderatedProbability,
-  monteCarloProbability,
-  pluginProbability,
-  posteriorDraws,
-  type Rows,
-} from '../_shared/bayesian-logistic'
+import { laplaceLogistic, latentMoments, posteriorDraws, predictive, type Rows } from '../_shared/bayesian-logistic'
 
 const BOX = 5
 const G = toFlat(linspace(-BOX, BOX, 51))
@@ -70,19 +62,14 @@ export function LaplacePredictive() {
 
   const post = useMemo(() => laplaceLogistic(data.x, data.y, values.priorSd ** 2), [data, values.priorSd])
 
-  const fields = useMemo(() => {
-    const m = latentMoments(post, GRID)
-    return { plugin: pluginProbability(m.mean), bayes: moderatedProbability(m.mean, m.variance) }
-  }, [post])
+  const fields = useMemo(
+    () => ({ plugin: predictive(post, GRID, 'plugin'), bayes: predictive(post, GRID, 'probit') }),
+    [post],
+  )
 
   const lineDraws = useMemo(
     () => posteriorDraws(post, keyFromPath(0, values.seed, 1), values.draws),
     [post, values.seed, values.draws],
-  )
-
-  const readoutDraws = useMemo(
-    () => posteriorDraws(post, keyFromPath(0, values.seed, 2), READOUT_DRAWS),
-    [post, values.seed],
   )
 
   const query = useMemo(() => {
@@ -91,11 +78,11 @@ export function LaplacePredictive() {
     return {
       mean: m.mean[0],
       sd: Math.sqrt(m.variance[0]),
-      plugin: pluginProbability(m.mean)[0],
-      moderated: moderatedProbability(m.mean, m.variance)[0],
-      monteCarlo: monteCarloProbability(readoutDraws, q)[0],
+      plugin: predictive(post, q, 'plugin')[0],
+      moderated: predictive(post, q, 'probit')[0],
+      monteCarlo: predictive(post, q, 'monteCarlo', { key: keyFromPath(0, values.seed, 2), count: READOUT_DRAWS })[0],
     }
-  }, [post, readoutDraws, values.qx, values.qy])
+  }, [post, values.seed, values.qx, values.qy])
 
   const ramp = useMemo(
     () => [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],

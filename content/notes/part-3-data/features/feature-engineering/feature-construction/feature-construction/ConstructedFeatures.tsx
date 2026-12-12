@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { fitRange, type Figure } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { pipeline, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -28,16 +36,6 @@ const AGAINST = [
   { value: 'x2', label: 'x₂' },
   { value: 'x1x2', label: 'x₁x₂' },
 ] as const
-
-/** A range fitted to the data once per key and held while the data change under the same key (aifn `hold: 'initial'`). */
-function useHeldInitial(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  if (held.key !== key) {
-    setHeld({ key, range: fit })
-    return fit
-  }
-  return held.range
-}
 
 const column = (x: Value, j: number) => take(x, j, 1)
 
@@ -124,7 +122,7 @@ export function ConstructedFeatures() {
     return { x: toFlat(axis), r }
   }, [data, scores, chosen, against])
 
-  const ry = useHeldInitial(niceRange(padRange(extentOf(residual.r) ?? [-1, 1], 0.05)), features)
+  const ry = useHeldRange(fitRange(residual.r), features, 'initial')
   const tk = useTokens()
   const scoreChart = useCallback(
     (fig: Figure) => {

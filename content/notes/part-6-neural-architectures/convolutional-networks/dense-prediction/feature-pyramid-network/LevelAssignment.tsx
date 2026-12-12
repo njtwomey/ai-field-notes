@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { boxIou } from 'omai-engine/metrics'
 import { toFlat } from 'omai-engine/tensor'
 import { generateAnchors, type BoxCoords as Box } from 'omai-engine/vision'
-import { bars, cartesian, lines } from 'omai-render/charts'
+import { bars, cartesian, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -15,18 +15,15 @@ const RATIOS = [0.5, 1, 2]
 const PANEL = 330
 const KEEP_CENTRE = inBox([0, W], [0, H])
 
-type Seg = [number, number, number, number]
-const outline = ([x0, y0, x1, y1]: Box): Seg[] => [
-  [x0, y0, x1, y0],
-  [x1, y0, x1, y1],
-  [x1, y1, x0, y1],
-  [x0, y1, x0, y0],
+/** The segment from (x0, y0) to (x1, y1). */
+const seg = (x0: number, y0: number, x1: number, y1: number): Segment => ({ from: [x0, y0], to: [x1, y1] })
+/** The four edges of a box. */
+const outline = ([x0, y0, x1, y1]: Box): Segment[] => [
+  seg(x0, y0, x1, y0),
+  seg(x1, y0, x1, y1),
+  seg(x1, y1, x0, y1),
+  seg(x0, y1, x0, y0),
 ]
-/** Segments as one NaN-broken curve. */
-const segmentCurve = (segs: readonly Seg[]) => ({
-  x: segs.flatMap(([x0, , x1]) => [x0, x1, Number.NaN]),
-  y: segs.flatMap(([, y0, , y1]) => [y0, y1, Number.NaN]),
-})
 
 /**
  * The anchors of level k (area (32 · 2^(k−2))², ratios 1:2, 1:1, 2:1, sides rounded to whole pixels) centred on the
@@ -50,14 +47,14 @@ export function LevelAssignment() {
     const k = pyramidLevel(state.w, state.h)
     const stride = 2 ** k
     // Cell edges of level k over the box and one cell around it.
-    const grid: Seg[] = []
+    const grid: Segment[] = []
     const [x0, y0, x1, y1] = box
     const gx0 = Math.max(0, Math.floor(x0 / stride - 1) * stride)
     const gx1 = Math.min(W, Math.ceil(x1 / stride + 1) * stride)
     const gy0 = Math.max(0, Math.floor(y0 / stride - 1) * stride)
     const gy1 = Math.min(H, Math.ceil(y1 / stride + 1) * stride)
-    for (let gx = gx0; gx <= gx1; gx += stride) grid.push([gx, gy0, gx, gy1])
-    for (let gy = gy0; gy <= gy1; gy += stride) grid.push([gx0, gy, gx1, gy])
+    for (let gx = gx0; gx <= gx1; gx += stride) grid.push(seg(gx, gy0, gx, gy1))
+    for (let gy = gy0; gy <= gy1; gy += stride) grid.push(seg(gx0, gy, gx1, gy))
     // The best anchor of each level at the box's centre cell.
     const best = LEVELS.map((lv) => {
       const as = anchorsAt(lv, state.cx, state.cy)
@@ -66,7 +63,7 @@ export function LevelAssignment() {
       return { level: lv, iou: ious[i], anchor: as[i] }
     })
     const top = best.reduce((a, b) => (b.iou > a.iou ? b : a))
-    return { k, stride, grid: segmentCurve(grid), best, top }
+    return { k, stride, grid, best, top }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.cx, state.cy, state.w, state.h])
 
@@ -74,11 +71,9 @@ export function LevelAssignment() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            { name: `P${r.k} cells`, ...r.grid, colour: t.muted, width: 1 },
-            { name: 'best anchor', ...segmentCurve(outline(r.top.anchor)), colour: t.tab1, dash: 'dashed', width: 1.5 },
-            { name: 'object box', ...segmentCurve(outline(box)), colour: t.tab0, width: 2 },
-          ]),
+          segments(r.grid, { name: `P${r.k} cells`, colour: t.muted, width: 1 }),
+          segments(outline(r.top.anchor), { name: 'best anchor', colour: t.tab1, dash: 'dashed', width: 1.5 }),
+          segments(outline(box), { name: 'object box', colour: t.tab0, width: 2 }),
         ],
         {
           figure: fig,

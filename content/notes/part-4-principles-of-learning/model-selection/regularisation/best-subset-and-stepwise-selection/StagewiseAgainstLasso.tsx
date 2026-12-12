@@ -1,13 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { diabetes } from 'omai-engine/datasets'
 import { standardScaler } from 'omai-engine/learn/preprocessing'
 import { larsPath } from 'omai-engine/linear'
 import { mean, sub } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 import { forwardStagewise } from '../_shared/subsets'
 
 const MAX_STEPS = 40000

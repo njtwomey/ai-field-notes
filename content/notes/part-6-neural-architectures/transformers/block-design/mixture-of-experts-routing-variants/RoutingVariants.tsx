@@ -10,9 +10,10 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
+import { fitRange } from 'omai-render/figure'
 import {
   balancedHashTable,
   columnSums,
@@ -185,7 +186,7 @@ export function RoutingVariants() {
     [r, marks, soft, hash, tk],
   )
 
-  const yRange = useHeldRange(fitRange([...r.demand, soft ? 1 : capacity], [0, undefined]), values.mode)
+  const yRange = useHeldRange([0, fitRange([0, ...r.demand, soft ? 1 : capacity], [0, 1], 0.02)[1]], values.mode)
   const loads = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -263,9 +264,9 @@ export function RoutingVariants() {
       ]}
     >
       <div className="flex flex-col gap-4">
-        <ResponsiveChart aspect={plotAspect(220)} narrowAspect={1.2} build={matrix} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.2} build={matrix} />
         <ResponsiveChart
-          aspect={plotAspect(200)}
+          aspect={720 / 200}
           narrowAspect={1.6}
           build={loads}
           overlay={

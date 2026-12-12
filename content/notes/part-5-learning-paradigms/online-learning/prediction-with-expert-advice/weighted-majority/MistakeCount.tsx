@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { randomisedMajorityBound, weightedMajority, weightedMajorityMistakeBound } from 'omai-engine/optim'
 import { adversarialMajority, binaryExperts, traceExperts } from '../_shared/experts'
-import { ruleColour, useHeldRange } from '../_shared/figure'
+import { ruleColour } from '../_shared/figure'
 
 type Scenario = 'independent' | 'adversary'
 

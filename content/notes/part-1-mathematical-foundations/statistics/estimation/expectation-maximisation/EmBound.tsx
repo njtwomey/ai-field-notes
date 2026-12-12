@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -10,6 +10,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { iterate, linkage, mixture, rate, type EmProblem } from './problems'
@@ -28,16 +29,6 @@ const PROBLEM_OPTIONS: { value: Name; label: string }[] = [
   { value: 'mixture', label: 'symmetric mixture' },
 ]
 
-/**
- * An axis range that grows to cover each new fit of the data and never shrinks while `key` stays the same, so the axis
- * holds still; a new key starts again from the fit.
- */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 const fitOf = (ys: readonly number[]): Range =>
   niceRange(padRange(extentOf(ys.filter(Number.isFinite)) ?? [0, 1], 0.04))
 

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, heatmap, lines } from 'omai-render/charts'
+import { cartesian, columns, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -15,7 +15,6 @@ import {
 import { scaledDotProductAttention } from 'omai-engine/nn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
-import { bars } from '../../../_shared/figure-helpers'
 import { flashAttentionSteps } from '../_shared/flash-attention'
 
 const FT = 12
@@ -110,14 +109,19 @@ export function FlashAttentionTiling() {
       const shown = INDEX.filter((i) => Number.isFinite(errors[i]))
       return cartesian(
         shown.length > 0
-          ? bars({
-              name: 'error',
-              x: shown,
-              y: shown.map((i) => Math.max(errors[i], FLOOR)),
-              base: FLOOR,
-              width: 0.8,
-              colour: tk.tab0,
-            })
+          ? [
+              columns([
+                {
+                  name: 'error',
+                  x: shown,
+                  height: shown.map((i) => Math.max(errors[i], FLOOR) - FLOOR),
+                  base: FLOOR,
+                  width: 0.8,
+                  colour: tk.tab0,
+                  opacity: 0.75,
+                },
+              ]),
+            ]
           : [],
         {
           figure: fig,

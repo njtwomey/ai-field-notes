@@ -8,7 +8,6 @@ import { chdtrc, kolmogorov } from 'omai-engine/numerics/special'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ecdf } from 'omai-engine/stats'
 import { abs, argmax, item, linspace, sub, toFlat } from 'omai-engine/tensor'
-import { plotAspect } from '../../../_shared/figure-helpers'
 
 const BINS = 10
 const GRID = Array.from(toFlat(linspace(-4, 4, 161)))
@@ -102,7 +101,7 @@ export function DriftTests() {
       ]}
       caption="Empirical cdfs of a reference window drawn from N(0, 1) and a current window drawn from N(μ, σ²). The KS statistic D is the largest vertical gap, marked by the arrow. With large windows, both tests flag shifts too small to matter, while the PSI rule of thumb of 0.1 stays silent; with small windows, a real shift can pass unnoticed."
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.6} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>
   )
 }

@@ -11,9 +11,9 @@ import {
   useParams,
   useTokens,
 } from 'omai-render/react'
+import { fitRange } from 'omai-render/figure'
 import { causalMask } from 'omai-engine/nn'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange } from '../../_shared/figure'
 import { t5RelativeBuckets } from '../_shared/t5-bucket'
 
 const BIAS_T = 24
@@ -69,7 +69,7 @@ export function T5RelativeBias() {
       cartesian([lines([{ name: 'bucket index', x: offsets, y: curve, colour: tk.tab0 }])], {
         figure: fig,
         legend: false,
-        x: { label: 'relative offset (key − query)', limits: fitRange(offsets) },
+        x: { label: 'relative offset (key − query)', limits: fitRange(offsets, [0, 1], 0.02) },
         y: { label: 'bucket index β(j − i)', limits: [0, buckets] },
       }),
     [offsets, curve, buckets, tk],

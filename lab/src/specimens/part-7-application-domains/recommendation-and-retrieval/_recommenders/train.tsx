@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { workerStage } from 'omai-render/producer'
-import { useJob } from 'omai-render/react'
+import { useJob, TrainControls } from 'omai-render/react'
 import type { RecsysTask } from './recsys.worker'
 
 const createWorker = () => new Worker(new URL('./recsys.worker.ts', import.meta.url), { type: 'module' })
@@ -42,19 +42,14 @@ export function TrainBar({
   status: string
 }) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-3 text-xs">
-      <button
-        type="button"
-        className="rounded-md border border-input px-3 py-1 font-medium hover:bg-muted"
-        onClick={run.running ? run.stop : run.train}
-      >
-        {run.running ? 'Stop' : label}
-      </button>
-      {run.running && <progress className="h-1.5 w-32" value={run.progress} max={1} />}
-      <span className="text-muted-foreground">
-        {run.error ? String(run.error) : status}
-        {run.stale && !run.running ? ` · settings changed: press ${label} to rerun` : ''}
-      </span>
-    </div>
+    <TrainControls
+      className="text-xs"
+      onTrain={run.train}
+      onStop={run.stop}
+      running={run.running}
+      label={label}
+      progress={run.running ? run.progress : undefined}
+      status={`${run.error ? String(run.error) : status}${run.stale && !run.running ? ` · settings changed: press ${label} to rerun` : ''}`}
+    />
   )
 }

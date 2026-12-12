@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, type Range } from 'omai-render/figure'
 import {
   Backdrop,
   DraggableLine,
@@ -16,6 +16,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { policyIterationAlgorithm, qFromV, valueIterationAlgorithm } from 'omai-engine/rl'
@@ -77,14 +78,6 @@ function ClickCell({ onClick }: { onClick: (p: [number, number]) => void }) {
       }}
     />
   )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 type Algorithm = 'value-iteration' | 'policy-iteration'

@@ -74,7 +74,7 @@ hypothesis of uniformity. In practice $m$ is about $n/10$ and $H$ is averaged ov
 The Hopkins statistic tests uniformity over the bounding box, not grouping. A single Gaussian is concentrated near its
 mean and sparse near the edges of its box, so its $u_i$ are long and its $w_i$ short, and $H$ is well above $\tfrac12$
 although the data have one group. In the figure below, one Gaussian blob of 150 points in the plane scores
-$H \approx 0.79$. Three blobs whose centres are 4 standard deviations apart score about the same, 0.78, because their
+$H \approx 0.87$. Three blobs whose centres are 4 standard deviations apart score about the same, 0.86, because their
 union fills the box more evenly than one blob does. A high $H$ shows only that the data are not uniform over their
 bounding box.
 
@@ -151,8 +151,8 @@ against a clustering when it is low, and weak evidence for it when it is high.
 <TendencyStability />
 
 In the figure, three unit-variance blobs move apart from one blob ($s = 0$) to three well-separated ones ($s = 8$). The
-Hopkins statistic starts at 0.79 for one blob, dips to 0.72 near $s = 1.5$ as the blobs smear the cloud into a more
-even triangle, and rises to 0.93 at $s = 8$. The stability index for $k = 3$ is 0.76 for one blob: 3-means splits a
+Hopkins statistic starts at 0.87 for one blob, dips to 0.84 near $s = 3$ as the blobs smear the cloud into a more
+even triangle, and rises to 0.95 at $s = 8$. The stability index for $k = 3$ is 0.76 for one blob: 3-means splits a
 round cloud of 150 points into three sectors whose orientation the sample's irregularities fix fairly well. The index
 for $k = 3$ reaches 0.99 at $s = 4$ and stays near 1, while $k = 2$ stays below 0.6, because two of three equal blobs
 must merge and each subsample picks its own pair. Real structure shows as a stability near 1 that clearly exceeds the

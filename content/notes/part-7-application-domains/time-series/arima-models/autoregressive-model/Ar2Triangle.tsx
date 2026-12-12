@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   DraggablePoints,
   FigureFrame,
@@ -9,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { isStationary } from 'omai-engine/timeseries'
@@ -25,14 +26,6 @@ const PARABOLA_X = Array.from({ length: 81 }, (_, i) => -2 + (4 * i) / 80)
 const PARABOLA_Y = PARABOLA_X.map((a) => -(a * a) / 4)
 const KEEP_IN_PLANE = inBox(X_RANGE, Y_RANGE)
 const snap = (v: number) => Number((Math.round(v / 0.01) * 0.01).toFixed(2))
-
-/** An axis range that only grows. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Drag (φ₁, φ₂) around the AR(2) parameter plane and watch the autocorrelation function and a sample path change. */
 export function Ar2Triangle() {

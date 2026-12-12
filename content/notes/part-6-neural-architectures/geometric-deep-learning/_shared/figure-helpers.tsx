@@ -5,21 +5,9 @@
  * the two copies should merge into site/src/components/widgets/.
  */
 import { useEffect, useState } from 'react'
-import { unionRange } from 'omai-render/figure'
 
 /** An axis range. */
 export type Range = [number, number]
-
-/**
- * An axis range that only grows, so an axis does not jump while a run fills in, and starts again from `fit` when
- * `key` changes.
- */
-export function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next: Range = held.key === key ? ((unionRange([held.range, fit]) as Range | undefined) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /** Milliseconds of work per slice, so the page stays responsive while a run fills in. */
 const SLICE = 25

@@ -35,9 +35,9 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { noise } from '../_transforms/common'
 import { linearChirp, siftTrace } from './compute'
 

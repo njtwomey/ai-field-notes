@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { FILTERS, VANISHING_MOMENTS, cascade, type Family } from '../_shared/wavelets'
 
 const FAMILIES: { value: Family; label: string }[] = [
@@ -10,14 +18,6 @@ const FAMILIES: { value: Family; label: string }[] = [
   { value: 'db3', label: 'db3' },
   { value: 'db4', label: 'db4' },
 ]
-
-/** A range that only grows: the union of every range it has been given. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * Scaling function φ and wavelet ψ of the Haar and Daubechies families, computed by the cascade algorithm: iterating

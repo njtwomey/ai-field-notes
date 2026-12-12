@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Controls, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, fitRange } from 'omai-render/figure'
+import {
+  Controls,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { convolve } from 'omai-engine/numerics/convolution'
 import { fft, ifft } from 'omai-engine/numerics/fourier'
@@ -68,9 +76,9 @@ export function CepstralPitch() {
   const cepX = useMemo(() => r.quefrency.slice(1), [r])
   const cepY = useMemo(() => r.cep.slice(1), [r])
   // Every axis but the frequency axis only grows.
-  const dbRange = useHeldRange([...r.logDb, ...r.smoothDb])
-  const qRange = useHeldRange(cepX)
-  const cRange = useHeldRange(cepY)
+  const dbRange = useHeldRange(fitRange([...r.logDb, ...r.smoothDb], [0, 1], 0.04))
+  const qRange = useHeldRange(fitRange(cepX, [0, 1], 0.04))
+  const cRange = useHeldRange(fitRange(cepY, [0, 1], 0.04))
 
   const buildSpectrum = useCallback(
     (fig: Figure) =>
@@ -136,13 +144,4 @@ export function CepstralPitch() {
       </div>
     </FigureFrame>
   )
-}
-
-/** An axis range that only grows: the union of every data range seen so far, made nice. */
-function useHeldRange(values: readonly number[]): Range {
-  const fit = niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [0, 1], 0.04))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }

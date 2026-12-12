@@ -12,11 +12,12 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 400
 const START_MEANS = [0.6, 0.45, 0.3]
@@ -116,7 +117,7 @@ export function UcbStepper() {
     const guides = means.map((m) => (m < best ? ts.map((v) => (c * Math.log(v)) / (best - m) ** 2) : null))
     return { curves, guides }
   }, [means, ts, traj, best, c])
-  const countY = useHeldRange(fitRange(counts.curves.flat(), { zero: true }))
+  const countY = useHeldRange(zeroRange(counts.curves.flat()))
   const buildCounts = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = means.map((_, i) => ({

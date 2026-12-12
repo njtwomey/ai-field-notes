@@ -118,15 +118,15 @@ weights</NoteLink>. The domain-adversarial term ramps up over training as in Gan
 <LabelSpaceShift />
 
 In the partial setting at the defaults, the source-only network labels 96% of the 120 target points correctly.
-Adversarial alignment lowers this to 83%: 19 points of class 1 are moved into the region of class 2, which has no target
+Adversarial alignment lowers this to 82%: 19 points of class 1 are moved into the region of class 2, which has no target
 points. With class weights the estimate converges to $\gamma = (0.96, 1.00, 0.00)$, class 2 drops out, and accuracy
 rises to 99%.
 
 In the open-set setting, a fourth target class sits at $(0.5, -1.5)$. The source-only network is less confident on the
 unknown points than on the known ones: the largest class probability separates them with an <Gloss name="auroc">area
 under the ROC curve</Gloss> of 0.91, and a threshold of 0.95 rejects 48% of the unknown points while keeping 93% of the
-known ones. After adversarial alignment the same score separates them with an area of 0.59, and the threshold rejects 7%
-of the unknown points. Alignment has made the unknown class look like a known one.
+known ones. After adversarial alignment the same score separates them with an area of 0.66, and the threshold rejects
+20% of the unknown points. Alignment has made the unknown class look like a known one.
 
 ## Assumptions
 

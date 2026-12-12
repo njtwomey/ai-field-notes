@@ -1,9 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Toggle, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, regretChart, regretRange, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, regretChart, regretRange, useLastResult } from '../_shared/figure'
 import type { OnsInput, OnsResult } from './ons.stage'
 
 /** GD and 1/alpha for squared loss on the unit ball with |x| <= 1 and |y| <= 1. */

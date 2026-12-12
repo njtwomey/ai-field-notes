@@ -3,7 +3,7 @@
  * problem with one extra, uninformative, ID-like feature; its out-of-bag and test error as trees are added, and its
  * impurity and permutation importances.
  */
-import { randomForestRegressor } from 'omai-engine/ensembles'
+import { oobCurve, randomForestRegressor } from 'omai-engine/ensembles'
 import { permutationImportance } from 'omai-engine/explain'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
@@ -13,7 +13,7 @@ import { friedmanRows } from './histogram'
 export type ImportanceInput = { trees: number; cardinality: number; n: number; seed: number }
 
 export type ImportanceResult = {
-  /** Out-of-bag and test mean squared error after the first B trees, B = 1..trees (NaN while no row is out of bag). */
+  /** Out-of-bag and test mean squared error after the first B trees, B = 1..trees (NaN while under two rows are out of bag). */
   oob: number[]
   test: number[]
   /** Per feature (x1..x10, then the ID-like feature): impurity importance (sums to one) and permutation importance. */
@@ -34,8 +34,8 @@ function withId(rows: number[][], cardinality: number, g: Generator): number[][]
 }
 
 /**
- * Grow the forest one tree at a time (omai's forest session, to read each tree's bootstrap counts), accumulate the
- * out-of-bag and test predictions, and compute permutation importance on the test rows with omai's
+ * Grow the forest (omai's `randomForestRegressor`), read its out-of-bag error after each tree (omai's `oobCurve`),
+ * accumulate the test predictions tree by tree, and compute permutation importance on the test rows with omai's
  * `permutationImportance` (three shuffles per feature, drop in R²).
  */
 export function importanceStudy(input: ImportanceInput, progress: (f: number) => void = () => {}): ImportanceResult {
@@ -44,38 +44,15 @@ export function importanceStudy(input: ImportanceInput, progress: (f: number) =>
   const testRows = friedmanRows(600, input.seed, 43)
   const train = { x: withId(trainRows.x, input.cardinality, g), y: trainRows.y }
   const test = { x: withId(testRows.x, input.cardinality, g), y: testRows.y }
-  const session = randomForestRegressor({ nEstimators: input.trees, maxFeatures: 4 }).session(train, {
+  const fitted = randomForestRegressor({ nEstimators: input.trees, maxFeatures: 4 }).fit(train, {
     key: keyFromPath(input.seed, 44),
-    past: false,
   })
-  session.advance({ steps: input.trees })
-  const fitted = session.fittedAt(session.t)
   progress(0.4)
-  const n = train.y.length
-  const oobSum = new Float64Array(n)
-  const oobCount = new Float64Array(n)
+  const oob = oobCurve(fitted, train)
   const testSum = new Float64Array(test.y.length)
-  const oob: number[] = []
   const testErr: number[] = []
   fitted.params.trees.forEach((tree, t) => {
-    const bag = session.state.bags[t]
-    const onTrain = toFlat(treeOutputs(tree, train.x))
     const onTest = toFlat(treeOutputs(tree, test.x))
-    for (let i = 0; i < n; i++) {
-      if (bag !== undefined && bag[i] === 0) {
-        oobSum[i] += onTrain[i]
-        oobCount[i] += 1
-      }
-    }
-    let se = 0
-    let covered = 0
-    for (let i = 0; i < n; i++) {
-      if (oobCount[i] > 0) {
-        se += (oobSum[i] / oobCount[i] - train.y[i]) ** 2
-        covered += 1
-      }
-    }
-    oob.push(covered ? se / covered : Number.NaN)
     let te = 0
     for (let i = 0; i < test.y.length; i++) {
       testSum[i] += onTest[i]

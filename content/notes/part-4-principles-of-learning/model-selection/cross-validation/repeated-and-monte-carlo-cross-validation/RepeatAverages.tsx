@@ -1,13 +1,22 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { kNeighboursClassifier, requireVerb } from 'omai-engine/learn'
 import { crossValidate, kFold, repeated, shuffleSplit, type Splitter } from 'omai-engine/learn/model-selection'
 import { zeroOneLoss } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { mean, std } from 'omai-engine/stats'
-import { fmt, useHeldRange, useSettled } from '../_shared/figure'
+import { fmt } from '../_shared/figure'
 import { twoGaussians, type TwoClasses } from '../_shared/problems'
 
 const FITS = 500

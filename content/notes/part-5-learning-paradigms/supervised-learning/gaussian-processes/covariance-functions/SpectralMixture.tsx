@@ -11,10 +11,10 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { spectralMixtureKernel } from 'omai-engine/kernels'
+import { spectralMixtureDensity, spectralMixtureKernel } from 'omai-engine/kernels'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { priorDraws, priorFactor, spectralMixtureDensity, type SpectralComponent } from '../_shared/kernels'
+import { priorDraws, priorFactor, type SpectralComponent } from '../_shared/kernels'
 
 const FREQS = toFlat(linspace(0, 1.2, 241))
 const LAGS = toFlat(linspace(0, 10, 201))
@@ -64,7 +64,16 @@ export function SpectralMixture() {
     // Scaled so that a component's peak has height equal to its weight: S(s) × 2σ√(2π).
     const scaleUp = 2 * state.scale * Math.sqrt(2 * Math.PI)
     return {
-      density: FREQS.map((s) => spectralMixtureDensity(components, s) * scaleUp),
+      density: Array.from(
+        toFlat(
+          spectralMixtureDensity(FREQS, {
+            weights: components.map((c) => c.weight),
+            means: components.map((c) => c.mean),
+            scales: components.map((c) => c.scale),
+          }),
+        ),
+        (v) => v * scaleUp,
+      ),
       kernel: toFlat(
         kernel.k(
           [0],

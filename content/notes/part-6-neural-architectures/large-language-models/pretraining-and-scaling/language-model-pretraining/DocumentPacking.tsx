@@ -2,14 +2,15 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
-import { attentionMask, packingCosts, packSequences, type Packing } from '../_shared/packing'
+import { packingCosts, packSequences, type PackingMethod } from 'omai-engine/nn'
+import { attentionMask } from '../_shared/packing'
 
 /** Three documents of 5, 8 and 11 tokens, each ending in its end-of-document token, packed into 8-token sequences. */
 const LENGTHS = [5, 8, 11]
 const NAMES = ['A', 'B', 'C']
 const LENGTH = 8
 const POSITIONS = Array.from({ length: LENGTH }, (_, i) => i + 1)
-const PACKINGS: { value: Packing; label: string }[] = [
+const PACKINGS: { value: PackingMethod; label: string }[] = [
   { value: 'concatenate', label: 'concatenate and split' },
   { value: 'best-fit', label: 'best-fit packing' },
   { value: 'pad', label: 'one document per sequence' },
@@ -18,7 +19,7 @@ const PACKINGS: { value: Packing; label: string }[] = [
 /** Documents packed into fixed-length sequences, and the attention mask of one sequence. */
 export function DocumentPacking() {
   const t = useTokens()
-  const { values, set } = useParams({ packing: 'concatenate' as Packing, documentMask: false as boolean, row: 1 })
+  const { values, set } = useParams({ packing: 'concatenate' as PackingMethod, documentMask: false as boolean, row: 1 })
   const rows = useMemo(() => packSequences(LENGTHS, LENGTH, values.packing), [values.packing])
   const costs = useMemo(() => packingCosts(rows), [rows])
   const row = Math.min(rows.length, Math.max(1, Math.round(values.row)))

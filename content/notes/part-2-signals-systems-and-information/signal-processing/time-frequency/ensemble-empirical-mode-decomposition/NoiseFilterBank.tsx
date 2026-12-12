@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, type Range } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { countZeroCrossings, emd, whiteNoise, type StopRule } from '../_shared/emd'
 import { magnitudeSpectrum } from '../_shared/tf'
@@ -29,14 +37,6 @@ const slotColour = (t: Tokens, k: number): string =>
 function decades(v: readonly number[]): Range {
   const [lo, hi] = extentOf(v.filter((x) => x > 0)) ?? [0.1, 1]
   return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
-}
-
-/** A range that only grows: the union of every range it has been given. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 /**

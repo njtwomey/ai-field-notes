@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, heatmap, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, heatmap, lines, points, referenceLines, columns, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -9,13 +9,14 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import palette from '@design/palette.json'
 import { decayedLinearAttention, selectiveScan } from 'omai-engine/nn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, toArray, toFlat } from 'omai-engine/tensor'
-import { barBins, fitRange, segmentCurve, type Segment, useHeldRange } from '../../../_shared/axis-helpers'
 import { semiseparableMask, ssdCost } from '../_shared/ssm'
 
 const T = 24
@@ -94,19 +95,23 @@ export function SemiseparableMask() {
   // Rows drawn top first: display y = T − j, so output position 0 sits at the top as in the matrix.
   const surface = useMemo(
     () =>
-      heatmap(
-        problem.mask.map((row, j) => row.map((v, i) => (i <= j ? v : NaN))).reverse(),
-        { x: [0.5, T - 0.5], y: [0.5, T - 0.5], smooth: 'cells', ramp: palette.sequential, range: [0, 1], label: 'L_ji' },
-      ),
+      heatmap(problem.mask.map((row, j) => row.map((v, i) => (i <= j ? v : NaN))).reverse(), {
+        x: [0.5, T - 0.5],
+        y: [0.5, T - 0.5],
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [0, 1],
+        label: 'L_ji',
+      }),
     [problem.mask],
   )
   const grid = useMemo(() => {
-    const segments: Segment[] = []
+    const edges: Segment[] = []
     for (let k = chunk; k < T; k += chunk) {
-      segments.push({ from: [k, T - k], to: [k, 0] })
-      segments.push({ from: [0, T - k], to: [k, T - k] })
+      edges.push({ from: [k, T - k], to: [k, 0] })
+      edges.push({ from: [0, T - k], to: [k, T - k] })
     }
-    return segmentCurve(segments)
+    return edges
   }, [chunk])
 
   const quadY = problem.quadratic.map((r) => r[0])
@@ -122,7 +127,7 @@ export function SemiseparableMask() {
 
   const buildMask = useCallback(
     (fig: Figure) =>
-      cartesian([surface, ...(grid.x.length > 0 ? [lines([{ ...grid, colour: tk.fg, width: 1.5 }])] : [])], {
+      cartesian([surface, ...(grid.length > 0 ? [segments(grid, { colour: tk.fg, width: 1.5 })] : [])], {
         figure: fig,
         aspect: 'equal',
         legend: false,
@@ -133,11 +138,14 @@ export function SemiseparableMask() {
   )
   const buildDecays = useCallback(
     (fig: Figure) =>
-      cartesian([histogram(STEPS, { ...barBins(STEPS, problem.a), name: 'decay a_t', colour: tk.tab0, opacity: 1 })], {
-        figure: fig,
-        x: { label: 'position t', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
-        y: { label: 'decay a_t', limits: [0, 1] },
-      }),
+      cartesian(
+        [columns([{ x: STEPS, height: problem.a, width: 0.8, name: 'decay a_t', colour: tk.tab0, opacity: 1 }])],
+        {
+          figure: fig,
+          x: { label: 'position t', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
+          y: { label: 'decay a_t', limits: [0, 1] },
+        },
+      ),
     [problem.a, tk],
   )
   const buildCosts = useCallback(

@@ -124,10 +124,10 @@ Notes are encyclopedia entries. Every sentence carries information and stands on
   `render`), Tailwind, lucide icons only.
 - Known omai-render quirks: `lines` and `points` throw when x and y differ in length (also before a job's first result:
   pass `[]` for both); skip empty point sets and empty `histogram` layers; `heatmap` rows run bottom-up (row 0 at the
-  bottom), so flip an image; NaN cells of a `heatmap` are transparent; bars are
-  `histogram(xs, { bins: xs.flatMap((k) => [k - 0.4, k + 0.4]), weights })`; there are no held (union) axes, so use the
-  category's `_shared` `useHeldRange` (on `unionRange` from `omai-render/figure`) where it exists; a log axis cannot
-  show zeros.
+  bottom), so flip an image; NaN cells of a `heatmap` are transparent; bars of precomputed heights are
+  `columns([{ x, height, width, name, colour }])` from `omai-render/charts` (negative heights hang below the base);
+  an axis that only grows (or holds its first fit per key) is `useHeldRange(fitRange(values), key)` from
+  `omai-render/react` (`'initial'` as the third argument holds the first fit); a log axis cannot show zeros.
 
 ## Python (only when asked)
 

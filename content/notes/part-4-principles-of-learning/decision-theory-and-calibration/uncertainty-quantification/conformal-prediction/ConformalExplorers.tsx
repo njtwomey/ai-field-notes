@@ -1,15 +1,14 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, density, histogram, lines, points, referenceLines } from 'omai-render/charts'
-import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
   ControlPanel,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { beta } from 'omai-engine/dists'
@@ -83,28 +82,6 @@ const givenProbabilities = (classes: number): Fitted => ({
 
 /** Which targets fall inside their intervals (an end counts as inside). */
 const coveredBy = (lower: number[], upper: number[], y: number[]) => y.map((v, i) => v >= lower[i] && v <= upper[i])
-
-/** A range that only grows while `key` stays the same, and starts again from the data when it changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
-
-/** Titled groups of readouts, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {groups.map((g, i) => (
-        <div key={i} className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-muted-foreground">{g.title}</p>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 // ── 1 · Conformal regression explorer ─────────────────────────────────────────────────────────────────────────────
 
@@ -207,6 +184,14 @@ export function ConformalRegressionExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...BANDS.map((b) => ({
+          label: b.label,
+          value: `${fmt(r.coverage[b.value].coverage)} · width ${fmt(r.coverage[b.value].meanSize)}`,
+        })).map((r) => ({ ...r, group: `coverage on ${nTest} test cases (target ${fmt(1 - alpha)})` })),
+        { label: 'Split q̂', value: fmt(r.qSplit), group: 'quantiles' },
+        { label: 'CQR q̂', value: fmt(r.qCqr), group: 'quantiles' },
+      ]}
       width="fill"
       height="auto"
       title="Conformal intervals reach the target coverage"
@@ -255,24 +240,6 @@ export function ConformalRegressionExplorer() {
     >
       <div className="flex flex-col gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: `coverage on ${nTest} test cases (target ${fmt(1 - alpha)})`,
-              items: BANDS.map((b) => ({
-                label: b.label,
-                value: `${fmt(r.coverage[b.value].coverage)} · width ${fmt(r.coverage[b.value].meanSize)}`,
-              })),
-            },
-            {
-              title: 'quantiles',
-              items: [
-                { label: 'Split q̂', value: fmt(r.qSplit) },
-                { label: 'CQR q̂', value: fmt(r.qCqr) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )
@@ -467,6 +434,18 @@ export function ConformalSetsExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...r
+          .map((s, k) => ({
+            title: SCORES[k].label,
+            items: [
+              { label: 'Coverage', value: fmt(s.coverage) },
+              { label: 'Mean size', value: fmt(s.meanSize) },
+              { label: 'Cutoff q̂', value: fmt(s.quantile) },
+            ],
+          }))
+          .flatMap((g) => g.items.map((r) => ({ ...r, group: g.title }))),
+      ]}
       width="fill"
       height="auto"
       title="Conformal classification sets: LAC, APS and RAPS"
@@ -510,16 +489,6 @@ export function ConformalSetsExplorer() {
     >
       <div className="flex flex-col gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={r.map((s, k) => ({
-            title: SCORES[k].label,
-            items: [
-              { label: 'Coverage', value: fmt(s.coverage) },
-              { label: 'Mean size', value: fmt(s.meanSize) },
-              { label: 'Cutoff q̂', value: fmt(s.quantile) },
-            ],
-          }))}
-        />
       </div>
     </FigureFrame>
   )

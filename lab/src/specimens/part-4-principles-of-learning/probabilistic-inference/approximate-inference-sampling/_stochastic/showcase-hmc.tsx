@@ -3,7 +3,7 @@
  * each of random-walk Metropolis, MALA and HMC with their ESS and R̂ (omai-engine/sampling, run in `hmc.worker.ts`).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cartesian, heatmap, lines, points, polygons, type Curve, type Polygon } from 'omai-render/charts'
+import { cartesian, heatmap, lines, points, type Curve, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
@@ -101,26 +101,14 @@ function useLastResult<R>(result: R | undefined, initial: R): R {
 
 const createWorker = () => new Worker(new URL('./hmc.worker.ts', import.meta.url), { type: 'module' })
 
-/** Bars from 0 at integer positions, as polygons (negative heights go down). */
-const barShapes = (xs: readonly number[], ys: readonly number[], name: string, colour: string): Polygon[] =>
-  xs.flatMap((x, i) => {
-    const y = ys[i]
-    if (y === undefined || !Number.isFinite(y)) return []
-    return [
-      {
-        name,
-        colour,
-        opacity: 0.85,
-        edges: false,
-        points: [
-          [x - 0.35, 0],
-          [x + 0.35, 0],
-          [x + 0.35, y],
-          [x - 0.35, y],
-        ],
-      },
-    ]
-  })
+/** Bars 0.7 wide from 0 at integer positions (negative heights go down); NaN heights draw no bar. */
+const barSeries = (xs: readonly number[], ys: readonly number[], name: string, colour: string) => ({
+  x: xs,
+  height: ys,
+  width: 0.7,
+  name,
+  colour,
+})
 
 const NO_ITERATIONS: Iteration[] = []
 
@@ -264,13 +252,13 @@ export function HmcFunnelTrajectories() {
   const perIteration = useMemo(() => {
     const xs = done.map((_, j) => j + 1)
     return {
-      ok: barShapes(
+      ok: barSeries(
         xs,
         done.map((d) => (d.divergent ? Number.NaN : clamp(d.energyError, -3, 3))),
         'final ΔH (clipped to ±3)',
         slot(tk, 0),
       ),
-      bad: barShapes(
+      bad: barSeries(
         xs,
         done.map((d) => (d.divergent ? 3 : Number.NaN)),
         'divergent',
@@ -280,7 +268,7 @@ export function HmcFunnelTrajectories() {
   }, [done, tk])
   const buildFinal = useCallback(
     (fig: Figure) =>
-      cartesian([polygons([...perIteration.ok, ...perIteration.bad])], {
+      cartesian([columns([perIteration.ok, perIteration.bad].filter((s) => s.height.some(Number.isFinite)))], {
         figure: fig,
         x: { label: 'iteration', limits: [0, ITERATIONS + 1] },
         y: { label: 'final ΔH', limits: [-3, 3] },

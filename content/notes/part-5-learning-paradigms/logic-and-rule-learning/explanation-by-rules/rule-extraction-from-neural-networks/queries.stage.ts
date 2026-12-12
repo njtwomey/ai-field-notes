@@ -10,9 +10,10 @@ import { fidelity } from 'omai-engine/explain'
 import { mlpClassifier } from 'omai-engine/learn'
 import { keyFromPath, uniform } from 'omai-engine/random'
 import { type Tensor, toFlat } from 'omai-engine/tensor'
+import { type LeafBox, leafBoxes } from 'omai-engine/rules'
 import { decisionTreeClassifier } from 'omai-engine/trees'
 import { drawQueries, type QueryModel } from '../_shared/query-surrogate'
-import { type BoxRule, leafBoxes, MOONS_X, MOONS_Y, moonRows, predictionGrid, type Rows } from '../_shared/rule-boxes'
+import { MOONS_X, MOONS_Y, moonRows, predictionGrid, type Rows } from '../_shared/rule-boxes'
 
 export interface QueryInput {
   readonly nTrain: number
@@ -31,7 +32,7 @@ export interface QueryBudget {
   readonly fidelityData: number
   readonly fidelityWindow: number
   /** The leaves of the tree from the first query sample. */
-  readonly boxes: BoxRule[]
+  readonly boxes: LeafBox[]
 }
 
 export interface QueryResult {
@@ -90,7 +91,7 @@ export function extractByQueries(input: QueryInput, progress: (fraction: number)
   const budgets: QueryBudget[] = BUDGETS.map((b, k) => {
     let fd = 0
     let fw = 0
-    let boxes: BoxRule[] = []
+    let boxes: LeafBox[] = []
     samples.forEach((s, r) => {
       const x = [...train.x, ...s.q.slice(0, b)]
       const y = [...yTrain, ...s.y.slice(0, b)]

@@ -4,7 +4,6 @@ import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { plotAspect } from '../../../_shared/figure-helpers'
 
 /**
  * Ring all-reduce on N workers, each holding N chunks. Cell (chunk c, worker i) counts how many workers' gradients have
@@ -87,7 +86,7 @@ export function RingAllReduce() {
         { label: 'total after 2(N − 1) steps', value: `${formatNumber(total / n)} S` },
       ]}
     >
-      <ResponsiveChart aspect={plotAspect(280)} narrowAspect={1.4} build={build} />
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>
   )
 }

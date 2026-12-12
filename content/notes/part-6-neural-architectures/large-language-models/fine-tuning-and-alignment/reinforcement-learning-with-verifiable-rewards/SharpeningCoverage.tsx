@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -16,7 +16,6 @@ import {
 import { formatNumber, interpolateColours } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { contentStage } from '@/workers/stage'
-import { barBins } from '../../../_shared/axis-helpers'
 import { useLastResult } from '../_shared/hooks'
 import type { CoverageInput } from '../_shared/post-training.stage'
 import { passAtKExact, type CoverageRun, type Variant } from '../_shared/toy-policy'
@@ -197,12 +196,16 @@ export function SharpeningCoverage() {
         r && strategies
           ? [
               ...r.pi[step].map((v, s) =>
-                histogram([s], {
-                  ...barBins([s], [v], 0.4),
-                  name: strategies.names[s],
-                  colour: strategies.colours[s],
-                  opacity: 1,
-                }),
+                columns([
+                  {
+                    x: [s],
+                    height: [v],
+                    width: 0.8,
+                    name: strategies.names[s],
+                    colour: strategies.colours[s],
+                    opacity: 1,
+                  },
+                ]),
               ),
               referenceLines({ y: [{ value: 1 / STRATEGIES, label: 'base' }] }, { colour: t.muted, dash: 'dashed' }),
             ]
@@ -227,18 +230,12 @@ export function SharpeningCoverage() {
       cartesian(
         prompts
           ? [
-              histogram(prompts.x, {
-                ...barBins(prompts.x, prompts.base, 0.4),
-                name: 'base policy',
-                colour: t.muted,
-                opacity: 1,
-              }),
-              histogram(prompts.x, {
-                ...barBins(prompts.x, prompts.now, 0.225),
-                name: `step ${step}`,
-                colour: t.tab0,
-                opacity: fade,
-              }),
+              columns([
+                { x: prompts.x, height: prompts.base, width: 0.8, name: 'base policy', colour: t.muted, opacity: 1 },
+              ]),
+              columns([
+                { x: prompts.x, height: prompts.now, width: 0.45, name: `step ${step}`, colour: t.tab0, opacity: fade },
+              ]),
             ]
           : [],
         {

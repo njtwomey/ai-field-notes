@@ -102,7 +102,7 @@ export function purePremiumStudy(input: PremiumInput, progress: (f: number) => v
   const best = fits.reduce((a, b) => (b.ll > a.ll ? b : a))
   const bestIndex = fits.indexOf(best)
   // Two-part model: Poisson frequency with exposure, gamma severity on mean claim size weighted by the claim count.
-  const freqFit = glmFit({ x, y: counts.map((c, i) => c / (t[i] ?? 1)), weights: t }, { family: 'poisson' })
+  const freqFit = glmFit({ x, y: counts, offset: t.map((v) => Math.log(v)) }, { family: 'poisson' })
   const claimants = counts.map((c, i) => [c, i] as const).filter(([c]) => c > 0)
   const sevFit = glmFit(
     {

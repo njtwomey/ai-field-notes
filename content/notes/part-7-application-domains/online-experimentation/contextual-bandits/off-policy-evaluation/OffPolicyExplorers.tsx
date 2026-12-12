@@ -25,10 +25,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { banditProblem, logBandit, switchDoublyRobust, type BanditProblem } from '../_shared/bandit-problem'
-import { decadeRange, fitRange, useHeldRange } from '../../_shared/held'
+import { decadeRange } from '../../_shared/held'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
@@ -88,7 +90,7 @@ export function OneLogExplorer() {
   const countTop = Math.max(1, ...toFlat(binCounts(logW, { bins: 35, range: [-3, 2.5] }).counts))
   const countRange = useHeldRange([0, countTop * 1.05], String(n))
   const vRange = useHeldRange(
-    fitRange([p.trueValue, ...ESTIMATORS.flatMap((e) => [est[e].lower, est[e].upper, est[e].value])]),
+    fitRange([p.trueValue, ...ESTIMATORS.flatMap((e) => [est[e].lower, est[e].upper, est[e].value])], [0, 1], 0.04),
     `${n}/${sharpness}/${modelError}`,
   )
 

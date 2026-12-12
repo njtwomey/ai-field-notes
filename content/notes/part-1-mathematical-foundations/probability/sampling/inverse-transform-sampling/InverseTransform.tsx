@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, niceRange } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -9,20 +9,13 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cauchy, exponential, gumbel, logistic } from 'omai-engine/dists'
 import { key, uniform } from 'omai-engine/random'
 import { histogram as binCounts } from 'omai-engine/stats'
 import { item, linspace, sum, toFlat } from 'omai-engine/tensor'
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Four standard laws with closed-form quantile functions, each with the x range its panels show. */
 const FAMILIES = {

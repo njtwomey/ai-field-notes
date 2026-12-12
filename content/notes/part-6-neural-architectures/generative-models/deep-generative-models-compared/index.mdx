@@ -145,9 +145,9 @@ have two hidden layers, all training uses minibatches of 128 and Adam, and every
 
 <FamilyComparison />
 
-With the defaults (eight Gaussians, 1000 updates, seed 0), the exact NLLs are about 1.76 for the flow and 2.02 for flow
+With the defaults (eight Gaussians, 1000 updates, seed 0), the exact NLLs are about 1.76 for the flow and 2.03 for flow
 matching, against 1.08 for the true density. The grid-normalised energy-based model scores about 2.21. The bounds are
-about 2.38 for the diffusion model and 2.80 for the VAE. The GAN has the second-highest precision, about 0.66 against
+about 2.42 for the diffusion model and 2.80 for the VAE. The GAN has the second-highest precision, about 0.66 against
 0.68 for the flow, and the VAE the lowest, about 0.37. All six models cover the eight modes after 1000 updates. With 500
 updates the GAN covers between two and eight modes depending on the seed, while the other five cover seven or eight.
 

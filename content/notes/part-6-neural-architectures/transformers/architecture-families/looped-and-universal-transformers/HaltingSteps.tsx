@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, points } from 'omai-render/charts'
+import { cartesian, columns, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
@@ -20,7 +20,6 @@ import { adaptiveHalting } from '../_shared/adaptive-halting'
 
 const TOKENS = ['the', 'cat', 'that', 'the', 'dog', 'chased', 'ran', 'away']
 const X = TOKENS.map((_, i) => i)
-const BINS = X.flatMap((k) => [k - 0.38, k + 0.38])
 const START = [0.9, 0.35, 0.2, 0.9, 0.35, 0.15, 0.3, 0.6]
 const word = (v: number) => TOKENS[Math.round(v)] ?? ''
 
@@ -92,7 +91,9 @@ export function HaltingSteps() {
       ].filter((b) => b.weights.some((w) => w > 0))
       return cartesian(
         [
-          ...bars.map((b) => histogram(X, { bins: BINS, ...b })),
+          ...bars.map((b) =>
+            columns([{ x: X, height: b.weights, width: 0.76, name: b.name, colour: b.colour, opacity: 0.75 }]),
+          ),
           ...(labelled.length > 0
             ? [
                 points([

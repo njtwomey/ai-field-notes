@@ -103,11 +103,11 @@ model cause-specific or subdistribution hazards.
 The figure fits a linear Cox model and a random survival forest of 50 trees to one simulated cohort of 300 subjects and
 scores both, and the true survival curves, on a fresh cohort of the same size. With proportional hazards and a linear
 effect, the Cox model is the true model: its test integrated Brier score is 0.154, equal to that of the true curves, and
-the forest scores 0.159. With an effect that is U-shaped in $x_1$, or an interaction $x_1 x_2$ with no main effects, the
-forest is closer to the truth (integrated Brier 0.136 against 0.142 for Cox in the first case, 0.168 against 0.172 in
+the forest scores 0.160. With an effect that is U-shaped in $x_1$, or an interaction $x_1 x_2$ with no main effects, the
+forest is closer to the truth (integrated Brier 0.135 against 0.142 for Cox in the first case, 0.167 against 0.172 in
 the second), and on the interaction Cox's Harrell's C of 0.52 is close to a coin flip, against 0.58 for the forest. With
-crossing curves, Harrell's C ranks the models in the wrong order: 0.61 for Cox, 0.57 for the forest and 0.56 for the
-true curves, while the integrated Brier score ranks them 0.179, 0.173 and 0.166. No single risk number orders subjects
+crossing curves, Harrell's C ranks the models in the wrong order: 0.61 for Cox, 0.59 for the forest and 0.56 for the
+true curves, while the integrated Brier score ranks them 0.179, 0.172 and 0.166. No single risk number orders subjects
 whose curves cross at every horizon, so concordance alone cannot choose between models there.
 
 **Practice.** For tabular data with a few dozen features, a penalised Cox model is the usual baseline, with a random

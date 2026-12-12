@@ -5,20 +5,28 @@
  * the same number of episodes and reports their cumulative regret against the optimal H-step value; the trace records
  * one PSRL run episode by episode (the posterior and the sampled MDP).
  */
-import { countBonusModule, intrinsicReward, qLearning, type TabularState } from 'omai-engine/agents'
+import {
+  countBonusModule,
+  type EpisodicExplorationState,
+  intrinsicReward,
+  psrlAgent,
+  qLearning,
+  rmaxAgent,
+  type TabularState,
+  ucbviAgent,
+} from 'omai-engine/agents'
 import { makeRiverSwim } from 'omai-engine/environments'
 import { keyFromPath, split } from 'omai-engine/random'
-import { type Agent, mdpFromEnv, timeLimit, trainAgent } from 'omai-engine/rl'
 import {
   addTransition,
-  type EpisodicState,
-  emptyCounts,
-  planFiniteHorizon,
-  psrlSample,
-  psrlAgent,
-  rmaxAgent,
-  ucbviAgent,
-} from './episodic-agents'
+  type Agent,
+  finiteHorizonValueIteration,
+  mdpFromEnv,
+  samplePosteriorMdp,
+  timeLimit,
+  trainAgent,
+  transitionCounts,
+} from 'omai-engine/rl'
 
 export type Learner = 'epsilon-greedy' | 'optimistic-q' | 'count-bonus' | 'r-max' | 'ucb-vi' | 'psrl'
 
@@ -76,11 +84,18 @@ export function river(n: number, horizon: number) {
 
 /** The optimal expected H-step return from the left bank (backward induction on the true model). */
 export function optimalValue(n: number, horizon: number): number {
-  return planFiniteHorizon(river(n, horizon).mdp, horizon).values[0][0]
+  return finiteHorizonValueIteration(river(n, horizon).mdp, horizon).values[0][0]
 }
 
 /** PSRL's reward noise σ: rewards have a N(0, σ²) prior on their mean and Gaussian noise of variance σ². */
 export const SIGMA = 0.5
+
+/** PSRL's posterior options for a Dirichlet prior weight α0 (omai `samplePosteriorMdp`, `psrlAgent`). */
+const posterior = (prior: number) => ({
+  transitionPrior: prior,
+  rewardPrior: { mean: 0, sd: SIGMA },
+  noiseSd: SIGMA,
+})
 
 /** Q-learning's step size and discount in this study. */
 const ALPHA = 0.1
@@ -89,8 +104,7 @@ const GAMMA = 0.95
 type AnyAgent = Agent<unknown, number, number>
 
 function makeLearner(learner: Learner, input: ChainInput, env: ReturnType<typeof river>['env']): AnyAgent {
-  const S = input.n
-  const shape = { nStates: S, nActions: 2, horizon: input.horizon }
+  const { horizon } = input
   switch (learner) {
     case 'epsilon-greedy':
       return qLearning(env, { alpha: ALPHA, gamma: GAMMA, epsilon: input.epsilon }) as AnyAgent
@@ -103,11 +117,11 @@ function makeLearner(learner: Learner, input: ChainInput, env: ReturnType<typeof
         countBonusModule(env, { beta: input.beta, on: 'state-action' }),
       ) as unknown as AnyAgent
     case 'r-max':
-      return rmaxAgent({ ...shape, m: input.m, rMax: R_MAX }) as unknown as AnyAgent
+      return rmaxAgent(env, { horizon, visitThreshold: input.m, rMax: R_MAX }) as unknown as AnyAgent
     case 'ucb-vi':
-      return ucbviAgent({ ...shape, scale: input.scale, rMax: R_MAX }) as unknown as AnyAgent
+      return ucbviAgent(env, { horizon, bonusScale: input.scale, rMax: R_MAX }) as unknown as AnyAgent
     case 'psrl':
-      return psrlAgent({ ...shape, prior: input.prior, sigma: SIGMA }) as unknown as AnyAgent
+      return psrlAgent(env, { horizon, ...posterior(input.prior) }) as unknown as AnyAgent
   }
 }
 
@@ -115,7 +129,7 @@ function makeLearner(learner: Learner, input: ChainInput, env: ReturnType<typeof
 function visitsOf(learner: Learner, state: unknown, n: number): number[] {
   const perPair: ArrayLike<number> =
     learner === 'r-max' || learner === 'ucb-vi' || learner === 'psrl'
-      ? (state as EpisodicState).counts.n
+      ? (state as EpisodicExplorationState).counts.n
       : learner === 'count-bonus'
         ? (state as { agent: TabularState }).agent.visits
         : (state as TabularState).visits
@@ -186,12 +200,12 @@ export function psrlTrace(input: PsrlTraceInput): PsrlEpisode[] {
   const { n, horizon } = input
   const base = makeRiverSwim({ n })
   const { prior } = input
-  let counts = emptyCounts(n, 2)
+  let counts = transitionCounts(n, 2)
   const out: PsrlEpisode[] = []
   for (let e = 0; e < input.episodes; e++) {
     const [kSample, kReset, kSteps] = split(keyFromPath(input.seed, e), 3)
-    const model = psrlSample(counts, kSample, prior, SIGMA)
-    const plan = planFiniteHorizon(model, horizon)
+    const model = samplePosteriorMdp(counts, kSample, posterior(prior))
+    const plan = finiteHorizonValueIteration(model, horizon)
     const target = (s: number) => (s === n - 1 ? s : s + 1)
     const sampled: number[] = []
     const mean: number[] = []
@@ -201,7 +215,7 @@ export function psrlTrace(input: PsrlTraceInput): PsrlEpisode[] {
       const i = s * 2 + 1
       sampled.push(model.transitions[i * n + target(s)])
       const a0 = n * prior + counts.n[i]
-      const aj = prior + counts.next[i * n + target(s)]
+      const aj = prior + (counts.next[i]?.[target(s)] ?? 0)
       const m = aj / a0
       mean.push(m)
       sd.push(Math.sqrt((m * (1 - m)) / (a0 + 1)))

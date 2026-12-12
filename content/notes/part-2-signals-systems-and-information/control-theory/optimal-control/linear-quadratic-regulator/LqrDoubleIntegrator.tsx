@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, fitRange } from 'omai-render/figure'
 import {
   chain,
   Controls,
@@ -12,6 +12,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { dlqr, eig2, formatComplex, matvec, type Mat } from '../../_shared/control'
@@ -66,7 +67,7 @@ export function LqrDoubleIntegrator() {
 
   const peakU = Math.max(...traj.u.map(Math.abs))
   const upper = sol.poles.find((z) => z.im >= 0) ?? sol.poles[0]
-  const yRange = useHeldRange([...traj.pos, ...traj.vel, ...traj.u])
+  const yRange = useHeldRange(fitRange([...traj.pos, ...traj.vel, ...traj.u], [0, 1], 0.04))
 
   const buildPhase = useCallback(
     (fig: Figure) =>
@@ -176,12 +177,3 @@ export function LqrDoubleIntegrator() {
 const LADDER = [0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100]
 /** The starting state as its sliders kept it: inside [−4, 4]² on a grid of 0.05. */
 const KEEP_STATE = chain(onGrid(0.05), inBox([-4, 4], [-4, 4]))
-
-/** An axis range that only grows: the union of every data range seen so far, made nice. */
-function useHeldRange(values: readonly number[]): Range {
-  const fit = niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [0, 1], 0.04))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}

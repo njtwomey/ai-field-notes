@@ -1,7 +1,7 @@
 /**
  * Few-shot classification of synthetic classes for `comparing-few-shot-learning-methods` (FewShotComparison),
- * composed from engine calls. It stands in for the engine's missing episodic runs (OMAI_ENGINE_GAPS.md,
- * multi-task-and-meta-learning-1).
+ * composed from engine calls. The classes are a generative world, so every episode draws fresh examples rather than
+ * sampling rows of a fixed dataset (the engine's `fewShotEpisodes`).
  *
  * Each class has a centre μ_c drawn uniformly in [−3, 3]²; an example is z = μ_c + 0.5 ε in that latent plane. The
  * observed input x ∈ R¹² is a fixed random nonlinear view tanh(A z + b) ∈ R⁶ beside six nuisance coordinates of pure
@@ -13,15 +13,15 @@
  *   `crossEntropy`, `adam`); at test time the head is dropped and queries go to the nearest support mean in the
  *   8-dimensional embedding (the baseline of Chen et al., 2019 and Tian et al., 2020);
  * - `prototypical`: the network is trained on 5-way 5-shot episodes by the prototypical-network loss, a softmax over
- *   negative squared distances to class means of the embedded support set (Snell et al., 2017).
+ *   negative squared distances to class means of the embedded support set (Snell et al., 2017; engine
+ *   `prototypicalLoss`, and `prototypeLogits` to score test episodes).
  */
 import { valueAndGrad } from 'omai-engine/autodiff'
-import { pairwiseDistances } from 'omai-engine/distances'
-import { crossEntropy } from 'omai-engine/losses'
+import { crossEntropy, prototypeLogits, prototypicalLoss } from 'omai-engine/losses'
 import { Linear, mlp, type Params, ReLU } from 'omai-engine/nn'
 import { adam, applyUpdates } from 'omai-engine/optim'
 import { foldIn, Generator, keyFromPath, permutation } from 'omai-engine/random'
-import { matmul, neg, tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
+import { tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
 
 export const TRAIN_CLASSES = 64
 export const TEST_CLASSES = 20
@@ -58,17 +58,6 @@ function examples(w: World, c: number, n: number, key: ReturnType<typeof keyFrom
     )
     return [...view, ...(noise[i] ?? []).map((v) => 1.5 * v)]
   })
-}
-
-/** Logits of a prototype classifier: negative squared distances from the queries to the class means of the support. */
-function prototypeLogits(support: Value, ways: number, shots: number, queries: Value): Value {
-  // Class means as a matrix product with a [ways, ways·shots] averaging matrix, so gradients flow to the support.
-  const avg = tensor(
-    Array.from({ length: ways }, (_, c) =>
-      Array.from({ length: ways * shots }, (_, j) => (Math.floor(j / shots) === c ? 1 / shots : 0)),
-    ),
-  )
-  return neg(pairwiseDistances(queries, matmul(avg, support), 'sqeuclidean'))
 }
 
 /** Options of {@link trainEmbedding}. */
@@ -108,11 +97,7 @@ export function trainEmbedding(o: TrainOptions, progress?: (f: number) => void):
       const rows = classes.map((c, i) => examples(w, c, 10, foldIn(key, 1 + i)))
       const support = tensor(rows.flatMap((r) => r.slice(0, 5)))
       const queries = tensor(rows.flatMap((r) => r.slice(5)))
-      const y = tensor(
-        classes.flatMap((_, i) => [i, i, i, i, i]),
-        { dtype: 'int32' },
-      )
-      loss = (p) => crossEntropy(prototypeLogits(net.apply(p.f, support), 5, 5, net.apply(p.f, queries)), y)
+      loss = (p) => prototypicalLoss(net.apply(p.f, support), 5, 5, net.apply(p.f, queries))
     }
     const { grad } = valueAndGrad(loss)(params)
     const u = opt.update(grad, state, params)

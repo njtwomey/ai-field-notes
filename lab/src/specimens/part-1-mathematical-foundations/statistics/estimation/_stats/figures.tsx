@@ -25,7 +25,7 @@ import {
 } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
 import { acf } from 'omai-engine/timeseries'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
@@ -40,6 +40,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 

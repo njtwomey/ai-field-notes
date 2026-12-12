@@ -1,10 +1,12 @@
 /**
  * Activation steering of the planted induction model (`circuits.ts`), for the figure of activation-steering: a
- * steering vector read from the model's own activations as a difference of means, added with a scale to the residual
- * stream through a hook, and the effect on the next-token distribution swept over the scale.
+ * steering vector read from the model's own activations as a difference of means (the engine's `steeringVector`),
+ * added with a scale to the residual stream through the engine's `steer` hook, and the effect on the next-token
+ * distribution swept over the scale.
  */
+import { steer, steeringVector } from 'omai-engine/explain'
 import { keyFromPath, normal } from 'omai-engine/random'
-import { add, mul, tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
+import { toArray, toFlat, type Value } from 'omai-engine/tensor'
 import { DIM, nextTokenProbabilities, plantedInduction, repeatedSequence } from './circuits'
 
 /** Where the vector is added: the stream after block 0 (before the induction head) or after block 1. */
@@ -58,16 +60,14 @@ export function steeringStudy(input: SteeringInput, progress: (fraction: number)
     const stream = toArray(model.run([tokens]).residual[depth] as Value) as number[][][]
     return stream[0]?.at(-1) ?? []
   }
-  const pos: number[][] = []
-  const neg: number[][] = []
-  rows.forEach((r) => (r[6] === input.target ? pos : neg).push(lastOf(r)))
-  const mean = (a: number[][]) =>
-    Array.from({ length: DIM }, (_, j) => a.reduce((s, r) => s + (r[j] ?? 0), 0) / Math.max(1, a.length))
-  const meanPos = mean(pos)
-  const meanNeg = mean(neg)
-  const difference = meanPos.map((v, j) => v - (meanNeg[j] ?? 0))
+  const pos = rows.filter((r) => r[6] === input.target)
+  const neg = rows.filter((r) => r[6] !== input.target)
+  const difference = Array.from(toFlat(steeringVector(model, pos, neg, { site: input.site })))
   const norm = Math.hypot(...difference)
-  const streamNorm = Math.hypot(...mean(rows.map(lastOf)))
+  const streams = rows.map(lastOf)
+  const streamNorm = Math.hypot(
+    ...Array.from({ length: DIM }, (_, j) => streams.reduce((s, r) => s + (r[j] ?? 0), 0) / streams.length),
+  )
   let vector = difference
   if (input.direction === 'random') {
     const r = Array.from(toFlat(normal(keyFromPath(input.promptSeed, 31), [DIM])))
@@ -77,8 +77,6 @@ export function steeringStudy(input: SteeringInput, progress: (fraction: number)
   progress(0.4)
   const prompt = repeatedSequence(input.promptSeed, 6, 5)
   const length = prompt.length
-  const mask = Array.from({ length }, (_, p) => (input.where === 'all' || p === length - 1 ? 1 : 0))
-  const pattern = tensor(mask.map((m) => vector.map((v) => m * v)))
   const scales = Array.from({ length: GRID }, (_, i) => (input.maxScale * i) / (GRID - 1))
   const distributions: number[][] = []
   const targetProbability: number[] = []
@@ -86,8 +84,7 @@ export function steeringStudy(input: SteeringInput, progress: (fraction: number)
   const copying: number[] = []
   let answer = -1
   scales.forEach((alpha, i) => {
-    const shift = mul(pattern, alpha) as Value
-    const hook = (name: string, v: Value): Value | undefined => (name === input.site ? add(v, shift) : undefined)
+    const hook = steer(vector, { site: input.site, scale: alpha, positions: input.where })
     const probs = nextTokenProbabilities(model, prompt, hook)
     const last = probs[length - 1] ?? []
     if (i === 0) answer = last.indexOf(Math.max(...last))

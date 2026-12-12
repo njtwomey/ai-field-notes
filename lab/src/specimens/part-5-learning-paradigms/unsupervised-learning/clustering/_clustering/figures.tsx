@@ -24,7 +24,7 @@ import { eigvalsh } from 'omai-engine/numerics/linalg'
 import { keyFromPath } from 'omai-engine/random'
 import { fromStorage, toArray, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { cartesian, histogram, lines, points, type Curve, type PointSet } from 'omai-render/charts'
+import { cartesian, lines, points, type Curve, type PointSet, columns } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
   Choice,
@@ -45,7 +45,7 @@ import { slot, type Vec2 } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 type Rows = number[][]
-const columns = (x: Rows) => ({ x0: x.map((r) => r[0]), x1: x.map((r) => r[1]) })
+const columnsOf = (x: Rows) => ({ x0: x.map((r) => r[0]), x1: x.map((r) => r[1]) })
 const MARKERS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow', 'roundRect', 'circle']
 
 /** One point set per group (aifn `Points group groupNames`): group g in palette slot g; empty groups skipped. */
@@ -94,7 +94,7 @@ const KMEANS_NAMES = ['cluster 0', 'cluster 1', 'cluster 2', 'cluster 3']
 export function KMeansSpecimen() {
   const t = useTokens()
   const data = useMemo(() => blobData(), [])
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
   const [start, setStart] = useState<Vec2[]>(START)
   // State 0 is the start with its first assignment; each later state is one Lloyd step.
   const run = useMemo(
@@ -195,7 +195,7 @@ const COMPONENT_NAMES = ['component 0', 'component 1', 'component 2', 'component
 export function MixtureSpecimen() {
   const t = useTokens()
   const data = useMemo(() => blobData(), [])
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
   const { values, set } = useParams({ covariance: 'full' as CovarianceType })
   const covariance = values.covariance
   const run = useMemo(() => {
@@ -384,8 +384,8 @@ export function DendrogramSpecimen() {
             }).data.x,
           ) as Rows)
         : (toArray(
-            generate(moons, { knobs: { n: 40, noise: 0.06 }, key: keyFromPath(0, 'lab/cluster/dendrogram-moons') })
-              .data.x,
+            generate(moons, { knobs: { n: 40, noise: 0.06 }, key: keyFromPath(0, 'lab/cluster/dendrogram-moons') }).data
+              .x,
           ) as Rows),
     [dataset],
   )
@@ -399,7 +399,7 @@ export function DendrogramSpecimen() {
   const onCut = (h: number) => setCut({ tree: Z, at: Math.max(0, Math.min(top * 1.05, h)) })
   const labels = useMemo(() => cutTree(Z, n, { height: at }), [Z, n, at])
   const clusters = new Set(labels).size
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
   const buildTree = useCallback(
     (fig: Figure) =>
       cartesian([lines(dendrogramCurves(t, Z, n, labels, at))], {
@@ -452,9 +452,7 @@ export function DendrogramSpecimen() {
         <ResponsiveChart
           aspect={430 / 320}
           build={buildTree}
-          overlay={
-            <DraggableLine axis="y" value={at} min={0} max={top * 1.05} label="cut" onChange={onCut} />
-          }
+          overlay={<DraggableLine axis="y" value={at} min={0} max={top * 1.05} label="cut" onChange={onCut} />}
         />
         <ResponsiveChart aspect={290 / 320} build={buildPoints} />
       </div>
@@ -468,7 +466,9 @@ export function DbscanSpecimen() {
   const t = useTokens()
   const data = useMemo(
     () =>
-      toArray(generate(moons, { knobs: { n: 200, noise: 0.08 }, key: keyFromPath(0, 'lab/cluster/dbscan') }).data.x) as Rows,
+      toArray(
+        generate(moons, { knobs: { n: 200, noise: 0.08 }, key: keyFromPath(0, 'lab/cluster/dbscan') }).data.x,
+      ) as Rows,
     [],
   )
   const { values, set } = useParams({ eps: 0.15, minSamples: 5 })
@@ -478,7 +478,7 @@ export function DbscanSpecimen() {
     return { labels, roles, clusters: new Set(labels.filter((l) => l >= 0)).size }
   }, [data, eps, minSamples])
   const order = useMemo(() => opticsOrdering(data, { minSamples }), [data, minSamples])
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
   const groups = useMemo(() => {
     const { labels, roles } = model
     const pick = (f: (i: number) => boolean) => {
@@ -525,15 +525,7 @@ export function DbscanSpecimen() {
   const buildReach = useCallback(
     (fig: Figure) =>
       cartesian(
-        [
-          histogram(reach.x, {
-            bins: reach.x.flatMap((k) => [k - 0.4, k + 0.4]),
-            weights: reach.y,
-            name: 'reachability',
-            colour: t.tab0,
-            opacity: 1,
-          }),
-        ],
+        [columns([{ x: reach.x, height: reach.y, width: 0.8, name: 'reachability', colour: t.tab0, opacity: 1 }])],
         {
           figure: fig,
           legend: false,
@@ -551,14 +543,7 @@ export function DbscanSpecimen() {
       purpose="A core point has at least minSamples points within ε; clusters are chains of core points plus the border points they reach. OPTICS orders the points so that every ε can be read off one reachability plot."
       controls={
         <ControlPanel columns={2}>
-          <NumberField
-            label="ε"
-            value={eps}
-            onChange={(v) => set({ eps: v })}
-            min={0.03}
-            max={0.5}
-            step={0.01}
-          />
+          <NumberField label="ε" value={eps} onChange={(v) => set({ eps: v })} min={0.03} max={0.5} step={0.01} />
           <NumberField
             label="minSamples"
             value={minSamples}
@@ -639,7 +624,7 @@ export function SpectralSpecimen() {
       ) as Rows,
     [],
   )
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
   const kmLabels = useMemo(
     () =>
       kMeans.with({ nClusters: 2 }).fit({ x: data }, { key: keyFromPath(0, 'lab/spectral/km'), explain: false }).params

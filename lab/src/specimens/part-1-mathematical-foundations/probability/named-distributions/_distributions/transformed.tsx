@@ -10,7 +10,7 @@ import { quad } from 'omai-engine/numerics/quadrature'
 import { keyFromPath } from 'omai-engine/random'
 import { quantile } from 'omai-engine/stats'
 import { item, tensor, toFlat, type Value } from 'omai-engine/tensor'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { annotations, cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
@@ -25,6 +25,7 @@ import {
   useParams,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { useCallback, useMemo, type ReactNode } from 'react'

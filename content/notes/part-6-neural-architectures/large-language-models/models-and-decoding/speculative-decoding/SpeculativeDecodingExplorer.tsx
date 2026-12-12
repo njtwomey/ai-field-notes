@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { speculativeAlgorithm, type SpeculativeState } from 'omai-engine/nn'
 import { keyFromPath } from 'omai-engine/random'
 import { iterate } from 'omai-engine/trace'
-import { barBins } from '../../../_shared/axis-helpers'
 import { CHARS, characterModel, decode, encode, showChar } from '../_shared/character-language-model'
 import { expectedTokensPerCall } from '../_shared/speculative-throughput'
 
@@ -57,29 +56,29 @@ export function SpeculativeDecodingExplorer() {
         const rejected = xs.filter((i) => i >= round.accepted)
         if (accepted.length)
           layers.push(
-            histogram(accepted, {
-              ...barBins(
-                accepted,
-                accepted.map((i) => round.acceptance[i]),
-                0.35,
-              ),
-              name: 'accepted',
-              colour: t.tab0,
-              opacity: 1,
-            }),
+            columns([
+              {
+                x: accepted,
+                height: accepted.map((i) => round.acceptance[i]),
+                width: 0.7,
+                name: 'accepted',
+                colour: t.tab0,
+                opacity: 1,
+              },
+            ]),
           )
         if (rejected.length)
           layers.push(
-            histogram(rejected, {
-              ...barBins(
-                rejected,
-                rejected.map((i) => round.acceptance[i]),
-                0.35,
-              ),
-              name: 'rejected',
-              colour: t.muted,
-              opacity: 1,
-            }),
+            columns([
+              {
+                x: rejected,
+                height: rejected.map((i) => round.acceptance[i]),
+                width: 0.7,
+                name: 'rejected',
+                colour: t.muted,
+                opacity: 1,
+              },
+            ]),
           )
       }
       const labels = round ? round.drafted.map((k, i) => `${i + 1}: ${showChar(CHARS[k] ?? '')}`) : []

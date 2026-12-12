@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cartesian, histogram, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -14,7 +14,6 @@ import {
 import { formatNumber } from 'omai-render/theme'
 import { toFlat } from 'omai-engine/tensor'
 import { contentStage } from '@/workers/stage'
-import { barBins } from '../../../_shared/axis-helpers'
 import {
   DATE_STATES,
   DATE_TOKENS,
@@ -87,13 +86,10 @@ export function ConstrainedDates() {
       const layers: Layer[] = []
       if (step) {
         layers.push(
-          histogram(XS, { ...barBins(XS, step.raw, 0.4), name: 'model probability', colour: t.muted, opacity: 1 }),
-          histogram(XS, {
-            ...barBins(XS, step.masked, 0.22),
-            name: 'masked and renormalised',
-            colour: t.tab0,
-            opacity: 1,
-          }),
+          columns([{ x: XS, height: step.raw, width: 0.8, name: 'model probability', colour: t.muted, opacity: 1 }]),
+          columns([
+            { x: XS, height: step.masked, width: 0.44, name: 'masked and renormalised', colour: t.tab0, opacity: 1 },
+          ]),
           referenceLines({ x: [{ value: step.token, label: 'sampled' }] }, { colour: t.fg, dash: 'dashed' }),
         )
       }
@@ -116,32 +112,26 @@ export function ConstrainedDates() {
       const layers: Layer[] = []
       if (study) {
         layers.push(
-          histogram(
-            MONTHS.map((m) => m - 0.2),
+          columns([
             {
-              ...barBins(
-                MONTHS.map((m) => m - 0.2),
-                study.monthsConstrained,
-                0.18,
-              ),
+              x: MONTHS.map((m) => m - 0.2),
+              height: study.monthsConstrained,
+              width: 0.36,
               name: 'masked decoding',
               colour: t.tab0,
               opacity: 1,
             },
-          ),
-          histogram(
-            MONTHS.map((m) => m + 0.2),
+          ]),
+          columns([
             {
-              ...barBins(
-                MONTHS.map((m) => m + 0.2),
-                study.monthsConditional,
-                0.18,
-              ),
+              x: MONTHS.map((m) => m + 0.2),
+              height: study.monthsConditional,
+              width: 0.36,
               name: 'model given a valid date (rejection)',
               colour: t.tab1,
               opacity: 1,
             },
-          ),
+          ]),
         )
       }
       return cartesian(layers, {

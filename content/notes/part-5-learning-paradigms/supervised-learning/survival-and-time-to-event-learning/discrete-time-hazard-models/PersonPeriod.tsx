@@ -3,9 +3,16 @@ import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { coxData, coxPh, kaplanMeier } from 'omai-engine/survival'
+import {
+  coxData,
+  coxPh,
+  discreteHazard,
+  type HazardLink,
+  hazardAndSurvival,
+  kaplanMeier,
+  personPeriod,
+} from 'omai-engine/survival'
 import { simulateCohort } from '../_shared/cohorts'
-import { fitDiscreteHazard, type HazardLink, hazardAndSurvival, personPeriod } from '../_shared/person-period'
 
 /** The four subjects of the worked example: follow-up time, event flag and treatment group. */
 const EXAMPLE = [
@@ -84,7 +91,7 @@ export function PersonPeriod() {
       cohort.group.map((g) => [g]),
       breaks,
     )
-    const fit = fitDiscreteHazard(rows, breaks.length - 1, values.link)
+    const fit = discreteHazard(rows, { link: values.link, intervals: breaks.length - 1 })
     return { rows: rows.length, fit, curves: [0, 1].map((g) => hazardAndSurvival(fit, [g])) }
   }, [cohort, breaks, values.link])
 

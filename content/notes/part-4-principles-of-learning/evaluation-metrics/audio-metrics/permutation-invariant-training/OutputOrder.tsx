@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { permutationInvariant, scaleInvariantSdr } from 'omai-engine/metrics'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
@@ -12,6 +12,7 @@ import {
   useColourMode,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -28,13 +29,6 @@ const NOISE = (() => {
 const siSdr = (ref: ArrayLike<number>, est: ArrayLike<number>) =>
   scaleInvariantSdr(Array.from(ref), Array.from(est)).estimate.value
 
-/** A range that only grows while the figure is open (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 const fitOf = (values: readonly number[]): Range => niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
 
 /**

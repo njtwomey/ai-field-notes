@@ -10,10 +10,10 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { ReadoutGroups, useSettled } from '../_shared/figure'
 import type { CloudRun } from './cloud.stage'
 
 const BOX = 2.5
@@ -170,6 +170,27 @@ export function FlatteningCloud() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'energy per particle E',
+          value: fmt(f?.energy),
+          group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
+        },
+        { label: 'axis ratio c/a', value: fmt(f?.axisRatio), group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…' },
+        {
+          label: 'rms radius in the plane',
+          value: fmt(f?.radius),
+          group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
+        },
+        { label: 'rms height', value: fmt(f?.height), group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…' },
+        { label: '|L| per particle', value: fmt(f ? norm(f.angularMomentum) : undefined), group: 'angular momentum' },
+        {
+          label: 'relative change in |L| since t = 0',
+          value: fmt(r ? r.lRatio[k] - 1 : undefined),
+          group: 'angular momentum',
+        },
+        { label: 'net torque of the drag |Σ r × F| / n', value: fmt(f?.dragTorque), group: 'angular momentum' },
+      ]}
       title="A spinning cloud settles into a disc"
       width="fill"
       height="auto"
@@ -264,27 +285,6 @@ export function FlatteningCloud() {
           <ResponsiveChart className="min-w-0" aspect={1.5} narrowAspect={1.5} build={buildEnergy} />
           <ResponsiveChart className="min-w-0" aspect={1.5} narrowAspect={1.5} build={buildRatios} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
-              items: [
-                { label: 'energy per particle E', value: fmt(f?.energy) },
-                { label: 'axis ratio c/a', value: fmt(f?.axisRatio) },
-                { label: 'rms radius in the plane', value: fmt(f?.radius) },
-                { label: 'rms height', value: fmt(f?.height) },
-              ],
-            },
-            {
-              title: 'angular momentum',
-              items: [
-                { label: '|L| per particle', value: fmt(f ? norm(f.angularMomentum) : undefined) },
-                { label: 'relative change in |L| since t = 0', value: fmt(r ? r.lRatio[k] - 1 : undefined) },
-                { label: 'net torque of the drag |Σ r × F| / n', value: fmt(f?.dragTorque) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

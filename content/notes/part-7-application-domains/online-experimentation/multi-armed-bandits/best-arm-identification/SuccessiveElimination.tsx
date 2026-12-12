@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
@@ -11,11 +11,13 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { bars, fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour } from '../../_shared/figure-helpers'
 
 const START_MEANS = [0.7, 0.6, 0.5, 0.4, 0.3]
 const MAX_ROUNDS = 20000
@@ -115,7 +117,7 @@ export function SuccessiveElimination() {
   const samples = result.eliminated.reduce((a, b) => a + b, 0)
   const correct = means[result.winner] === best
 
-  const boundsX = useHeldRange(fitRange(result.rounds))
+  const boundsX = useHeldRange(fitRange(result.rounds, [0, 1], 0.04))
   const buildBounds = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -144,13 +146,16 @@ export function SuccessiveElimination() {
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({
-            x: means.map((_, i) => i + 1),
-            y: result.eliminated.map((e) => e / samples),
-            width: 0.6,
-            name: 'samples (share of total)',
-            colour: t.muted,
-          }),
+          columns([
+            {
+              x: means.map((_, i) => i + 1),
+              height: result.eliminated.map((e) => e / samples),
+              width: 0.6,
+              name: 'samples (share of total)',
+              colour: t.muted,
+              opacity: 0.75,
+            },
+          ]),
           points([
             {
               name: 'true mean (drag)',

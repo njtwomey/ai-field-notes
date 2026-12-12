@@ -4,12 +4,20 @@ import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { svd } from 'omai-engine/numerics/linalg'
+import {
+  newtonSchulzCubic,
+  newtonSchulzOrthogonalise,
+  newtonSchulzQuintic,
+  type NewtonSchulzCoefficients,
+} from 'omai-engine/optim'
 import { toFlat } from 'omai-engine/tensor'
 import { withSpectrum } from '../_shared/matrix-optimisers'
-import { CUBIC, newtonSchulzOrthogonalise, nsPolynomial, QUINTIC } from '../_shared/muon'
 
 type Rule = 'quintic' | 'cubic'
 const SIGMA = Array.from({ length: 201 }, (_, i) => i / 200)
+/** The odd polynomial p(σ) = aσ + bσ³ + cσ⁵ that one iteration applies to every singular value. */
+const nsPolynomial = (sigma: number, [a, b, c]: NewtonSchulzCoefficients): number =>
+  a * sigma + b * sigma ** 3 + c * sigma ** 5
 const singularValues = (m: ReturnType<typeof withSpectrum>) => Array.from(toFlat(svd(m).s), Number)
 
 /** Newton–Schulz orthogonalisation as a polynomial applied to every singular value. */
@@ -17,7 +25,7 @@ export function NewtonSchulz() {
   const t = useTokens()
   const { values, set } = useParams({ rule: 'quintic' as Rule, iterations: 5, rows: 16, cols: 8, spread: 100, seed: 1 })
   const { rule, iterations, rows, cols, spread, seed } = values
-  const coefficients = rule === 'quintic' ? QUINTIC : CUBIC
+  const coefficients = rule === 'quintic' ? newtonSchulzQuintic : newtonSchulzCubic
 
   // A matrix with min(rows, cols) singular values spaced geometrically from 1 down to 1/spread.
   const matrix = useMemo(() => {

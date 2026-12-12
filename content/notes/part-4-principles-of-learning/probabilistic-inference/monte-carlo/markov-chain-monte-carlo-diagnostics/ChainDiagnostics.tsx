@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/figure'
 import { effectiveSampleSize, splitRhat } from '../../_shared/mcmc'
 
 /** Trace points drawn per chain; longer chains are thinned for drawing only. */

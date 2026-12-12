@@ -10,11 +10,11 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, categorical, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { useHeldRange } from '../../../_shared/charts'
 
 const MAX_DOCS = 200
 

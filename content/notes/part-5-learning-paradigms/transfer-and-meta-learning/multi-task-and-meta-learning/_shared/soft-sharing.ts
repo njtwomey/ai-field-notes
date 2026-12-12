@@ -1,13 +1,12 @@
 /**
  * Soft parameter sharing on a family of one-feature regression tasks, for the figure of `multi-task-learning`
- * (SoftSharing). Composed from engine calls: the shared-plus-task-specific model is one engine `ridgeSolve` on an
- * augmented design, and the empirical-Bayes choice of the sharing strength is the engine `mixedModel` (random slopes,
+ * (SoftSharing). Composed from engine calls: the shared-plus-task-specific model is the engine `multiTaskRidge`, and the
+ * empirical-Bayes choice of the sharing strength is the engine `mixedModel` (random slopes,
  * fitted by restricted maximum likelihood).
  *
  * Task t has slope w_t ~ N(SLOPE_MEAN, SLOPE_SD²), inputs x ~ N(0, 1) and targets y = w_t x + ε, ε ~ N(0, NOISE²).
  */
-import { ridgeSolve } from 'omai-engine/kernel-methods'
-import { mixedModel } from 'omai-engine/linear'
+import { mixedModel, multiTaskRidge, type TaskData, taskData } from 'omai-engine/linear'
 import { foldIn, Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 
@@ -41,26 +40,28 @@ export function sharingTasks(seed: number, n: number): SharingData {
   return { x, y, w }
 }
 
+/** The tasks as one table with a task column, built once per draw (the engine caches its design per table). */
+const tables = new WeakMap<SharingData, TaskData>()
+function table(d: SharingData): TaskData {
+  let t = tables.get(d)
+  if (t === undefined) {
+    t = taskData(
+      d.x.flatMap((xs) => xs.map((v) => [v])),
+      d.y.flat(),
+      d.x.flatMap((xs, task) => xs.map(() => task)),
+    )
+    tables.set(d, t)
+  }
+  return t
+}
+
 /**
- * Task slopes w_t = w₀ + v_t minimising Σ_t ‖y_t − x_t w_t‖² + λ₁ Σ_t v_t² + λ₂ w₀². With u₀ = √λ₂ w₀ and
- * u_t = √λ₁ v_t the penalty is ‖u‖², so this is ridge regression with penalty 1 on the features x/√λ₂ (shared column)
- * and x/√λ₁ (the task's own column).
+ * Task slopes w_t = w₀ + v_t minimising Σ_t ‖y_t − x_t w_t‖² + λ₁ Σ_t v_t² + λ₂ w₀² (engine `multiTaskRidge`, no
+ * intercept).
  */
 export function softSharingSlopes(d: SharingData, lambda1: number, lambda2 = SHARED_PENALTY): number[] {
-  const rows: number[][] = []
-  const targets: number[] = []
-  d.x.forEach((xs, t) =>
-    xs.forEach((v, i) => {
-      const row = new Array<number>(1 + TASKS).fill(0)
-      row[0] = v / Math.sqrt(lambda2)
-      row[1 + t] = v / Math.sqrt(lambda1)
-      rows.push(row)
-      targets.push(d.y[t]?.[i] ?? 0)
-    }),
-  )
-  const u = ridgeSolve(rows, targets, 1).weights
-  const w0 = (u[0] ?? 0) / Math.sqrt(lambda2)
-  return d.x.map((_, t) => w0 + (u[1 + t] ?? 0) / Math.sqrt(lambda1))
+  const fit = multiTaskRidge({ lambdaTask: lambda1, lambdaShared: lambda2, fitIntercept: false }).fit(table(d))
+  return fit.params.coef.map((w) => w[0] ?? 0)
 }
 
 /** Each task fitted alone by least squares through the origin. */

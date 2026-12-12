@@ -3,8 +3,8 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { concordanceIndex } from 'omai-engine/survival'
-import { comparablePairs, unoConcordance } from '../_shared/metrics'
+import { concordanceIndex, unoConcordance } from 'omai-engine/survival'
+import { comparablePairs } from '../_shared/metrics'
 
 type Vec2 = [number, number]
 
@@ -29,7 +29,7 @@ export function ComparablePairs() {
   const r = useMemo(() => {
     const pairs = comparablePairs(time, EVENT)
     const c = concordanceIndex(time, EVENT, RISK)
-    return { pairs, c, uno: unoConcordance(time, EVENT, RISK, Infinity) }
+    return { pairs, c, uno: unoConcordance(time, EVENT, RISK).concordance }
   }, [time])
 
   const build = useCallback(

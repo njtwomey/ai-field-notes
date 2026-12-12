@@ -8,7 +8,7 @@ import { keyFromPath, multinomial, normal, studentT, type Key } from 'omai-engin
 import type { TestResult } from 'omai-engine/base'
 import { tests } from 'omai-engine/stats'
 import { item, toFlat } from 'omai-engine/tensor'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -22,6 +22,7 @@ import {
   useParams,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'

@@ -1,10 +1,18 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../../_shared/figure-helpers'
 import { contentStage } from '@/workers/stage'
-import { fitRange, plotAspect, useHeldRange } from '../../../_shared/figure-helpers'
 import type { PtqInput, PtqStudy } from '../_shared/ptq-study'
 
 const BITS = [2, 3, 4, 5, 6, 7, 8]
@@ -52,7 +60,7 @@ export function PtqComparison() {
   )
   const at = BITS.indexOf(values.bits)
   const range = useHeldRange(
-    fitRange(methods.flatMap((m) => m.y).filter(Number.isFinite), { zero: true }),
+    zeroRange(methods.flatMap((m) => m.y).filter(Number.isFinite)),
     `${values.salientScale}-${values.samples}-${values.seed}`,
   )
 
@@ -153,7 +161,7 @@ export function PtqComparison() {
         { label: 'AWQ exponent α', value: fmt(result?.alpha[at]) },
       ]}
     >
-      <ResponsiveChart aspect={plotAspect(280)} narrowAspect={1.6} build={build} />
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.6} build={build} />
     </FigureFrame>
   )
 }

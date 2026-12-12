@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, heatmap, lines } from 'omai-render/charts'
+import { cartesian, heatmap, lines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, Select, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -8,7 +8,6 @@ import { dtw, dtwAlgorithm, dtwAlignment, lbKeogh, lbKim } from 'omai-engine/sig
 import { maximumFilter, minimumFilter } from 'omai-engine/signal/image'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { segmentCurve } from '../../_shared/figure-helpers'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const range = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => a + i)
@@ -163,13 +162,11 @@ export function DtwAlignmentExplorer() {
             { name: 'y', x: idx, y: yv.map((v) => v - 3), colour: t.tab2 },
             { name: 'envelope of y (upper)', x: idx, y: env.upper, colour: t.muted, dash: 'dashed', width: 1 },
             { name: 'envelope of y (lower)', x: idx, y: env.lower, colour: t.muted, dash: 'dashed', width: 1 },
-            {
-              name: 'matches',
-              ...segmentCurve(links.map(([i, j]) => ({ from: [i, x[i]] as const, to: [j, yv[j] - 3] as const }))),
-              colour: t.fg,
-              width: 1,
-            },
           ]),
+          segments(
+            links.map(([i, j]) => ({ from: [i, x[i]] as const, to: [j, yv[j] - 3] as const })),
+            { name: 'matches', colour: t.fg, width: 1 },
+          ),
         ],
         {
           figure: fig,

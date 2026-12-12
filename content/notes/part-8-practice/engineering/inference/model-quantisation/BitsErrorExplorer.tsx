@@ -1,12 +1,21 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { dequantise, quantisationError, quantise, quantParams, type QuantParams } from 'omai-engine/nn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { fromStorage, toFlat, type Tensor } from 'omai-engine/tensor'
-import { bars, fitRange, segmentCurve, slotColour, useHeldRange } from '../../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../../_shared/figure-helpers'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '—')
 const BITS = [2, 3, 4, 5, 6, 7, 8]
@@ -114,26 +123,43 @@ export function BitsErrorExplorer() {
     return Array.from({ length: nLevels }, (_, k) => s * (params.qmin + k - z))
   }, [params])
 
-  const countRange = useHeldRange(fitRange(histAll.y, { zero: true }), `${kind}-${seed}`)
-  const sqnrRange = useHeldRange(fitRange(curves.flat().filter(Number.isFinite)), `${kind}-${seed}-${scheme}`)
+  const countRange = useHeldRange(zeroRange(histAll.y), `${kind}-${seed}`)
+  const sqnrRange = useHeldRange(
+    fitRange(curves.flat().filter(Number.isFinite), [0, 1], 0.04),
+    `${kind}-${seed}-${scheme}`,
+  )
 
   const buildHistogram = useCallback(
     (fig: Figure) => {
       const top = Math.max(...histAll.y) * 0.9
       return cartesian(
         [
-          ...bars({ name: 'all weights', x: histAll.x, y: histAll.y, width: histAll.width, colour: t.tab0 }),
-          ...bars({ name: 'channel 0', x: histRow0.x, y: histRow0.y, width: histRow0.width, colour: t.tab1 }),
+          columns([
+            {
+              name: 'all weights',
+              x: histAll.x,
+              height: histAll.y,
+              width: histAll.width,
+              colour: t.tab0,
+              opacity: 0.75,
+            },
+          ]),
+          columns([
+            {
+              name: 'channel 0',
+              x: histRow0.x,
+              height: histRow0.y,
+              width: histRow0.width,
+              colour: t.tab1,
+              opacity: 0.75,
+            },
+          ]),
           ...(levels.length > 0
             ? [
-                lines([
-                  {
-                    name: 'quantisation levels',
-                    ...segmentCurve(levels.map((l) => ({ from: [l, 0] as const, to: [l, top] as const }))),
-                    colour: t.tab2,
-                    width: 1,
-                  },
-                ]),
+                segments(
+                  levels.map((l) => ({ from: [l, 0] as const, to: [l, top] as const })),
+                  { name: 'quantisation levels', colour: t.tab2, width: 1 },
+                ),
               ]
             : []),
         ],

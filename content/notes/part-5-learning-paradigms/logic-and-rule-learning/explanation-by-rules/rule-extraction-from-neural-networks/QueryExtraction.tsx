@@ -1,5 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, contours, type Curve, heatmap, type Layer, lines, type PointSet, points } from 'omai-render/charts'
+import {
+  cartesian,
+  contours,
+  type Curve,
+  heatmap,
+  type Layer,
+  lines,
+  type PointSet,
+  points,
+  segments,
+} from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -13,9 +23,9 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { nearestIndex, ReadoutGroups, useLastResult } from '../_shared/figure-helpers'
+import { nearestIndex, useLastResult } from '../_shared/figure-helpers'
 import type { QueryModel } from '../_shared/query-surrogate'
-import { asGrid, boxSegments, MOONS_X, MOONS_Y, segmentCurve } from '../_shared/rule-boxes'
+import { asGrid, boxSegments, MOONS_X, MOONS_Y } from '../_shared/rule-boxes'
 import type { QueryInput, QueryResult } from './queries.stage'
 
 const MODELS = [
@@ -110,18 +120,13 @@ export function QueryExtraction() {
       }
       if (sets.length > 0) layers.push(points(sets))
       if (chosen) {
-        const curves: Curve[] = []
         for (const c of [0, 1]) {
           const segs = chosen.boxes.filter((b) => b.label === c).flatMap((b) => boxSegments(b, MOONS_X, MOONS_Y))
           if (segs.length > 0)
-            curves.push({
-              name: `tree leaves, class ${c}`,
-              ...segmentCurve(segs),
-              colour: c === 1 ? t.tab1 : t.tab0,
-              width: 1.5,
-            })
+            layers.push(
+              segments(segs, { name: `tree leaves, class ${c}`, colour: c === 1 ? t.tab1 : t.tab0, width: 1.5 }),
+            )
         }
-        if (curves.length > 0) layers.push(lines(curves))
       }
       return cartesian(layers, {
         figure: fig,
@@ -158,6 +163,33 @@ export function QueryExtraction() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'rows the tree sees',
+          value: chosen ? `${n0} training + ${chosen.budget} queries` : '—',
+          group: chosen ? `${chosen.budget} queries` : 'queries',
+        },
+        {
+          label: 'leaves (rules) of the first tree',
+          value: chosen ? String(chosen.boxes.length) : '—',
+          group: chosen ? `${chosen.budget} queries` : 'queries',
+        },
+        {
+          label: 'fidelity on data draws',
+          value: fmt(chosen?.fidelityData),
+          group: chosen ? `${chosen.budget} queries` : 'queries',
+        },
+        {
+          label: 'fidelity over the window',
+          value: fmt(chosen?.fidelityWindow),
+          group: chosen ? `${chosen.budget} queries` : 'queries',
+        },
+        {
+          label: 'accuracy of the network',
+          value: fmt(result?.netAccuracy),
+          group: chosen ? `${chosen.budget} queries` : 'queries',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Extracting a tree from a network by querying it"
@@ -254,20 +286,6 @@ export function QueryExtraction() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: chosen ? `${chosen.budget} queries` : 'queries',
-              items: [
-                { label: 'rows the tree sees', value: chosen ? `${n0} training + ${chosen.budget} queries` : '—' },
-                { label: 'leaves (rules) of the first tree', value: chosen ? String(chosen.boxes.length) : '—' },
-                { label: 'fidelity on data draws', value: fmt(chosen?.fidelityData) },
-                { label: 'fidelity over the window', value: fmt(chosen?.fidelityWindow) },
-                { label: 'accuracy of the network', value: fmt(result?.netAccuracy) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

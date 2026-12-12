@@ -3,7 +3,7 @@
  * omai-engine's `relevanceVectorMachine` over a squared-exponential kernel basis; this module only draws the data and
  * reads the fit and its pruning trace into plain arrays.
  */
-import { relevanceVectorMachine } from 'omai-engine/gp'
+import { relevanceVectorMachine, tippingRvm } from 'omai-engine/gp'
 import { rbfKernel } from 'omai-engine/kernels'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, toFlat } from 'omai-engine/tensor'
@@ -19,19 +19,11 @@ export function sincSample(n: number, noise: number, seed: number) {
 }
 
 /**
- * Tipping's setting: flat hyperpriors on the precisions (the engine's defaults are scikit-learn's Gamma(1e-6, 1e-6),
- * which hold an unneeded precision at a finite value near 1e3 instead of letting it diverge), a basis function pruned
- * once its prior variance falls below 1e-6, and updates run until the weights move by less than 1e-6.
+ * Tipping's setting (omai's `tippingRvm`): flat hyperpriors on the precisions, so an unneeded precision diverges
+ * (scikit-learn's Gamma(1e-6, 1e-6) defaults hold it near 1e3), and a basis function pruned once its prior variance
+ * falls below 1e-6; updates run until the weights move by less than 1e-6.
  */
-const rvm = relevanceVectorMachine.with({
-  threshold: 1e6,
-  tol: 1e-6,
-  maxIter: 2000,
-  alpha1: 0,
-  alpha2: 0,
-  lambda1: 0,
-  lambda2: 0,
-})
+const rvm = relevanceVectorMachine.with({ ...tippingRvm, tol: 1e-6, maxIter: 2000 })
 
 export type SincRvm = {
   /** Predictive mean and standard deviation (noise included) on `grid`. */

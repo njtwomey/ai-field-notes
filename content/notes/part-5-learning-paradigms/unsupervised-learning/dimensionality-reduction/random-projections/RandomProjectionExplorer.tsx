@@ -1,12 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { pdist } from 'omai-engine/numerics/geometry'
 import { johnsonLindenstraussDim, randomProjectionMatrix } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { abs, div, item, matmul, max, sub, toFlat, transpose, type Tensor, type Value } from 'omai-engine/tensor'
-import { slotColour, useHeldRange } from '../../_shared/charts'
+import { slotColour } from '../../_shared/charts'
 import { jlEpsilon } from './jl'
 
 const KINDS = [

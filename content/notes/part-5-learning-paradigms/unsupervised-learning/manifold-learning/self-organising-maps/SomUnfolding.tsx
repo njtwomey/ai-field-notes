@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, points, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { type Segment, segmentCurve } from '../../_shared/charts'
 
 const STEPS = 4000
 const EVERY = 100
@@ -91,7 +90,7 @@ export function SomUnfolding() {
         if (k !== undefined) out.push({ from: [w[j][0], w[j][1]], to: [w[k][0], w[k][1]] })
       }
     })
-    return segmentCurve(out)
+    return out
   }, [run, w])
   const q = useMemo(() => quality(run.data, w, run.grid), [run, w])
   const { eta, sigma } = schedule(state.step, run.sigma0)
@@ -110,7 +109,7 @@ export function SomUnfolding() {
             },
             { name: 'units', x: w.map((p) => p[0]), y: w.map((p) => p[1]), colour: tk.tab0 },
           ]),
-          lines([{ ...latticeCurve, colour: tk.tab0, width: 1 }]),
+          segments(latticeCurve, { colour: tk.tab0, width: 1 }),
         ],
         {
           figure: fig,

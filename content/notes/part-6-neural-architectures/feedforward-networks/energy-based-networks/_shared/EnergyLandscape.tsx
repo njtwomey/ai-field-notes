@@ -16,13 +16,14 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import palette from '@design/palette.json'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 import { Button } from '@/components/ui/button'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import {
   codeOf,
   gray,

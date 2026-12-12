@@ -9,13 +9,15 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
 import { enetPath, ridgePath } from 'omai-engine/linear'
 import { Generator, keyFromPath, type Key } from 'omai-engine/random'
 import { add, matmul, mean, sub, tensor, toArray, toFlat, zeros } from 'omai-engine/tensor'
-import { fitRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
 
 const N = 40
 const TRUE_W = [2, 0.6]

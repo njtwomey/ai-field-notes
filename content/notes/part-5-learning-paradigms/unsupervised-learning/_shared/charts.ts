@@ -1,10 +1,8 @@
 /**
- * Small drawing helpers shared by the unsupervised-learning figures: palette slots by index, grouped scatter points in
- * the site's slot colours, and an axis range that only grows while its key stays the same.
+ * Small drawing helpers shared by the unsupervised-learning figures: palette slots by index and grouped scatter points
+ * in the site's slot colours.
  */
-import { useState } from 'react'
 import type { PointSet } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import type { Tokens } from 'omai-render/theme'
 
 /** The site palette's categorical slot k (ink past the last slot). */
@@ -46,32 +44,4 @@ export function groupedPoints(
       },
     ]
   })
-}
-
-/** A padded, rounded range around the finite values (`fallback` when there are none). */
-export function fitRange(values: Iterable<number>, fallback: Range = [-1, 1]): Range {
-  const finite = [...values].filter(Number.isFinite)
-  return niceRange(padRange(extentOf(finite) ?? fallback, 0.05))
-}
-
-/**
- * An axis range that only grows while `key` stays the same and restarts from `fit` when it changes, so a recomputed
- * picture does not rescale the axis under the reader.
- */
-export function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
-
-/** A segment from one point to another. */
-export type Segment = { readonly from: readonly [number, number]; readonly to: readonly [number, number] }
-
-/** Many segments as one curve, broken by NaN between them (`x` and `y` for a `lines` curve). */
-export function segmentCurve(segments: readonly Segment[]): { x: number[]; y: number[] } {
-  return {
-    x: segments.flatMap((s) => [s.from[0], s.to[0], Number.NaN]),
-    y: segments.flatMap((s) => [s.from[1], s.to[1], Number.NaN]),
-  }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, polygons, type Curve } from 'omai-render/charts'
+import { cartesian, columns, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -93,28 +93,19 @@ export function FamilyEffects() {
   const buildProbs = useCallback(
     (fig: Figure) => {
       const total = counts.map((row) => row.reduce((a, b) => a + b, 0))
-      const bar = (g: number, k: number) => {
-        const x = k + 1 + (g === 0 ? -0.2 : 0.2)
-        const h = counts[g][k] / total[g]
-        return {
-          name: `x = ${g} observed`,
-          colour: g === 0 ? t.tab3 : t.tab4,
-          opacity: 0.85,
-          edges: false,
-          points: [
-            [x - 0.18, 0],
-            [x + 0.18, 0],
-            [x + 0.18, h],
-            [x - 0.18, h],
-          ] as [number, number][],
-        }
-      }
-      const bars = [0, 1].flatMap((g) => [0, 1, 2].map((k) => bar(g, k)))
+      const bars = [0, 1].map((g) => ({
+        x: [0, 1, 2].map((k) => k + 1 + (g === 0 ? -0.2 : 0.2)),
+        height: [0, 1, 2].map((k) => counts[g][k] / total[g]),
+        width: 0.36,
+        name: `x = ${g} observed`,
+        colour: g === 0 ? t.tab3 : t.tab4,
+        opacity: 0.85,
+      }))
       const xs = [0, 1].flatMap((g) => [0, 1, 2].map((k) => k + 1 + (g === 0 ? -0.2 : 0.2)))
       const ys = [0, 1].flatMap((g) => shown.fitted[g])
       return cartesian(
         [
-          polygons(bars),
+          columns(bars),
           points([
             { name: `fitted, ${FAMILY_LABELS[v.family]}`, x: xs, y: ys, colour: t.fg, symbol: 'diamond', size: 11 },
           ]),

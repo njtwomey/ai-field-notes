@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -7,8 +7,6 @@ import {
   DraggablePoints,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
@@ -28,20 +26,6 @@ const DATASETS: { value: DatasetName; label: string }[] = [
 const MODELS = Object.entries(CLASSIFIERS).map(([value, { label }]) => ({ value, label }))
 const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond']
 const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.tab3][k] ?? t.fg
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function DecisionRegionsGallery() {
   const [dataChoice, setDataChoice] = useState<DatasetName>('moons')
@@ -180,6 +164,19 @@ export function DecisionRegionsGallery() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'family', value: currentModelConfig.family.toUpperCase(), group: 'Model Family' },
+        { label: 'training accuracy', value: formatNumber(accuracy), group: 'Model Family' },
+        {
+          label: 'query decision',
+          value: data.names[queryResult.label] ?? `Class ${queryResult.label}`,
+          group: 'Probe Readout',
+        },
+        ...(queryResult.probs
+          ? [{ label: 'posteriors P(y | q)', value: queryResult.probs.map((p) => p.toFixed(2)).join(' : ') }]
+          : []
+        ).map((r) => ({ ...r, group: 'Probe Readout' })),
+      ]}
       width="fill"
       height="auto"
       title="Decision regions: Generative vs Discriminative Classifiers"
@@ -222,26 +219,6 @@ export function DecisionRegionsGallery() {
             }}
           />
         }
-      />
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'Model Family',
-            items: [
-              { label: 'family', value: currentModelConfig.family.toUpperCase() },
-              { label: 'training accuracy', value: formatNumber(accuracy) },
-            ],
-          },
-          {
-            title: 'Probe Readout',
-            items: [
-              { label: 'query decision', value: data.names[queryResult.label] ?? `Class ${queryResult.label}` },
-              ...(queryResult.probs
-                ? [{ label: 'posteriors P(y | q)', value: queryResult.probs.map((p) => p.toFixed(2)).join(' : ') }]
-                : []),
-            ],
-          },
-        ]}
       />
     </FigureFrame>
   )

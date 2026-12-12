@@ -9,7 +9,7 @@ import { lbfgs, lbfgsAlgorithm } from 'omai-engine/optim'
 import { foldIn, keyFromPath, type Key } from 'omai-engine/random'
 import { add, exp, item, mul, sub, tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
@@ -25,6 +25,8 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -490,16 +492,6 @@ function ExpectedLogRatio() {
 
 const X_RANGE: [number, number] = [-8, 8]
 
-/** A value that follows another after it has stopped changing for `ms` (the fits follow a drag once it rests). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 type Fit = { loc: number; scale: number; steps: number }
 
 /**
@@ -514,7 +506,7 @@ function ForwardReverse() {
   const [start, setStart] = useState(1)
   // Two L-BFGS fits per change, too slow for every pointer move: they follow once the inputs rest, while the start
   // curve moves with the pointer and the old fits are drawn faded.
-  const inputs = useSettled({ separation, weight, sd, start })
+  const inputs = useSettled({ separation, weight, sd, start }, 250)
   const stale =
     inputs.separation !== separation || inputs.weight !== weight || inputs.sd !== sd || inputs.start !== start
 

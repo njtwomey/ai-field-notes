@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, heatmap, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -11,12 +11,12 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { barBins, useHeldRange } from '../../../_shared/axis-helpers'
 import { train, visibleMarginal, type Negative } from './bm'
 
 /** Seeded uniform draws. */
@@ -120,12 +120,16 @@ export function BoltzmannLearning() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(STATES, {
-            ...barBins(STATES, modelBars),
-            name: 'model p(v), T = ' + formatNumber(temperature),
-            colour: tk.tab0,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: STATES,
+              height: modelBars,
+              width: 0.8,
+              name: 'model p(v), T = ' + formatNumber(temperature),
+              colour: tk.tab0,
+              opacity: 1,
+            },
+          ]),
           points([{ name: 'data', x: STATES, y: dataPoints, colour: tk.fg, size: 8 }]),
         ],
         {
@@ -138,7 +142,15 @@ export function BoltzmannLearning() {
   )
   const surface = useMemo(() => {
     const ramp = [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive]
-    return heatmap(weights, { x: units, y: units, smooth: 'cells', ramp, centre: 0, range: [-bound, bound], label: 'w' })
+    return heatmap(weights, {
+      x: units,
+      y: units,
+      smooth: 'cells',
+      ramp,
+      centre: 0,
+      range: [-bound, bound],
+      label: 'w',
+    })
   }, [weights, units, bound, tk.mode])
   const buildWeights = useCallback(
     (fig: Figure) =>
@@ -183,7 +195,15 @@ export function BoltzmannLearning() {
       controls={
         <>
           <Select label="data" value={dataset} options={DATASETS} onChange={(v) => set({ dataset: v })} />
-          <NumberField label="hidden units" value={H} onChange={(v) => set({ H: v })} min={0} max={4} step={1} integer />
+          <NumberField
+            label="hidden units"
+            value={H}
+            onChange={(v) => set({ H: v })}
+            min={0}
+            max={4}
+            step={1}
+            integer
+          />
           <Select label="model averages" value={negative} options={NEGATIVES} onChange={(v) => set({ negative: v })} />
           <NumberField
             label="learning rate"

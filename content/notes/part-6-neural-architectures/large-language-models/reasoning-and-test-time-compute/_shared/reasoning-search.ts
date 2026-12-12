@@ -3,13 +3,15 @@
  * a correct prefix the generator writes a correct next step with probability q (the step accuracy), and a prefix with
  * an error stays wrong. A process reward model scores a prefix as N(separation, 1) when it looks correct and N(0, 1)
  * when it does not; a wrong step is a blind spot of the model, scored like a correct one from then on, with
- * probability `blindSpot`. Composed from omai-engine draws (`uniform`, `normal`, `binomial`, `keyFromPath`); the step-level beam
- * search stands in for a missing engine function (OMAI_ENGINE_GAPS.md, reasoning-and-test-time-compute-1).
+ * probability `blindSpot`. Composed from omai-engine draws (`uniform`, `normal`, `keyFromPath`), the engine's
+ * `rolloutValues` for Monte Carlo step labels and its `stepBeamSearch` for the search.
  */
-import { binomial, keyFromPath, normal, uniform } from 'omai-engine/random'
-import { toFlat, type Tensor } from 'omai-engine/tensor'
+import { foldIn, type Key, keyFromPath, normal, uniform } from 'omai-engine/random'
+import { stepBeamSearch } from 'omai-engine/search'
+import { rolloutValues } from 'omai-engine/stats'
+import { toFlat, type Value } from 'omai-engine/tensor'
 
-const draws = (t: Tensor): number[] => [...toFlat(t)]
+const draws = (t: Value): number[] => Array.from(toFlat(t), Number)
 
 /** The chance that a trace finishes correct from a correct prefix with `left` steps to go, or from a wrong one. */
 export function prefixValue(left: number, q: number, recovery: number, correct: boolean): number {
@@ -51,19 +53,26 @@ export interface StepValues {
 
 /**
  * Monte Carlo step labels for one trace, as in Math-Shepherd: from each prefix, complete the solution `rollouts` times
- * and count how many completions reach the right answer. The last prefix is the finished trace, labelled exactly.
+ * and count how many completions reach the right answer (the engine's `rolloutValues`). The last prefix is the finished
+ * trace, whose value is 0 or 1, so its label is exact.
  */
 export function stepValues(options: StepValueOptions): StepValues {
   const { steps: D, stepAccuracy: q, recovery, wrongStep, rollouts: n, seed } = options
   const correctAfter = (t: number) => wrongStep === 0 || t < wrongStep
   const value = Array.from({ length: D + 1 }, (_, t) => prefixValue(D - t, q, recovery, correctAfter(t)))
-  const successes = value.map((v, t) =>
-    t === D ? v * n : Number(binomial(keyFromPath(seed, 7, t), n, Math.min(1, Math.max(0, v)), [1]).data[0] ?? 0),
+  const labels = rolloutValues(
+    value.map((v) => Math.min(1, Math.max(0, v))),
+    n,
+    keyFromPath(seed, 7),
   )
-  const estimate = successes.map((k) => k / n)
-  const standardError = estimate.map((e) => Math.sqrt((e * (1 - e)) / n))
-  const hard = successes.map((k) => (k > 0 ? 1 : 0))
-  return { value, estimate, standardError, hard, successes, outcome: correctAfter(D) ? 1 : 0 }
+  return {
+    value,
+    estimate: draws(labels.estimate),
+    standardError: draws(labels.standardError),
+    hard: draws(labels.hard),
+    successes: draws(labels.successes),
+    outcome: correctAfter(D) ? 1 : 0,
+  }
 }
 
 /** Options of {@link searchStudy}. */
@@ -130,46 +139,53 @@ const rngOf = (seed: number, parts: number[], size: number): Rng => ({
 const nextU = (r: Rng) => r.u[r.i++] ?? 0.5
 const nextZ = (r: Rng) => r.z[r.j++] ?? 0
 
+/** A prefix of a toy trace: whether it is correct, whether the reward model sees it as correct, and its score. */
+interface Prefix {
+  readonly correct: boolean
+  readonly looks: boolean
+  readonly score: number
+}
+
 /**
- * Step-level beam search: at the first step write N candidates from the question; keep the B = max(1, N / branching)
- * with the highest process reward; at each later step write `branching` children of every kept prefix (N in all) and
- * keep the best B again. The answer is the top-scored finished trace.
+ * Step-level beam search (the engine's `stepBeamSearch`): keep the B = max(1, N / branching) prefixes with the highest
+ * process reward; the first step writes B × N / B (N when B divides N) candidates from the question, and each later
+ * step writes N / B children of every kept prefix. The answer is the top-scored finished trace.
  */
-function beamSearch(N: number, o: SearchOptions, q: number, rng: Rng, record?: TreeNode[]): boolean {
-  const B = Math.max(1, Math.floor(N / o.branching))
-  type Live = { correct: boolean; looks: boolean; score: number; id: number }
-  let frontier: Live[] = [{ correct: true, looks: true, score: 0, id: -1 }]
-  for (let d = 1; d <= o.depth; d++) {
-    const per = d === 1 ? N : Math.max(1, Math.floor(N / frontier.length))
-    const candidates: { correct: boolean; looks: boolean; score: number; parent: number }[] = []
-    for (const node of frontier) {
-      for (let c = 0; c < per; c++) {
-        const correct = node.correct && nextU(rng) < q
-        // A new error is missed with probability blindSpot; an old one stays missed or seen.
-        const looks = correct || (node.correct ? nextU(rng) < o.blindSpot : node.looks)
-        candidates.push({ correct, looks, score: (looks ? o.separation : 0) + nextZ(rng), parent: node.id })
-      }
-    }
-    const order = candidates.map((_, i) => i).sort((a, b) => candidates[b].score - candidates[a].score)
-    const keep = new Set(order.slice(0, B))
-    const next: Live[] = []
-    candidates.forEach((c, i) => {
-      const id = record ? record.length : -1
-      if (record)
-        record.push({
-          depth: d,
-          score: c.score,
-          correct: c.correct,
-          hidden: !c.correct && c.looks,
-          kept: keep.has(i),
-          parent: c.parent,
+function beamSearch(N: number, o: SearchOptions, q: number, key: Key, record?: TreeNode[]): boolean {
+  const width = Math.max(1, Math.floor(N / o.branching))
+  const result = stepBeamSearch<Prefix>(
+    { correct: true, looks: true, score: 0 },
+    {
+      expand: (node, count, k) => {
+        const u = draws(uniform(foldIn(k, 0), [count]))
+        const miss = draws(uniform(foldIn(k, 1), [count]))
+        const z = draws(normal(foldIn(k, 2), [count]))
+        return u.map((ui, c) => {
+          const correct = node.correct && ui < q
+          // A new error is missed with probability blindSpot; an old one stays missed or seen.
+          const looks = correct || (node.correct ? (miss[c] ?? 1) < o.blindSpot : node.looks)
+          return { correct, looks, score: (looks ? o.separation : 0) + (z[c] ?? 0) }
         })
-      if (keep.has(i)) next.push({ correct: c.correct, looks: c.looks, score: c.score, id })
-    })
-    next.sort((a, b) => b.score - a.score)
-    frontier = next
-  }
-  return frontier[0]?.correct ?? false
+      },
+      score: (node) => node.score,
+      width,
+      branching: Math.max(1, Math.floor(N / width)),
+      depth: o.depth,
+      record: record !== undefined,
+      key,
+    },
+  )
+  if (record)
+    for (const node of result.tree ?? [])
+      record.push({
+        depth: node.depth,
+        score: node.score,
+        correct: node.state.correct,
+        hidden: !node.state.correct && node.state.looks,
+        kept: node.kept,
+        parent: node.parent,
+      })
+  return result.best.correct
 }
 
 /** N whole traces: whether the top-scored one is correct, whether any is, and whether the plurality answer is right. */
@@ -216,8 +232,7 @@ export function searchStudy(o: SearchOptions, progress: (fraction: number) => vo
     let cv = 0
     for (let p = 0; p < P; p++) {
       const record: TreeNode[] | undefined = p === 0 ? [] : undefined
-      const beamRng = rngOf(o.seed, [1, k, p], 2 * N * o.depth + 4)
-      const ok = beamSearch(N, o, qs[p], beamRng, record)
+      const ok = beamSearch(N, o, qs[p], keyFromPath(o.seed, 1, k, p), record)
       if (ok) b++
       if (record) {
         trees.push(record)

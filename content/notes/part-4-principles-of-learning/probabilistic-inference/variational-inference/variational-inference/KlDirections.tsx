@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { normal } from 'omai-engine/dists'
 import { nelderMead } from 'omai-engine/optim'
 import { linspace, tensor, toFlat, type Value } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 const ZS_T = linspace(-10, 10, 401)
 const ZS = toFlat(ZS_T)
@@ -86,7 +86,7 @@ export function KlDirections() {
     }
   }, [state.d, state.w])
 
-  const yRange = useHeldRange(fitRange([...fit.pz, ...fit.fwdCurve, ...fit.revCurve], 0))
+  const yRange = useHeldRange(zeroRange([...fit.pz, ...fit.fwdCurve, ...fit.revCurve]))
 
   const build = useCallback(
     (fig: Figure) =>

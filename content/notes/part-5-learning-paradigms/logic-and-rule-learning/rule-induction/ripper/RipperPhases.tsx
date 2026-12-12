@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, type Curve, lines, type PointSet, points } from 'omai-render/charts'
+import { cartesian, lines, type PointSet, points, segments, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -19,17 +19,6 @@ const PHASE: Record<RipperStep['phase'], string> = {
 }
 
 const show = (r: readonly Interval[]) => ruleText(simplifyRule(r))
-
-/** Box edges as one curve, each segment ended by a NaN break. */
-function segmentCurve(segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) {
-  const x: number[] = []
-  const y: number[] = []
-  for (const s of segs) {
-    x.push(s.from[0], s.to[0], Number.NaN)
-    y.push(s.from[1], s.to[1], Number.NaN)
-  }
-  return { x, y }
-}
 
 /** RIPPER on noisy two moons: growing, pruning, the description-length stop and the optimisation pass, stepped. */
 export function RipperPhases() {
@@ -145,22 +134,19 @@ export function RipperPhases() {
         ...byClass(growRows, 'growing set', 'circle'),
         ...byClass(pruneRows, 'pruning set', 'diamond'),
       ]
-      const boxes: Curve[] = []
+      const boxes: Layer[] = []
       if (ruleSet.length > 0)
-        boxes.push({
-          name: 'rules kept',
-          ...segmentCurve(ruleSet.flatMap((r) => boxSegments(r, MOONS_X, MOONS_Y))),
-          colour: tokens.muted,
-          width: 1.2,
-        })
+        boxes.push(
+          segments(
+            ruleSet.flatMap((r) => boxSegments(r, MOONS_X, MOONS_Y)),
+            { name: 'rules kept', colour: tokens.muted, width: 1.2 },
+          ),
+        )
       if (current && current.length > 0)
-        boxes.push({
-          name: 'current rule',
-          ...segmentCurve(boxSegments(current, MOONS_X, MOONS_Y)),
-          colour: tokens.fg,
-          width: 2.5,
-        })
-      return cartesian([...(sets.length > 0 ? [points(sets)] : []), ...(boxes.length > 0 ? [lines(boxes)] : [])], {
+        boxes.push(
+          segments(boxSegments(current, MOONS_X, MOONS_Y), { name: 'current rule', colour: tokens.fg, width: 2.5 }),
+        )
+      return cartesian([...(sets.length > 0 ? [points(sets)] : []), ...boxes], {
         figure: fig,
         aspect: 'equal',
         x: { label: 'x₁', limits: MOONS_X },

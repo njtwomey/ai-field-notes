@@ -1,12 +1,21 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { kalmanFilter, rtsSmoother } from 'omai-engine/dynamics/filtering'
 import { toFlat } from 'omai-engine/tensor'
 import { contentStage } from '@/workers/stage'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 import { type EmFitInput, type EmFitResult, ITERATIONS, modelOf, START, TRUTH } from './em-fit.stage'
 
 const SHOWN = 100
@@ -60,11 +69,11 @@ export function EmFit() {
   }, [run, now])
 
   const stateRange = useHeldRange(
-    fitRange([...(run?.x.slice(0, SHOWN) ?? []), ...(run?.truth.slice(0, SHOWN) ?? [])], { fallback: [-3, 3] }),
+    fitRange([...(run?.x.slice(0, SHOWN) ?? []), ...(run?.truth.slice(0, SHOWN) ?? [])], [-3, 3], 0.04),
   )
-  const llRange = useHeldRange(fitRange(run?.history.map((h) => h.logLik) ?? [], { fallback: [-400, -350] }))
+  const llRange = useHeldRange(fitRange(run?.history.map((h) => h.logLik) ?? [], [-400, -350], 0.04))
   const paramRange = useHeldRange(
-    fitRange([...(run?.history.flatMap((h) => [h.a, h.q, h.r]) ?? []), TRUTH.a, TRUTH.q, TRUTH.r], { zero: true }),
+    zeroRange([...(run?.history.flatMap((h) => [h.a, h.q, h.r]) ?? []), TRUTH.a, TRUTH.q, TRUTH.r]),
   )
 
   const buildState = useCallback(
@@ -173,7 +182,7 @@ export function EmFit() {
       caption={`${fitting ? `Fitting… ${Math.round(100 * job.progress)}%. ` : ''}Data: 200 steps of z_t = a z_{t−1} + w_t, x_t = z_t + v_t with a = ${TRUTH.a}, q = ${TRUTH.q}, r = ${TRUTH.r}. EM starts from a = ${START.a}, q = ${START.q}, r = ${START.r}. Each iteration runs the Kalman smoother (E-step) and then updates a, q and r in closed form (M-step). The log-likelihood rises at every iteration. It rises fast at first, as a is corrected, then slowly, as EM trades process noise q against measurement noise r: many (q, r) pairs explain the data almost equally well. With 200 points the maximum-likelihood estimates differ from the true values by sampling error.`}
     >
       <div className="space-y-4">
-        <ResponsiveChart aspect={plotAspect(220)} narrowAspect={1.8} build={buildState} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildState} />
         <div className="grid gap-4 sm:grid-cols-2">
           <ResponsiveChart className="min-w-0" aspect={350 / 200} build={buildLikelihood} />
           <ResponsiveChart className="min-w-0" aspect={350 / 200} build={buildParams} />

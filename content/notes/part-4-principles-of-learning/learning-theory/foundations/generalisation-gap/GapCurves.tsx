@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { biasVariance } from 'omai-engine/learn'
 import { lstsq } from 'omai-engine/numerics/linalg'
 import { polyvander } from 'omai-engine/numerics/polynomial'
@@ -6,7 +6,15 @@ import { Generator, keyFromPath } from 'omai-engine/random'
 import { add, item, linspace, matmul, mean, mul, reshape, sin, square, sub, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
@@ -42,16 +50,6 @@ function study(part: string, noise: number, m: number, degrees: readonly number[
       trainError: item(mean(square(sub(fitted, y)))),
     }
   })
-}
-
-/** The value, once it has stopped changing for `ms`: the studies run when a control settles, not on every drag frame. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 const clip = (a: ArrayLike<number>) => Array.from(a, (v) => Math.max(LOW, Math.min(HIGH, v)))

@@ -1,10 +1,9 @@
 /**
- * The parameter-free study of the figure, run in the stage worker: absolute losses on the real line, the KT coin
- * bettor (`coinBetting`, the sub-chapter's stand-in) beside the engine's `onlineGradientDescent` with a constant step,
+ * The parameter-free study of the figure, run in the stage worker: absolute losses on the real line, the engine's KT
+ * coin bettor (`coinBetting`) beside the engine's `onlineGradientDescent` with a constant step,
  * each run by the engine's `runOnline`; and the regret of gradient descent over a grid of step sizes.
  */
-import { onlineGradientDescent } from 'omai-engine/optim'
-import { coinBetting, coinBettingBound } from '../_shared/coin-betting'
+import { coinBetting, coinBettingRegretBound, onlineGradientDescent } from 'omai-engine/optim'
 import { absoluteStream, regretTrace } from '../_shared/online'
 
 export interface CoinInput {
@@ -65,7 +64,7 @@ export function coinSweep(input: CoinInput, progress: (fraction: number) => void
     etas: ETAS,
     ogd,
     coin: coin.regret[coin.regret.length - 1] ?? 0,
-    bound: coinBettingBound(input.rounds, Math.abs(stream.comparator), input.initialWealth),
+    bound: coinBettingRegretBound(input.rounds, Math.abs(stream.comparator), input.initialWealth),
     comparator: stream.comparator,
   }
 }

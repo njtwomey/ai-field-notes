@@ -20,9 +20,10 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { divergingRamp, formatNumber } from 'omai-render/theme'
-import { grid, slot, useHeldRange, type Vec2 } from './data'
+import { grid, slot, type Vec2 } from './data'
 
 const XS = grid(-4, 4, 401)
 const wave =

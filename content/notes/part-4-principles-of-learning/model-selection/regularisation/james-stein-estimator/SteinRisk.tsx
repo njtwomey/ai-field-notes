@@ -10,12 +10,14 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { jamesStein } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
 import { jamesSteinExactRisk, jamesSteinRisk } from '../_shared/shrinkage'
 
 const TARGETS = [

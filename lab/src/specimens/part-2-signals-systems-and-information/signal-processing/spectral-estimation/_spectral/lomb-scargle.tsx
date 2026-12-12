@@ -18,9 +18,9 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useDeferredValue, useMemo } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { gridSamples, lombScargleGrid, spectralWindow, type UnevenSampling, unevenSinusoid } from './spectral-data'
 
 const TAU = 2 * Math.PI

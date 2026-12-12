@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines } from 'omai-render/charts'
-import { type Figure, type Range, unionRange } from 'omai-render/figure'
+import { type Figure } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -9,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ndtr, ndtri, normalPdf } from 'omai-engine/numerics/special'
@@ -23,14 +24,6 @@ const SIDES: { value: Sides; label: string }[] = [
 
 const clampStep = (v: number, lo: number, hi: number, step: number, digits: number): number =>
   Math.min(hi, Math.max(lo, Number((Math.round(v / step) * step).toFixed(digits))))
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** A region under a density as a band from zero. */
 const under = (r: { x: number[]; y: number[] }) => ({ x: r.x, lower: r.x.map(() => 0), upper: r.y })

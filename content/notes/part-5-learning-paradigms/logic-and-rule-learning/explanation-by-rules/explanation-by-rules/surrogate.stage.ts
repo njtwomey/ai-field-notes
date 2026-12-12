@@ -8,20 +8,10 @@
 import { fidelity } from 'omai-engine/explain'
 import { mlpClassifier } from 'omai-engine/learn'
 import { keyFromPath } from 'omai-engine/random'
-import { cn2Classifier, ripperClassifier } from 'omai-engine/rules'
+import { cn2Classifier, type LeafBox, leafBoxes, literalsBox, ripperClassifier } from 'omai-engine/rules'
 import { type Tensor, toFlat } from 'omai-engine/tensor'
 import { decisionTreeClassifier } from 'omai-engine/trees'
-import {
-  type BoxRule,
-  boxText,
-  leafBoxes,
-  literalsBox,
-  MOONS_X,
-  MOONS_Y,
-  moonRows,
-  predictionGrid,
-  type Rows,
-} from '../_shared/rule-boxes'
+import { boxText, MOONS_X, MOONS_Y, moonRows, predictionGrid, type Rows } from '../_shared/rule-boxes'
 
 export interface SurrogateInput {
   readonly noise: number
@@ -37,7 +27,7 @@ export interface SurrogateSize {
   readonly leaves: number
   readonly fidelity: number
   readonly accuracy: number
-  readonly boxes: BoxRule[]
+  readonly boxes: LeafBox[]
   /** Indices into the test points where the tree and the network disagree. */
   readonly disagree: number[]
 }

@@ -10,11 +10,11 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
 import { successiveHalvingSchedule, type SimulatedEvaluation } from 'omai-engine/tune'
-import { useSettled } from '../../../_shared/figureHooks'
 import { learningCurves, scheduleBudget, simulate, spentOf } from '../_shared/learningCurves'
 
 const SEEDS = 100

@@ -129,7 +129,8 @@ I(X; Z_{1:N}) - \expect\brack{\log \frac{q(\zvec_{1:N} \mid \xvec)}{p(\zvec_{1:N
 \end{aligned}
 $$
 
-**Step 3: build $q$ from the critic.** Let $m(\xvec, \zvec_{1:N}) = \frac{1}{N} \sum_{j=1}^{N} e^{T(\xvec, \zvec_j)}$ and set
+**Step 3: build $q$ from the critic.** Let $m(\xvec, \zvec_{1:N}) = \frac{1}{N} \sum_{j=1}^{N} e^{T(\xvec, \zvec_j)}$
+and set
 
 $$
 q(\zvec_{1:N} \mid \xvec) = p(\zvec_{1:N}) \, \frac{e^{T(\xvec, \zvec_1)}}{m(\xvec, \zvec_{1:N})}, \qquad
@@ -148,9 +149,9 @@ I(X; Z) &\ge \expect\brack{\log \frac{e^{T(\xvec, \zvec_1)}}{\frac{1}{N} \sum_{j
 \end{aligned}
 $$
 
-**The optimal critic.** The loss is the cross-entropy of an $N$-way classifier that names the index $i$ of the true code.
-Given $\xvec$, the candidates have density $p(\zvec_i \mid \xvec) \prod_{l \ne i} p(\zvec_l)$ when index $i$ is the true
-one. With a uniform prior over $i$, Bayes' rule gives the posterior
+**The optimal critic.** The loss is the cross-entropy of an $N$-way classifier that names the index $i$ of the true
+code. Given $\xvec$, the candidates have density $p(\zvec_i \mid \xvec) \prod_{l \ne i} p(\zvec_l)$ when index $i$ is
+the true one. With a uniform prior over $i$, Bayes' rule gives the posterior
 
 $$
 \pr(i \mid \xvec, \zvec_{1:N}) = \frac{p(\zvec_i \mid \xvec) / p(\zvec_i)}{\sum_{j} p(\zvec_j \mid \xvec) / p(\zvec_j)},

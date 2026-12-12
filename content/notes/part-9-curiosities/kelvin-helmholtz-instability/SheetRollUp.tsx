@@ -5,7 +5,7 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { amplitude, blobSheet, linearRate, perturbedSheet } from './sheet'
 
 /** Frames kept for the player. */
@@ -111,6 +111,14 @@ export function SheetRollUp() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 't', value: fmt(run.times[at]), group: 'now' },
+        { label: 'amplitude', value: fmt(run.amps[at]), group: 'now' },
+        { label: 'σ, wavelength 1 (δ-sheet)', value: fmt(sigma), group: 'linear growth rates' },
+        { label: 'σ, wavelength 1 (sharp sheet)', value: fmt(Math.PI), group: 'linear growth rates' },
+        { label: `σ, wavelength 1/${shortest} (δ-sheet)`, value: fmt(sigmaShort), group: 'linear growth rates' },
+        { label: `σ, wavelength 1/${shortest} (δ = 0)`, value: fmt(sigmaShortBare), group: 'linear growth rates' },
+      ]}
       title="Vortex-sheet roll-up"
       width="fill"
       height="auto"
@@ -176,26 +184,6 @@ export function SheetRollUp() {
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={buildSheet} />
         <ResponsiveChart aspect={720 / 200} narrowAspect={1.8} build={buildGrowth} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'now',
-              items: [
-                { label: 't', value: fmt(run.times[at]) },
-                { label: 'amplitude', value: fmt(run.amps[at]) },
-              ],
-            },
-            {
-              title: 'linear growth rates',
-              items: [
-                { label: 'σ, wavelength 1 (δ-sheet)', value: fmt(sigma) },
-                { label: 'σ, wavelength 1 (sharp sheet)', value: fmt(Math.PI) },
-                { label: `σ, wavelength 1/${shortest} (δ-sheet)`, value: fmt(sigmaShort) },
-                { label: `σ, wavelength 1/${shortest} (δ = 0)`, value: fmt(sigmaShortBare) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

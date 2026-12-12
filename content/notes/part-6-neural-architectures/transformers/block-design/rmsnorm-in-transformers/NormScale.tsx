@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, useHeldRange } from '../../_shared/figure'
+import { fitRange } from 'omai-render/figure'
 import { D, H, normDepthProfile, SEEDS, T } from '../_shared/norm-depth'
 
 /** Residual-stream scale and the sublayer input through depth, LayerNorm against RMSNorm, in a pre-norm stack. */
@@ -16,9 +16,9 @@ export function NormScale() {
     [L, values.offset],
   )
   const layers = useMemo(() => Array.from({ length: L }, (_, i) => i + 1), [L])
-  const xRange = fitRange(layers)
+  const xRange = fitRange(layers, [0, 1], 0.02)
   const scaleRange = useHeldRange(
-    fitRange([...profiles.layer.stream, ...profiles.rms.stream, 1], [0, undefined]),
+    [0, fitRange([0, ...profiles.layer.stream, ...profiles.rms.stream, 1], [0, 1], 0.02)[1]],
     String(L),
   )
 

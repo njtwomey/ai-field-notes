@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, points as pointLayer, type PointSet } from 'omai-render/charts'
+import { cartesian, points as pointLayer, type PointSet, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { ControlPanel, DraggableLine, FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
@@ -13,7 +13,7 @@ import { toArray } from 'omai-engine/tensor'
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8] ?? t.fg
 
-const columns = (rows: number[][]) => ({ x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) })
+const columnsOf = (rows: number[][]) => ({ x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) })
 
 export function OpticsExplorer() {
   const t = useTokens()
@@ -25,7 +25,7 @@ export function OpticsExplorer() {
       ) as number[][],
     [],
   )
-  const cols = useMemo(() => columns(data), [data])
+  const cols = useMemo(() => columnsOf(data), [data])
 
   const [eps, setEps] = useState(0.15)
   const [minSamples, setMinSamples] = useState(5)
@@ -104,15 +104,7 @@ export function OpticsExplorer() {
   const buildReach = useCallback(
     (fig: Figure) =>
       cartesian(
-        [
-          histogram(reach.x, {
-            bins: reach.x.flatMap((k) => [k - 0.4, k + 0.4]),
-            weights: reach.y,
-            name: 'reachability',
-            colour: t.tab0,
-            opacity: 1,
-          }),
-        ],
+        [columns([{ x: reach.x, height: reach.y, width: 0.8, name: 'reachability', colour: t.tab0, opacity: 1 }])],
         {
           figure: fig,
           legend: false,

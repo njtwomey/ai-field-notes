@@ -31,9 +31,6 @@ export const MEASURES: readonly { readonly value: Measure; readonly label: strin
 /** Transformations applied to one representation before comparing it. */
 export type Transform = 'none' | 'rotate' | 'scale' | 'stretch' | 'linear' | 'shift'
 
-/** Whether some unit of a representation varies across the examples. */
-const hasVariance = (x: readonly number[][]): boolean => x.some((r) => r.some((v, j) => v !== x[0]?.[j]))
-
 /** One similarity index between two representations of the same examples. */
 export function similarity(measure: Measure, x: readonly number[][], y: readonly number[][]): number {
   switch (measure) {
@@ -46,8 +43,8 @@ export function similarity(measure: Measure, x: readonly number[][], y: readonly
     case 'svcca':
       return svcca(x as number[][], y as number[][])
     case 'procrustes':
-      // The engine refuses a representation with no variance; nothing about it can be matched, so it scores 0.
-      return hasVariance(x) && hasVariance(y) ? procrustesSimilarity(x as number[][], y as number[][]) : 0
+      // A representation with no variance scores 0 (the engine's convention).
+      return procrustesSimilarity(x as number[][], y as number[][])
   }
 }
 

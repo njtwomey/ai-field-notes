@@ -30,9 +30,10 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ascentPath, BUMPS, bump, density2, gradient, grid, useHeldRange, type Vec2 } from './data'
+import { ascentPath, BUMPS, bump, density2, gradient, grid, type Vec2 } from './data'
 
 const draws = (d: Distribution, seed: string, n: number) => toFlat(d.sample(keyFromPath(0, seed), [n]))
 

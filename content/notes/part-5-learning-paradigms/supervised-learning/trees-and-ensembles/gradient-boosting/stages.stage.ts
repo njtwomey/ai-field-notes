@@ -39,7 +39,7 @@ export function boost({ rate, depth }: StagesInput, progress: (f: number) => voi
   // Raw predictions after each stage, the constant start (the mean of y) as stage 0.
   const staged = (x: number[]) =>
     stagedRaw(
-      model.params,
+      model,
       x.map((v) => [v]),
     ).map((f) => Array.from(f))
   const mse = (pred: number[], y: number[]) => pred.reduce((a, p, i) => a + (y[i] - p) ** 2, 0) / y.length

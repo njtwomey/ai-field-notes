@@ -1,17 +1,16 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Select,
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -71,28 +70,6 @@ function binaryData(kind: DataKind, noise: number, seed: number) {
     y.push(label)
   }
   return { rows, y, names: PLANTED_FEATURES, compatible: (a: number, b: number) => a % 6 !== b % 6 }
-}
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 /** Column generation for a DNF rule set: the restricted master LP, the clause priced in at each iteration, the bound. */
@@ -230,6 +207,33 @@ export function ColumnGeneration() {
   if (!s) return null
   return (
     <FigureFrame
+      readouts={[
+        { label: 'restricted LP objective', value: formatNumber(s.lpObjective), group: `iteration ${at}` },
+        { label: 'budget dual λ', value: formatNumber(s.lambda), group: `iteration ${at}` },
+        { label: 'clause priced', value: s.clause.length > 0 ? text(s.clause) : '—', group: `iteration ${at}` },
+        {
+          label: 'its reduced cost',
+          value: `${formatNumber(s.reducedCost)} ${s.added ? '(joins)' : '(none negative: LP solved)'}`,
+          group: `iteration ${at}`,
+        },
+        { label: 'lower bound on the best rule set', value: s.lowerBound, group: `iteration ${at}` },
+        ...result.selected
+          .map((k) => ({ label: `clause ${k + 1}`, value: text(result.clauses[k]) }))
+          .map((r) => ({ ...r, group: 'final rule set' })),
+        {
+          label: 'Hamming loss, 0–1 errors',
+          value: `${result.hammingLoss}, ${result.errors} of ${binary.y.length} (${positives} positive)`,
+          group: 'final rule set',
+        },
+        {
+          label: 'certified',
+          value:
+            result.lpOptimal && result.hammingLoss === result.lowerBound
+              ? 'yes: loss equals the bound'
+              : `gap ${result.hammingLoss - result.lowerBound} rows`,
+          group: 'final rule set',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Boolean rules by column generation"
@@ -289,40 +293,6 @@ export function ColumnGeneration() {
             build={buildWeights}
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `iteration ${at}`,
-              items: [
-                { label: 'restricted LP objective', value: formatNumber(s.lpObjective) },
-                { label: 'budget dual λ', value: formatNumber(s.lambda) },
-                { label: 'clause priced', value: s.clause.length > 0 ? text(s.clause) : '—' },
-                {
-                  label: 'its reduced cost',
-                  value: `${formatNumber(s.reducedCost)} ${s.added ? '(joins)' : '(none negative: LP solved)'}`,
-                },
-                { label: 'lower bound on the best rule set', value: s.lowerBound },
-              ],
-            },
-            {
-              title: 'final rule set',
-              items: [
-                ...result.selected.map((k) => ({ label: `clause ${k + 1}`, value: text(result.clauses[k]) })),
-                {
-                  label: 'Hamming loss, 0–1 errors',
-                  value: `${result.hammingLoss}, ${result.errors} of ${binary.y.length} (${positives} positive)`,
-                },
-                {
-                  label: 'certified',
-                  value:
-                    result.lpOptimal && result.hammingLoss === result.lowerBound
-                      ? 'yes: loss equals the bound'
-                      : `gap ${result.hammingLoss - result.lowerBound} rows`,
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

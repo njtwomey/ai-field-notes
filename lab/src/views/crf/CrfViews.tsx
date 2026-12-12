@@ -16,8 +16,8 @@ import {
 } from 'omai-engine/text'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure, Range } from 'omai-render/figure'
-import { NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { NumberField, ResponsiveChart, Select, useTokens, useHeldRange } from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
 import {
   batchName,
   CRF_BATCHES,

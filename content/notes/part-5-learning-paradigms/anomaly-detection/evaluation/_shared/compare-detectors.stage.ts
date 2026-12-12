@@ -5,13 +5,12 @@
  * rows, anomalies included, and scores the same rows.
  */
 
-import { isolationForest, knnDetector, localOutlierFactor } from 'omai-engine/anomaly'
+import { isolationForest, knnDetector, localOutlierFactor, pcaDetector } from 'omai-engine/anomaly'
 import { ellipticEnvelope } from 'omai-engine/covariance'
-import { pca } from 'omai-engine/decomposition'
 import { averagePrecisionScore, rocAucScore, rocCurve } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { oneClassSvm, svdd } from 'omai-engine/svm'
-import { toArray, toFlat } from 'omai-engine/tensor'
+import { toFlat } from 'omai-engine/tensor'
 import { anomalySet } from './anomaly-types'
 import {
   ANOMALY_TYPES,
@@ -54,9 +53,9 @@ export function detectorScores(id: Detector, x: number[][], seed: number): numbe
       return toFlat(model.fit({ x }, { ...fit, key: keyFromPath(seed, 9, 1) }).mahalanobis(x))
     }
     case 'pca': {
-      const model = pca.with({ nComponents: SETTINGS.components }).fit({ x }, fit)
-      const back = toArray(model.inverseTransform(model.transform(x))) as number[][]
-      return x.map((r, i) => r.reduce((sum, v, j) => sum + (v - back[i][j]) ** 2, 0))
+      // Q, the squared residual off the kept components.
+      const model = pcaDetector({ nComponents: SETTINGS.components, statistic: 'q' })
+      return toFlat(model.fit({ x }, fit).scoreSamples(x))
     }
   }
 }

@@ -3,11 +3,11 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { barabasiAlbertGraph, bfs, neighbourSample, type Graph, type NeighbourSample } from 'omai-engine/graph'
 import { messagePassing } from 'omai-engine/nn'
 import { keyFromPath, normal } from 'omai-engine/random'
 import { add, item, mul, norm, sub, take, type Value } from 'omai-engine/tensor'
-import { fitRange } from '../../../_shared/axis-helpers'
 
 const N = 2000
 const FANOUTS = [1, 2, 3, 4, 6, 8, 10, 12, 15, 20]

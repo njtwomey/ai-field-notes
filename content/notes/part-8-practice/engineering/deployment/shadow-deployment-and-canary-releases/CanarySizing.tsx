@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../../_shared/figure-helpers'
 import { ndtri } from 'omai-engine/numerics/special'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, plotAspect, useHeldRange } from '../../../_shared/figure-helpers'
 
 const FRACTIONS = Array.from(toFlat(linspace(0.005, 0.5, 100)))
 // Two-sided 5% test with 80% power.
@@ -22,7 +30,7 @@ export function CanarySizing() {
 
   const curve = useMemo(() => FRACTIONS.map((f) => 100 * mde(p, n, f)), [p, n])
   const d = mde(p, n, values.frac)
-  const yRange = useHeldRange(fitRange(curve, { zero: true }))
+  const yRange = useHeldRange(zeroRange(curve))
 
   const build = useCallback(
     (fig: Figure) =>
@@ -80,7 +88,7 @@ export function CanarySizing() {
       caption="The smallest increase in error rate that a two-sided 5% test detects with 80% power, when a fraction f of the requests in the evaluation window goes to the canary and the rest to the control. Precision improves quickly up to a few per cent of traffic and slowly after that, while the number of requests exposed to a bad release grows in proportion to f. Drag the vertical line to change f."
     >
       <ResponsiveChart
-        aspect={plotAspect(280)}
+        aspect={720 / 280}
         narrowAspect={1.6}
         build={build}
         overlay={

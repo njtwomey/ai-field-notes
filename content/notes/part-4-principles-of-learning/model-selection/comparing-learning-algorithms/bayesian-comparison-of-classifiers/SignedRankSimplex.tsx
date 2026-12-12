@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { normal } from 'omai-engine/dists'
 import { keyFromPath, normal as normalDraws } from 'omai-engine/random'
@@ -29,15 +29,6 @@ const CORNERS = [
   { at: place(0, 0, 1), text: 'A better', position: 'bottom' as const },
   { at: place(0, 1, 0), text: 'equivalent', position: 'top' as const },
 ]
-
-/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
-function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
-  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
-  const next: [number, number] =
-    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /**
  * The Bayesian signed-rank test on accuracy differences over q data sets: the differences with a draggable rope, and

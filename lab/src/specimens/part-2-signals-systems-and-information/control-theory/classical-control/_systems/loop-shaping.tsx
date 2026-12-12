@@ -30,9 +30,9 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '∞')
 type C = { re: number; im: number }

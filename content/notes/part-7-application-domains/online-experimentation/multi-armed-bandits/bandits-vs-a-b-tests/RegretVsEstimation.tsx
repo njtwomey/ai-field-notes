@@ -1,13 +1,22 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, DEFAULT_TUNING, checkpoints, makePolicy, type AlgorithmId } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
 import { ndtr } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 type DesignId = 'uniform' | 'etc' | 'ucb1' | 'ts' | 'tsfloor'
 /** Designs that are algorithms of the category keep that algorithm's colour slot; the floored variant takes a free one. */
@@ -112,12 +121,7 @@ export function RegretVsEstimation() {
   const active = useMemo(() => DESIGNS.filter((d) => results.has(d.id)), [results])
   const needed = (pB - pA) / (Z_ALPHA + Z_POWER)
 
-  const regretY = useHeldRange(
-    fitRange(
-      [...results.values()].flatMap((r) => r.regret),
-      { zero: true },
-    ),
-  )
+  const regretY = useHeldRange(zeroRange([...results.values()].flatMap((r) => r.regret)))
   const buildRegret = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = active.map((d) => {

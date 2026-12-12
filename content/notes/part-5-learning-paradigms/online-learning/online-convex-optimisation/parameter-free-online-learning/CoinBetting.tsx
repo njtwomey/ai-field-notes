@@ -9,10 +9,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, roundsOf, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, roundsOf, useLastResult } from '../_shared/figure'
 import type { CoinInput, CoinResult, CoinSweep } from './coin.stage'
 
 /** Regret is drawn on a log axis; values below 1 sit at 1. */

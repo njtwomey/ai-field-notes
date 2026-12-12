@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cartesian, lines, polygons, type Polygon } from 'omai-render/charts'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { makeScorer, pipeline } from 'omai-engine/learn'
 import { crossValidate, stratifiedKFold } from 'omai-engine/learn/model-selection'
@@ -37,33 +37,17 @@ function categoricalData(seed: number, rows: number, categories: number, signal:
   return { x, y, shuffled, s }
 }
 
-/** The value, once it has stopped changing for `ms` milliseconds (the scores run on release, not on every drag step). */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** Bars from BASE to each height, centred on the positions, as filled rectangles in data units. */
-function barShapes(xs: readonly number[], heights: readonly number[], name: string, colour: string): Polygon[] {
-  return xs.map((x, i) => {
-    const h = heights[i] ?? BASE
-    return {
-      name,
-      colour,
-      opacity: 1,
-      edges: false,
-      points: [
-        [x - WIDTH / 2, BASE],
-        [x + WIDTH / 2, BASE],
-        [x + WIDTH / 2, h],
-        [x - WIDTH / 2, h],
-      ],
-    }
-  })
+/** Bars from BASE to each height, centred on the positions, WIDTH wide (one `columns` series). */
+function barSeries(xs: readonly number[], heights: readonly number[], name: string, colour: string) {
+  return {
+    x: xs,
+    height: xs.map((_, i) => (heights[i] ?? BASE) - BASE),
+    base: BASE,
+    width: WIDTH,
+    name,
+    colour,
+    opacity: 1,
+  }
 }
 
 /** Cross-validated AUC of target encoding plus logistic regression, with true and with shuffled labels. */
@@ -111,14 +95,14 @@ export function ShuffledLabelControl() {
           lines([
             { name: 'chance', x: [-0.5, 1.5], y: [0.5, 0.5], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
           ]),
-          polygons([
-            ...barShapes(
+          columns([
+            barSeries(
               POSITIONS.map((p) => p - WIDTH / 2),
               view.real,
               'true labels',
               t.tab0,
             ),
-            ...barShapes(
+            barSeries(
               POSITIONS.map((p) => p + WIDTH / 2),
               view.control,
               'shuffled labels (mean of 5)',

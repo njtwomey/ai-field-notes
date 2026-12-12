@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import { cartesian, lines, points, segments, type Segment, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -12,11 +12,11 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator } from 'omai-engine/random'
 import { eigh } from 'omai-engine/numerics/linalg'
 import { cov } from 'omai-engine/stats'
 import { linspace, mean, toArray, toFlat } from 'omai-engine/tensor'
-import { fitRange, type Segment, segmentCurve } from '../../_shared/charts'
 
 const N = 100
 const ARROW = 3
@@ -81,7 +81,7 @@ export function ProjectionAxis() {
     const variance = data.pts.reduce((s, [x, y]) => s + (u[0] * x + u[1] * y) ** 2, 0) / N
     const residuals: Segment[] = data.pts.map((p, i) => ({ from: p, to: proj[i] }))
     const tip: [number, number] = [ARROW * u[0], ARROW * u[1]]
-    return { u, tip, proj, variance, error: data.total - variance, residuals: segmentCurve(residuals) }
+    return { u, tip, proj, variance, error: data.total - variance, residuals }
   }, [angle, data])
 
   const { tip } = fit
@@ -102,7 +102,7 @@ export function ProjectionAxis() {
             { name: 'data', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), colour: tk.tab0 },
             { name: 'projection', x: fit.proj.map((p) => p[0]), y: fit.proj.map((p) => p[1]), colour: tk.tab1 },
           ]),
-          lines([{ ...fit.residuals, colour: tk.muted, width: 1 }]),
+          segments(fit.residuals, { colour: tk.muted, width: 1 }),
           vectorField([{ from: [0, 0], to: fit.tip, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
           points([
             {

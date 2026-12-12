@@ -2,7 +2,7 @@
  * Filter-design helpers for the filters notes: window-method FIR design, Kaiser's formulas, IIR low-pass design from
  * analog prototypes by the bilinear transform, and group delay. Frequencies are in radians per sample, ω ∈ [0, π].
  * The designs are omai-engine's scipy.signal ports (firwin, kaiser_beta, kaiserord, butter, cheby1, cheby2,
- * freqz, lfilter), wrapped to take frequencies in radians per sample and return plain arrays.
+ * freqz, group_delay, lfilter), wrapped to take frequencies in radians per sample and return plain arrays.
  */
 import { freqz as systemFreqz } from 'omai-engine/systems'
 import {
@@ -13,6 +13,7 @@ import {
   cheby1,
   cheby2,
   firwin,
+  groupDelay as delayOf,
   kaiserBeta as betaOf,
   kaiserord,
   lfilter,
@@ -20,14 +21,6 @@ import {
 import { absComplex, angle, toFlat } from 'omai-engine/tensor'
 
 type C = { re: number; im: number }
-const c = (re: number, im = 0): C => ({ re, im })
-const add = (a: C, b: C): C => c(a.re + b.re, a.im + b.im)
-const div = (a: C, b: C): C => {
-  const d = b.re * b.re + b.im * b.im
-  return c((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d)
-}
-const scale = (a: C, k: number): C => c(a.re * k, a.im * k)
-const expi = (t: number): C => c(Math.cos(t), Math.sin(t))
 type Parts = { readonly re: ArrayLike<number>; readonly im: ArrayLike<number> }
 /** Complex numbers held as parallel parts (omai's layout), as a list of { re, im }. */
 const points = (z: Parts): C[] => Array.from(z.re, (re, i) => ({ re, im: z.im[i] }))
@@ -99,19 +92,11 @@ export const kaiserBeta = (attenuation: number): number => betaOf(attenuation)
 export const kaiserTaps = (attenuation: number, width: number) => kaiserord(attenuation, width / Math.PI).numtaps
 
 /**
- * Group delay τ(ω) = −dφ/dω in samples, from τ = Re{ Σ n b[n] e^{−iωn} / B(e^{iω}) } − Re{ Σ n a[n] e^{−iωn} / A(e^{iω}) }.
- * Kept by hand: omai's groupDelay (scipy's B(z) A*(1/z) form) loses the passband delay of high-order narrow designs
- * (Chebyshev II, order 10, cutoff 0.05π: 1.3 samples at DC against 22.5 from the poles and zeros).
+ * Group delay τ(ω) = −dφ/dω in samples at the frequencies `omega` (rad/sample), from
+ * τ = Re{ Σ n b[n] e^{−iωn} / B(e^{iω}) } − Re{ Σ n a[n] e^{−iωn} / A(e^{iω}) } (scipy.signal.group_delay).
  */
-export function groupDelay(b: number[], a: number[] = [1], omega: number[]): number[] {
-  const at = (coef: number[], w: number, weighted: boolean) =>
-    coef.reduce((acc, v, n) => add(acc, scale(expi(-w * n), weighted ? n * v : v)), c(0))
-  return omega.map((w) => {
-    const tb = div(at(b, w, true), at(b, w, false)).re
-    const ta = div(at(a, w, true), at(a, w, false)).re
-    return tb - ta
-  })
-}
+export const groupDelay = (b: number[], a: number[] = [1], omega: number[]): number[] =>
+  toFlat(delayOf(b, a, omega).delay)
 
 /** Decibels, 20 log₁₀ of a magnitude, floored at `floor` dB so zeros stay finite. */
 export const db = (magnitude: number, floor = -200) => Math.max(floor, 20 * Math.log10(Math.max(magnitude, 1e-300)))

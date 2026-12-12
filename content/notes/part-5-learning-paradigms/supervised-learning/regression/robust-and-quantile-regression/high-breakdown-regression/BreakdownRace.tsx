@@ -12,7 +12,9 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { huberLine, ladLine, leverageCluster, lineAt, lineFit, ltsLine, reweightedLine } from '../_shared/robust'
+import { leastTrimmedSquares } from 'omai-engine/linear'
+import { keyFromPath } from 'omai-engine/random'
+import { huberLine, ladLine, leverageCluster, lineAt, lineFit, reweightedLine } from '../_shared/robust'
 
 const TRUE = { intercept: 1, slope: 1 }
 const N = 50
@@ -42,12 +44,16 @@ export function BreakdownRace() {
   )
 
   const fits = useMemo(() => {
-    const lts = ltsLine(data.x, data.y, { starts: 100, seed })
+    const trimmed = leastTrimmedSquares({ starts: 100 }).fit(
+      { x: data.x.map((v) => [v]), y: data.y },
+      { key: keyFromPath(seed, 0) },
+    ).params
+    const lts = { intercept: trimmed.intercept, slope: trimmed.coef[0] ?? 0 }
     return {
       ols: lineFit(data.x, data.y),
       huber: huberLine(data.x, data.y, 1.345).line,
       lad: ladLine(data.x, data.y),
-      lts: reweight ? reweightedLine(lts.line, data.x, data.y) : lts.line,
+      lts: reweight ? reweightedLine(lts, data.x, data.y) : lts,
     }
   }, [data, seed, reweight])
 

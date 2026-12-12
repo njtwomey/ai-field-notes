@@ -16,9 +16,10 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback, useSettled } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { invariants, kirchhoff, tracerGrid, type Vortex } from './vortices'
 
 type Box = { x: [number, number]; y: [number, number] }
@@ -317,6 +318,17 @@ export function PointVortices() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 't', value: fmt(main.times[at]), group: 'now' },
+        { label: 'twin separation', value: separation.toExponential(1), group: 'now' },
+        { label: 'H/2π', value: `${fmt(current.energy)} (start ${fmt(start.energy)})`, group: 'conserved' },
+        { label: 'impulse (Q, P)/2π', value: `(${fmt(current.qx)}, ${fmt(current.py)})`, group: 'conserved' },
+        {
+          label: 'angular impulse I/2π',
+          value: `${fmt(current.angular)} (start ${fmt(start.angular)})`,
+          group: 'conserved',
+        },
+      ]}
       title="Point vortices"
       width="fill"
       height="auto"
@@ -385,25 +397,6 @@ export function PointVortices() {
               labels={vortices.map((_, i) => `vortex ${i + 1}`)}
             />
           }
-        />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'now',
-              items: [
-                { label: 't', value: fmt(main.times[at]) },
-                { label: 'twin separation', value: separation.toExponential(1) },
-              ],
-            },
-            {
-              title: 'conserved',
-              items: [
-                { label: 'H/2π', value: `${fmt(current.energy)} (start ${fmt(start.energy)})` },
-                { label: 'impulse (Q, P)/2π', value: `(${fmt(current.qx)}, ${fmt(current.py)})` },
-                { label: 'angular impulse I/2π', value: `${fmt(current.angular)} (start ${fmt(start.angular)})` },
-              ],
-            },
-          ]}
         />
       </div>
     </FigureFrame>

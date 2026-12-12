@@ -11,13 +11,8 @@ import {
   useParams,
   useTokens,
 } from 'omai-render/react'
-import {
-  factorRotationStudy,
-  logLikelihoodAt,
-  rotateTwo,
-  varimaxCriterion,
-  type RotationData,
-} from '../_shared/factor-rotation'
+import { rotationCriterion } from 'omai-engine/decomposition'
+import { factorRotationStudy, logLikelihoodAt, rotateTwo, type RotationData } from '../_shared/factor-rotation'
 
 const DATA = [
   { value: 'mtcars', label: 'mtcars road tests (11 measurements, 32 cars)' },
@@ -54,14 +49,14 @@ export function VarimaxRotation() {
     return {
       ...s,
       starDeg: s.varimaxAngle / RAD,
-      curve: GRID.map((deg) => varimaxCriterion(rotateTwo(s.loadings, deg * RAD))),
-      unrotated: varimaxCriterion(s.loadings),
-      best: varimaxCriterion(s.varimax),
+      curve: GRID.map((deg) => rotationCriterion(rotateTwo(s.loadings, deg * RAD), 'varimax')),
+      unrotated: rotationCriterion(s.loadings, 'varimax'),
+      best: rotationCriterion(s.varimax, 'varimax'),
       likelihoodAtZero: logLikelihoodAt(s, 0),
     }
   }, [fig.data])
   const turned = useMemo(() => rotateTwo(study.loadings, theta * RAD), [study, theta])
-  const criterion = varimaxCriterion(turned)
+  const criterion = rotationCriterion(turned, 'varimax')
   const likelihood = useMemo(() => logLikelihoodAt(study, theta * RAD), [study, theta])
   const tip: [number, number] = [Math.cos(theta * RAD), Math.sin(theta * RAD)]
 

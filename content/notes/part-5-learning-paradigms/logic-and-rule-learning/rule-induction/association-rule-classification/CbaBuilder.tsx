@@ -1,16 +1,15 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, type PointSet, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cbaBuild, cbaPredict, classAssociationRules, cmarBuild, cmarPredict } from '../_shared/associative'
@@ -20,28 +19,6 @@ import { titanicRows, TITANIC_LEVELS, TITANIC_NAMES } from '../_shared/rule-figu
 const OUTCOME = ['died', 'survived']
 /** The fewest training errors any classifier of class, sex and age makes on the Titanic table. */
 const FLOOR = 461
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** CBA on the Titanic data: mined class association rules, ranked, then selected by database coverage. */
 export function CbaBuilder() {
@@ -228,6 +205,40 @@ export function CbaBuilder() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'rule',
+          value: `${text(step.rule)} → ${OUTCOME[r.label]}`,
+          group: `rank ${step.rule + 1} of ${cars.length}`,
+        },
+        {
+          label: 'on all rows',
+          value: `${r.ruleCount} of ${r.condCount}, support ${formatNumber(r.support)}, confidence ${formatNumber(r.confidence)}`,
+          group: `rank ${step.rule + 1} of ${cars.length}`,
+        },
+        {
+          label: 'remaining rows covered, correct',
+          value: `${step.covered}, ${step.correct}`,
+          group: `rank ${step.rule + 1} of ${cars.length}`,
+        },
+        {
+          label: 'outcome',
+          value: step.kept
+            ? `joins; default ${OUTCOME[step.defaultLabel]}, ${step.totalErrors} errors, ${step.remaining} rows left`
+            : 'skipped: no remaining row classified correctly',
+          group: `rank ${step.rule + 1} of ${cars.length}`,
+        },
+        {
+          label: 'CBA after the cut',
+          value: `${cutLength} rules, default ${OUTCOME[cba.defaultLabel]}, ${cbaErrors} errors (accuracy ${formatNumber(1 - cbaErrors / n)})`,
+          group: 'classifiers',
+        },
+        {
+          label: 'CMAR (δ = 4, weighted χ²)',
+          value: `${cmar.rules} rules, ${cmar.errors} errors (accuracy ${formatNumber(1 - cmar.errors / n)})`,
+          group: 'classifiers',
+        },
+      ]}
       width="fill"
       height="auto"
       title="CBA: rules mined, ranked and selected by coverage"
@@ -246,40 +257,6 @@ export function CbaBuilder() {
             build={buildErrors}
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `rank ${step.rule + 1} of ${cars.length}`,
-              items: [
-                { label: 'rule', value: `${text(step.rule)} → ${OUTCOME[r.label]}` },
-                {
-                  label: 'on all rows',
-                  value: `${r.ruleCount} of ${r.condCount}, support ${formatNumber(r.support)}, confidence ${formatNumber(r.confidence)}`,
-                },
-                { label: 'remaining rows covered, correct', value: `${step.covered}, ${step.correct}` },
-                {
-                  label: 'outcome',
-                  value: step.kept
-                    ? `joins; default ${OUTCOME[step.defaultLabel]}, ${step.totalErrors} errors, ${step.remaining} rows left`
-                    : 'skipped: no remaining row classified correctly',
-                },
-              ],
-            },
-            {
-              title: 'classifiers',
-              items: [
-                {
-                  label: 'CBA after the cut',
-                  value: `${cutLength} rules, default ${OUTCOME[cba.defaultLabel]}, ${cbaErrors} errors (accuracy ${formatNumber(1 - cbaErrors / n)})`,
-                },
-                {
-                  label: 'CMAR (δ = 4, weighted χ²)',
-                  value: `${cmar.rules} rules, ${cmar.errors} errors (accuracy ${formatNumber(1 - cmar.errors / n)})`,
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

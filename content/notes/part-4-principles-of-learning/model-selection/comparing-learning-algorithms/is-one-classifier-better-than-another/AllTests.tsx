@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, polygons, referenceLines, type Polygon } from 'omai-render/charts'
+import { cartesian, columns, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useJob, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -55,26 +55,20 @@ export function AllTests() {
   const build = useCallback(
     (fig: Figure) => {
       // Bars hang from p = 1 down to each p-value on the log axis.
-      const bars = (index: number[], name: string, colour: string): Polygon[] =>
-        view === null
-          ? []
-          : index.map((i) => ({
-              name,
-              colour,
-              opacity: stale ? 0.35 : 0.8,
-              edges: false,
-              points: [
-                [i - BAR, 1],
-                [i + BAR, 1],
-                [i + BAR, view.ps[i]],
-                [i - BAR, view.ps[i]],
-              ],
-            }))
-      const shapes =
-        view === null ? [] : [...bars(view.reject, 'rejects', t.tab1), ...bars(view.keep, 'does not reject', t.tab0)]
+      const bars = (index: number[], name: string, colour: string) => ({
+        x: index,
+        height: index.map((i) => (view?.ps[i] ?? 1) - 1),
+        base: 1,
+        width: 2 * BAR,
+        name,
+        colour,
+        opacity: stale ? 0.35 : 0.8,
+      })
       return cartesian(
         [
-          ...(shapes.length === 0 ? [] : [polygons(shapes)]),
+          ...(view === null
+            ? []
+            : [columns([bars(view.reject, 'rejects', t.tab1), bars(view.keep, 'does not reject', t.tab0)])]),
           referenceLines({ y: [{ value: ALPHA, label: 'α = 0.05' }] }, { colour: t.fg, dash: 'dashed' }),
         ],
         {

@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Controls, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, fitRange } from 'omai-render/figure'
+import {
+  Controls,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { solveToeplitz } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -79,8 +87,8 @@ export function WienerDenoising() {
     return { x: slice(r.x), s: slice(r.s), y: slice(r.y) }
   }, [r])
   // The time-series axes only grow.
-  const nRange = useHeldRange(T)
-  const ampRange = useHeldRange([...shown.x, ...shown.s, ...shown.y])
+  const nRange = useHeldRange(fitRange(T, [0, 1], 0.04))
+  const ampRange = useHeldRange(fitRange([...shown.x, ...shown.s, ...shown.y], [0, 1], 0.04))
 
   const buildTime = useCallback(
     (fig: Figure) =>
@@ -180,13 +188,4 @@ export function WienerDenoising() {
       </div>
     </FigureFrame>
   )
-}
-
-/** An axis range that only grows: the union of every data range seen so far, made nice. */
-function useHeldRange(values: readonly number[]): Range {
-  const fit = niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [0, 1], 0.04))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }

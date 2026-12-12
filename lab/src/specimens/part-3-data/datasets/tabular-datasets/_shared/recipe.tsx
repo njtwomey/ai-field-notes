@@ -30,6 +30,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 
@@ -89,16 +90,6 @@ function groupSets(
       size: 6,
     }
   }).filter((s) => (s.x as number[]).length > 0)
-}
-
-/** The fit of an axis held until `key` changes (aifn `hold: 'initial'`). */
-function useHeldInitial(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  if (held.key !== key) {
-    setHeld({ key, range: fit })
-    return fit
-  }
-  return held.range
 }
 
 /** The classification data a recipe makes (the lab's generators are all classifiers). */
@@ -194,8 +185,8 @@ export function RecipeSpecimen() {
   const nuisance = mods.nuisanceFeatures ? Number(modKnobs.nuisanceFeatures['count'] ?? 0) : 0
   const outliers = mods.outliers
   const axisKey = `${base}:${rows}:${values.seed}:${outliers}`
-  const xr = useHeldInitial(view.xr, axisKey)
-  const yr = useHeldInitial(view.yr, axisKey)
+  const xr = useHeldRange(view.xr, axisKey, 'initial')
+  const yr = useHeldRange(view.yr, axisKey, 'initial')
   const pairValues = useMemo(() => (nuisance === 0 ? undefined : view.full.map((r) => r[d - 1])), [nuisance, view, d])
   const pairFit = useMemo((): Range => {
     const v = pairValues ?? [0, 1]
@@ -203,7 +194,7 @@ export function RecipeSpecimen() {
       hi = Math.max(...v)
     return [lo - 0.08 * (hi - lo || 1), hi + 0.08 * (hi - lo || 1)]
   }, [pairValues])
-  const pairRange = useHeldInitial(pairFit, `${axisKey}:${nuisance}`)
+  const pairRange = useHeldRange(pairFit, `${axisKey}:${nuisance}`, 'initial')
 
   const G = 70
   const grid = useMemo(() => {

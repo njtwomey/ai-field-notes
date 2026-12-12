@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { normal, truncatedNormal } from 'omai-engine/dists'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { maxValueEntropySearch } from 'omai-engine/tune'
-import { useHeldRange } from '../_shared/held'
 
 const F_AXIS = toFlat(linspace(-3, 3, 481))
 const GAMMA_AXIS = toFlat(linspace(-3, 4, 141))
@@ -42,7 +50,7 @@ export function MaxValueInformation() {
   }, [mu, sigma, ystar])
 
   const gamma = (mu - ystar) / sigma
-  const dRange = useHeldRange([0, ...result.p, ...result.q], 'density')
+  const dRange = useHeldRange(fitRange([0, ...result.p, ...result.q], [0, 1], 0.05), 'density')
   const buildDensity = useCallback(
     (fig: Figure) =>
       cartesian(

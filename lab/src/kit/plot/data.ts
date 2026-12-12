@@ -7,9 +7,7 @@ import { grad } from 'omai-engine/autodiff'
 import { gradientDescentAlgorithm } from 'omai-engine/optim'
 import { add, exp, mul, neg, square, sub, sum, tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { type Range, unionRange } from 'omai-render/figure'
 import type { Tokens } from 'omai-render/theme'
-import { useState } from 'react'
 
 /** A point on the plane. */
 export type Vec2 = [number, number]
@@ -85,14 +83,3 @@ export function ascentPath(start: Vec2, rate: number, steps: number, keep = 1): 
 /** Palette slot k of the theme (aifn `slot: k`): the categorical token `tab<k>`. */
 export const slot = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7, t.tab8, t.tab9][k] ?? t.fg
-
-/**
- * An axis range that only grows (aifn's `hold: 'union'`): the union of every range fitted so far, so an axis does not
- * jump back while a control moves. A new `key` starts it again.
- */
-export function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}

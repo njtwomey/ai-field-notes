@@ -11,10 +11,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, regretChart, regretRange, roundsOf, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, regretChart, regretRange, roundsOf, useLastResult } from '../_shared/figure'
 import type { OgdInput, OgdResult } from './ogd.stage'
 
 /** Diameter of the unit disc and the gradient bound of distance losses. */

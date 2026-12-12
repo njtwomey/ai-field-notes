@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { type Figure, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, type Range } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -9,6 +9,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -18,14 +19,6 @@ const X_RANGE: Range = [0, 1]
 const Y_RANGE: Range = [-2.2, 2.2]
 const BS = Array.from({ length: B_MAX }, (_, k) => k + 1)
 const EMPTY: VarianceResult = { empirical: [], sigma2: 0, rho: 0, treeCurves: [], firstData: { x: [], y: [] } }
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * Bagged regression trees on 40 replicate training sets, grown in the stage worker (`variance.stage.ts`). The spread of the bagged prediction across replicates is its

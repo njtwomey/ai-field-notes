@@ -12,7 +12,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { envelope, exactEllipse, keplerRuns, MAX_STEPS, type KeplerRun, type SymplecticMethod } from './physics'
 
 const fmt = (v: number) => formatNumber(v)
@@ -156,6 +156,20 @@ export function EnergyDrift() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...drawn
+          .map((d) => ({
+            label: `${d.name}: H − H₀, h − h₀, ω`,
+            value: `${fmt(d.dE)}, ${fmt(d.dL)}, ${fmt(d.omega)}°`,
+          }))
+          .map((r) => ({ ...r, group: `after ${k} periods` })),
+        {
+          label: 'steps per integrator',
+          value: steps < Math.round((periods * TAU) / h) ? `${steps} (capped at ${MAX_STEPS})` : steps,
+          group: 'cost',
+        },
+        { label: 'force evaluations per step (RK4, symplectic)', value: '4, 1', group: 'cost' },
+      ]}
       title="RK4 against a symplectic method on a Kepler orbit"
       width="fill"
       height="auto"
@@ -206,27 +220,6 @@ export function EnergyDrift() {
           <ResponsiveChart className="min-w-0" square build={buildOrbit} />
           <ResponsiveChart className="min-w-0" aspect={1.4} narrowAspect={1.4} build={buildEnergy} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `after ${k} periods`,
-              items: drawn.map((d) => ({
-                label: `${d.name}: H − H₀, h − h₀, ω`,
-                value: `${fmt(d.dE)}, ${fmt(d.dL)}, ${fmt(d.omega)}°`,
-              })),
-            },
-            {
-              title: 'cost',
-              items: [
-                {
-                  label: 'steps per integrator',
-                  value: steps < Math.round((periods * TAU) / h) ? `${steps} (capped at ${MAX_STEPS})` : steps,
-                },
-                { label: 'force evaluations per step (RK4, symplectic)', value: '4, 1' },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

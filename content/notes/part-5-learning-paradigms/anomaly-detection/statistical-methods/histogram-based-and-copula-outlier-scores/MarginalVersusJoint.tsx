@@ -12,8 +12,10 @@ import {
   useParams,
   useTokens,
 } from 'omai-render/react'
+import { hbos as hbosDetector } from 'omai-engine/anomaly'
 import { covarianceEstimator, squaredMahalanobis } from 'omai-engine/covariance'
-import { gaussianRows, hbosScorer, ranks, tailProbabilityScorer, type Matrix } from '../_shared/statistical-outliers'
+import { toFlat } from 'omai-engine/tensor'
+import { gaussianRows, ranks, tailProbabilityScorer, type Matrix } from '../_shared/statistical-outliers'
 
 const N = 300
 /** The clean data's covariance: unit variances, correlation 0.8. */
@@ -54,7 +56,8 @@ export function MarginalVersusJoint() {
 
   const fit = useMemo(() => {
     const x = [...clean, [ax, ay], [bx, by]]
-    const hbos = hbosScorer(x, bins)
+    const fitted = hbosDetector({ bins }).fit({ x })
+    const hbos = (rows: Matrix) => toFlat(fitted.scoreSamples(rows))
     const tails = tailProbabilityScorer(x)
     const cov = covarianceEstimator({ method: 'empirical' }).fit({ x }).params
     const maha = (rows: Matrix) => squaredMahalanobis(rows, cov.location, cov.precision)

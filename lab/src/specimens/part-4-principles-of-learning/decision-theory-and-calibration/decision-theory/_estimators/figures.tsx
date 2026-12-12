@@ -21,8 +21,8 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 /** n inputs x ~ N(0, 1.5²) and standard-normal noise, from fixed key paths. */

@@ -117,9 +117,9 @@ Take $d = 1$ and three context examples $(x, y) = (1, 2), (2, 3), (-1, -1)$, wit
 
 The figure trains linear-attention stacks on prompts with $d = 3$, weights $\wvec \sim \Gauss(\zeros, \eye)$ and inputs
 $\xvec \sim \Gauss(\zeros, \eye)$, by Adam on the query error over random tasks (in the worker). With noise
-$\sigma = 0.1$, one layer trained for 1000 steps reaches a query error of $0.63$ at $n = 20$, close to one hand-tuned
-gradient step ($0.54$) and far from ridge regression ($0.011$). Two layers reach $0.29$. With one or two examples,
-lengths never seen in training, the two-layer stack's error explodes.
+$\sigma = 0.1$, one layer trained for 2000 steps reaches a query error of $0.49$ at $n = 20$, the error of one
+hand-tuned gradient step ($0.49$) and far from ridge regression ($0.012$). Two layers reach $0.074$. With one or two
+examples, lengths never seen in training, the two-layer stack's error explodes.
 
 <InContextRegression />
 

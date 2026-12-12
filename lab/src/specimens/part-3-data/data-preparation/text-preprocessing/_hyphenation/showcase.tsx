@@ -21,6 +21,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  TrainControls,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { gapScores, type CrfRunResult } from './crf-run'
@@ -275,20 +276,15 @@ type TrainedRun = ReturnType<typeof useTrainedRun>
 
 function TrainBar({ run, label = 'Train', status }: { run: TrainedRun; label?: string; status: string }) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-3 text-xs">
-      <button
-        type="button"
-        className="rounded-md border border-input px-3 py-1 font-medium hover:bg-muted"
-        onClick={run.running ? run.stop : run.train}
-      >
-        {run.running ? 'Stop' : label}
-      </button>
-      {run.running && <progress className="h-1.5 w-32" value={run.progress} max={1} />}
-      <span className="text-muted-foreground">
-        {run.error ? String(run.error) : status}
-        {run.stale && !run.running ? ` · settings changed: press ${label} to rerun` : ''}
-      </span>
-    </div>
+    <TrainControls
+      className="w-full text-xs"
+      onTrain={run.train}
+      onStop={run.stop}
+      running={run.running}
+      label={label}
+      progress={run.running ? run.progress : undefined}
+      status={`${run.error ? String(run.error) : status}${run.stale && !run.running ? ` · settings changed: press ${label} to rerun` : ''}`}
+    />
   )
 }
 

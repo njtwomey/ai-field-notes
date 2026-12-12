@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rmse, ses } from '../_shared/smoothing'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -19,14 +19,6 @@ const GRID = Array.from({ length: 99 }, (_, i) => (i + 1) / 100)
 const kalmanAlpha = (q: number) => {
   const p = (q + Math.sqrt(q * q + 4 * q)) / 2
   return p / (p + 1)
-}
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 /** SES on data from a local-level model: slide α and compare it with the optimum and with the Kalman gain. */
@@ -87,7 +79,15 @@ export function SesExplorer() {
   const buildWeights = useCallback(
     (fig: Figure) =>
       cartesian(
-        [histogram(WEIGHT_LAGS, { bins: LAG_BINS, weights: r.weights, name: 'weight on y_{T−j}', colour: t.tab1, opacity: 1 })],
+        [
+          histogram(WEIGHT_LAGS, {
+            bins: LAG_BINS,
+            weights: r.weights,
+            name: 'weight on y_{T−j}',
+            colour: t.tab1,
+            opacity: 1,
+          }),
+        ],
         { figure: fig, x: { label: 'lag j', limits: [-0.5, 15.5] }, y: { label: 'weight', limits: [0, 1] } },
       ),
     [r, t],
@@ -101,7 +101,14 @@ export function SesExplorer() {
       caption="Data from a local-level model: a random-walk level μ_t with step variance q, observed with unit-variance noise. The solid line is the one-step-ahead SES forecast, which is the previous smoothed level; the dashed line is the flat forecast beyond the data. A small α averages over a long window and lags the level; α near 1 copies the last observation and follows the noise. The lower chart shows the weights α(1 − α)^j that the current level puts on past observations. The error-minimising α scatters around the steady-state Kalman gain for the same q; with 120 points the scatter is wide, and it narrows for longer series."
       controls={
         <>
-          <NumberField label="smoothing α" value={alpha} onChange={(v) => set({ alpha: v })} min={0.01} max={1} step={0.01} />
+          <NumberField
+            label="smoothing α"
+            value={alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.01}
+            max={1}
+            step={0.01}
+          />
           <NumberField
             label="signal-to-noise q"
             value={q}

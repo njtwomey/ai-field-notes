@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { selfJoin } from '../_shared/matrix-profile'
 import { twoScales } from '../_shared/synthetic'
 
@@ -10,14 +10,6 @@ const N = 500
 const LENGTHS = Array.from({ length: 23 }, (_, k) => 8 + 4 * k)
 const CAP = 0.5
 const TIMES = Array.from({ length: N }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
 
@@ -54,7 +46,14 @@ export function PanMatrixProfileFigure() {
   // The pan profile repaints only when the seed changes. The ramp runs dark at 0, so close matches are the dark cells.
   const surface = useMemo(
     () =>
-      heatmap(r.z, { x: TIMES, y: LENGTHS, smooth: 'cells', ramp: [...palette.sequential].reverse(), range: [0, CAP], label: 'P / 2√m' }),
+      heatmap(r.z, {
+        x: TIMES,
+        y: LENGTHS,
+        smooth: 'cells',
+        ramp: [...palette.sequential].reverse(),
+        range: [0, CAP],
+        label: 'P / 2√m',
+      }),
     [r.z],
   )
   const yRange = useHeldRange(fitted(r.x))
@@ -77,7 +76,9 @@ export function PanMatrixProfileFigure() {
       cartesian(
         [
           surface,
-          points([{ name: 'best motif at each length', x: r.best, y: LENGTHS, colour: tk.fg, symbol: 'diamond', size: 9 }]),
+          points([
+            { name: 'best motif at each length', x: r.best, y: LENGTHS, colour: tk.fg, symbol: 'diamond', size: 9 },
+          ]),
         ],
         {
           figure: fig,
@@ -94,7 +95,9 @@ export function PanMatrixProfileFigure() {
       height="auto"
       title="Motifs at every length"
       caption="Top: smooth noise with a short sawtooth planted twice (length 20) and a long wave planted twice (length 72). Bottom: the pan matrix profile. Row m is the matrix profile for subsequence length m, divided by 2√m so that every row lies between 0 and 1 (values above 0.5 are drawn at 0.5, as are positions too late to start a subsequence of that length). Dark cells are subsequences with a close match at that length. Diamonds mark the top motif of each row. The sawtooth is darkest at short lengths; the long wave darkens only as m approaches its own length. A single fixed m would show only one of the two."
-      controls={<NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />}
+      controls={
+        <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
+      }
       readouts={[
         { label: 'short pattern at', value: r.short.join(', ') },
         { label: 'long pattern at', value: r.long.join(', ') },

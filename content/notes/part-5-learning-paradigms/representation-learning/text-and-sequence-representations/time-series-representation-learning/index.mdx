@@ -102,15 +102,15 @@ regime.
 
 <TemporalNeighbours />
 
-At the defaults (a neighbourhood of 16 steps and 300 training steps), the probe on the learned vectors is right for 1.00
+At the defaults (a neighbourhood of 16 steps and 300 training steps), the probe on the learned vectors is right for 0.99
 of the held-out windows. The same probe scores 0.51 on the untrained encoder, 0.37 on each window's mean and standard
 deviation, and 0.32 on the raw windows. The commonest regime covers 0.46 of the windows. Raw windows fail because the
 phase is random: the centroid of each regime's windows lies near zero, so the nearest centroid is decided by noise. The
 learned vectors form three clusters in the left panel; the raw windows in the right panel overlap.
 
-A wider neighbourhood admits positive pairs from different regimes. The probe scores 0.98 at 2 steps, 0.99 at 128, 0.81
-at 512 and 0.61 at 4000. Noise matters as well: at a noise standard deviation of 1 the probe scores 0.90, and at 1.5 it
-scores 0.40. One hundred training steps already reach 0.97.
+A wider neighbourhood admits positive pairs from different regimes. The probe scores 0.99 at 2 steps, 0.99 at 128, 0.71
+at 512 and 0.59 at 4000. Noise matters as well: at a noise standard deviation of 1 the probe scores 0.89, and at 1.5 it
+scores 0.45. One hundred training steps already reach 0.98.
 
 ## Worked example
 
@@ -120,11 +120,12 @@ Two calculations explain the figure.
    other regimes with equal probability. Two time steps $k$ apart then share a regime with probability
    $\tfrac13 + \tfrac23 (1 - \tfrac32 q)^k$, derived below. With $q = 0.01$, the factor $1 - \tfrac32 q$ is 0.985.
 2. **A small neighbourhood.** At an offset of $k = 8$ steps, $0.985^8 = 0.886$, so the two windows share a regime with
-   probability $\tfrac13 + \tfrac23 \times 0.886 = 0.924$. Averaged over offsets 1 to 16, the default neighbourhood, a
-   positive pair crosses into another regime 7.9% of the time.
-3. **A large neighbourhood.** Averaged over offsets 1 to 512, the share of wrong positive pairs is 58%. Over offsets 1
-   to 4000 it is 66%, close to the $\tfrac23$ of two random time steps. The loss then mostly pulls together windows of
-   different regimes, and the probe falls to 0.61.
+   probability $\tfrac13 + \tfrac23 \times 0.886 = 0.924$. Averaged over the offsets $-16$ to 16 that the default
+   neighbourhood draws (offset 0 pairs a window with itself), a positive pair crosses into another regime 7.7% of the
+   time.
+3. **A large neighbourhood.** Averaged over offsets $-512$ to 512, the share of wrong positive pairs is 58%. Over
+   offsets $-4000$ to 4000 it is 66%, close to the $\tfrac23$ of two random time steps. The loss then mostly pulls
+   together windows of different regimes, and the probe falls to 0.59.
 4. **A negative from the same regime.** Negatives come from random times, so about a third of them share the anchor's
    regime. Take temperature $\tau = 0.1$, a positive at cosine similarity 0.95 to the anchor, one negative from another
    regime at 0.1, and one from the same regime at 0.9. The logits, cosine over $\tau$, are 9.5, 1.0 and 9.0. Relative to

@@ -1,11 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Toggle, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { contentStage } from '@/workers/stage'
 import type { UcbStudy, UcbStudyInput } from '../_shared/bo-study.stage'
-import { useHeldRange } from '../_shared/held'
 
 /** The arms: three fixed exploration weights and the Srinivas schedule with δ = 0.1. */
 const ARMS = [
@@ -52,7 +61,10 @@ export function UcbRegretStudy() {
   const curves = useLastResult<UcbStudy | null>(job.phase === 'done' ? (job.result ?? null) : undefined, null)
   const stale = job.phase === 'running'
   const steps = useMemo(() => (curves ? curves.mean[0].map((_, i) => i + 1) : []), [curves])
-  const rRange = useHeldRange(curves ? [0, ...curves.regret.flat(2)] : [0, 1], `${seeds}|${iterations}`)
+  const rRange = useHeldRange(
+    fitRange(curves ? [0, ...curves.regret.flat(2)] : [0, 1], [0, 1], 0.05),
+    `${seeds}|${iterations}`,
+  )
 
   const build = useCallback(
     (fig: Figure) => {

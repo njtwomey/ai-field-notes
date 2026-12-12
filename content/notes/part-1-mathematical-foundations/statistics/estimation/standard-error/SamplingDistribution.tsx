@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, niceRange } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { normalPdf } from 'omai-engine/numerics/special'
@@ -24,14 +32,6 @@ const SOURCES: { value: Source; label: string }[] = [
   { value: 'exponential', label: 'exponential' },
   { value: 'uniform', label: 'uniform' },
 ]
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** The sample mean of n draws, repeated many times, against the normal curve with standard deviation σ/√n. */
 export function SamplingDistribution() {

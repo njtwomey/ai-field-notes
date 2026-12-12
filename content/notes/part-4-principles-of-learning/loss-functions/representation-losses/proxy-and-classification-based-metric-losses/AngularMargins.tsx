@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brentq } from 'omai-engine/numerics/roots'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -15,14 +15,6 @@ function boundary(g: (t: number) => number, phi: number): number | null {
   if (h(0) < 0) return null
   if (h(phi) > 0) return phi
   return brentq(h, 0, phi).root
-}
-
-/** A range that only grows. */
-function useHeldRange(fit: readonly [number, number]): [number, number] {
-  const [held, setHeld] = useState<[number, number]>([fit[0], fit[1]])
-  const next: [number, number] = [Math.min(held[0], fit[0]), Math.max(held[1], fit[1])]
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 /**

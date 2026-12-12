@@ -1,72 +1,20 @@
 /**
- * GLM residuals and influence for the deviance-and-diagnostics note, composed from engine calls: fits by `glmFit`
- * (the engine's IRLS), deviance residuals and distributions from `omai-engine/dists` families, leverages of the
- * weighted design by `leverage` (`omai-engine/linear`), and normal quantiles by `ndtri`. The randomised quantile
- * residual and the GLM Cook's distance stand in for a missing engine `glmResiduals` (OMAI_ENGINE_GAPS.md).
+ * GLM residuals and influence for the deviance-and-diagnostics note, all engine calls: fits by `linearModel` (IRLS),
+ * the four residuals by `glmResiduals`, leverage and Cook's distance by `glmInfluence`, the simulated laws from the
+ * `omai-engine/dists` families, and normal quantiles by `ndtri`.
  */
 
 import { families } from 'omai-engine/dists'
-import type { DispersionFamily } from 'omai-engine/dists/families'
-import { leverage } from 'omai-engine/linear'
+import { glmInfluence, glmResiduals, linearModel } from 'omai-engine/linear'
 import { ndtri } from 'omai-engine/numerics/special'
 import { keyFromPath, split, uniform } from 'omai-engine/random'
 import { item, toFlat } from 'omai-engine/tensor'
-import { glmFit, type GlmFit } from './glm'
 
 const flat = (v: Parameters<typeof toFlat>[0]): number[] => Array.from(toFlat(v))
 
 export type DiagnosticFamily = 'poisson' | 'binomial' | 'gamma'
 export type Truth = 'correct' | 'curvature' | 'variance'
 export type ResidualKind = 'response' | 'pearson' | 'deviance' | 'quantile'
-
-/** The engine family of each case, all with the log link except the binomial (logit). */
-const FAMILY: Record<DiagnosticFamily, () => DispersionFamily> = {
-  poisson: () => families.poisson(),
-  binomial: () => families.binomial(),
-  gamma: () => families.gamma(families.log()),
-}
-
-/** The four residuals of a fitted GLM; the quantile residual draws one uniform per discrete response. */
-export function glmResiduals(
-  family: DiagnosticFamily,
-  y: readonly number[],
-  mu: readonly number[],
-  phi: number,
-  kind: ResidualKind,
-  seed: number,
-): number[] {
-  const fam = FAMILY[family]()
-  if (kind === 'response') return y.map((v, i) => v - (mu[i] ?? 0))
-  if (kind === 'pearson') {
-    const v = flat(fam.variance(mu as number[]))
-    return y.map((yi, i) => (yi - (mu[i] ?? 0)) / Math.sqrt(phi * (v[i] ?? 1)))
-  }
-  if (kind === 'deviance')
-    return flat(fam.devianceResiduals(y as number[], mu as number[])).map((r) => r / Math.sqrt(phi))
-  // Randomised quantile residuals: u = F(y) for a continuous law; u uniform on [F(y−1), F(y)] for counts.
-  const law = fam.distribution(mu as number[], phi)
-  const upper = flat(law.cdf(y as number[]))
-  const u =
-    family === 'gamma'
-      ? upper
-      : (() => {
-          const lower = flat(law.cdf(y.map((v) => v - 1)))
-          const draws = flat(uniform(keyFromPath(31, seed), [y.length]))
-          return upper.map((hi, i) => (lower[i] ?? 0) + (draws[i] ?? 0.5) * (hi - (lower[i] ?? 0)))
-        })()
-  return u.map((p) => item(ndtri(Math.min(1 - 1e-12, Math.max(1e-12, p)))))
-}
-
-/**
- * Leverage and Cook's distance of a GLM fit: h is the diagonal of the hat matrix of the weighted design W^(1/2) X
- * (engine `leverage` with the IRLS weights), and D_i = r_P,i² h_i / (p φ (1 − h_i)²) with r_P the Pearson residual.
- */
-export function glmInfluence(x: number[][], fit: GlmFit, pearson: readonly number[]) {
-  const h = leverage(x, { weights: fit.workingWeights })
-  const p = (x[0]?.length ?? 0) + 1
-  const cooks = h.map((hi, i) => ((pearson[i] ?? 0) ** 2 * hi) / (p * (1 - hi) ** 2))
-  return { leverage: h, cooks }
-}
 
 /** Inputs of {@link diagnosticsStudy}. */
 export type DiagnosticsInput = {
@@ -124,29 +72,28 @@ export function diagnosticsStudy(
 ): DiagnosticsResult {
   const x = [...data.x, input.moved[0]]
   const y = [...data.y, input.moved[1]]
-  const design = x.map((v) => [v])
-  const fit = glmFit(
-    { x: design, y },
-    input.family === 'gamma' ? { family: 'gamma', link: 'log' } : { family: input.family },
-  )
-  const phi = fit.scale
+  const learn = { x: x.map((v) => [v]), y }
+  const fit = linearModel(
+    input.family === 'gamma' ? { family: 'gamma', link: 'log', alpha: 0 } : { family: input.family, alpha: 0 },
+  ).fit(learn)
+  const phi = fit.params.scale
+  const mu = flat(fit.predict(learn.x))
   const kinds: ResidualKind[] = ['response', 'pearson', 'deviance', 'quantile']
   const residuals = Object.fromEntries(
-    kinds.map((k) => [k, glmResiduals(input.family, y, fit.mu, phi, k, input.seed)]),
+    kinds.map((kind) => [kind, flat(glmResiduals(fit, learn, { kind, key: keyFromPath(31, input.seed) }))]),
   ) as Record<ResidualKind, number[]>
-  const infl = glmInfluence(design, fit, residuals.pearson)
-  const fam = FAMILY[input.family]()
+  const infl = glmInfluence(fit, learn)
   return {
     x,
     y,
-    eta: fit.eta,
-    mu: fit.mu,
+    eta: flat(fit.decisionFunction(learn.x)),
+    mu,
     phi,
-    coef: [fit.intercept, fit.coef[0] ?? 0],
+    coef: [fit.params.intercept, fit.params.coef[0] ?? 0],
     residuals,
-    leverage: infl.leverage,
-    cooks: infl.cooks,
-    deviance: item(fam.deviance(y, fit.mu)),
+    leverage: flat(infl.leverage),
+    cooks: flat(infl.cooks),
+    deviance: item(fit.family.deviance(y, mu)),
     pearson: residuals.pearson.reduce((a, r) => a + r * r, 0) * phi,
   }
 }

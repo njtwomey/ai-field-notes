@@ -3,7 +3,7 @@ import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { majorityVoteAccuracy } from '../_shared/test-time-curves'
+import { majorityVoteAccuracy } from 'omai-engine/stats'
 
 const K_MAX = 40
 const KS = Array.from({ length: K_MAX }, (_, i) => i + 1)

@@ -12,13 +12,14 @@ import {
   cosineSchedule,
   edmSchedule,
   linearSchedule,
+  lossWeightDensity,
   samplerTimes,
   sigmoidSchedule,
   timeAtLogSnr,
-  x0ErrorWeight,
   type DiffusionWeighting,
   type NoiseSchedule,
 } from 'omai-engine/stochastic'
+import { toFlat } from 'omai-engine/tensor'
 
 export type ScheduleName = 'linear' | 'cosine' | 'sigmoid'
 
@@ -86,37 +87,22 @@ export const RECIPES: readonly Recipe[] = [
   { name: 'EDM: log-normal σ, λ(σ) weight', kind: 'edm', weighting: 'edm' },
 ]
 
-const normalDensity = (x: number, mean: number, sd: number) =>
-  Math.exp(-0.5 * ((x - mean) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI))
-
 /**
- * The training emphasis of a recipe per unit of log-SNR, normalised to a peak of 1 over the grid. The engine's
- * `x0ErrorWeight` gives the weight on the clean-sample error; an error δ in ε̂ is an error (σ / α) δ in x̂₀, so the
- * weight on the ε error is that weight times σ² / α² = e^(−λ). Uniform t contributes the density 1 / |dλ/dt|; EDM's
- * ln σ ~ N(−1.2, 1.2²) contributes N(−λ/2) / 2, since ln σ = −λ / 2 when α = 1.
+ * The training emphasis of a recipe per unit of log-SNR, normalised to a peak of 1 over the grid: the engine's
+ * `lossWeightDensity`. The weight on the ε error is the clean-sample weight times e^(−λ); uniform t contributes the
+ * density 1 / |dλ/dt|, and EDM's ln σ ~ N(−1.2, 1.2²) contributes N(−λ/2) / 2.
  *
  * @param recipe - The recipe.
  * @param lambdas - The log-SNR grid.
  * @returns The normalised emphasis (NaN where the recipe never trains).
  */
 export function trainingEmphasis(recipe: Recipe, lambdas: readonly number[]): number[] {
-  const raw = lambdas.map((lam) => {
-    if (recipe.kind === 'edm') {
-      const sigma = Math.exp(-lam / 2)
-      if (sigma < EDM.tMin || sigma > EDM.tMax) return Number.NaN
-      return x0ErrorWeight(EDM, sigma, 'edm') * Math.exp(-lam) * normalDensity(Math.log(sigma), -1.2, 1.2) * 0.5
-    }
-    const schedule = VP_SCHEDULES[recipe.schedule ?? 'linear']
-    const lo = schedule.logSnr(schedule.tMax)
-    const hi = schedule.logSnr(schedule.tMin)
-    if (lam < lo || lam > hi) return Number.NaN
-    const t = timeAtLogSnr(schedule, lam)
-    const h = 1e-4
-    const slope = Math.abs((schedule.logSnr(Math.min(t + h, 1)) - schedule.logSnr(Math.max(t - h, 0))) / (2 * h))
-    return (x0ErrorWeight(schedule, t, recipe.weighting) * Math.exp(-lam)) / slope
+  const schedule = recipe.kind === 'edm' ? EDM : VP_SCHEDULES[recipe.schedule ?? 'linear']
+  const density = lossWeightDensity(schedule, recipe.weighting, [...lambdas], {
+    sampling: recipe.kind === 'edm' ? { logNormal: [-1.2, 1.2] } : 'uniform-t',
+    normalise: true,
   })
-  const peak = Math.max(...raw.filter(Number.isFinite))
-  return raw.map((v) => (Number.isFinite(v) && peak > 0 ? v / peak : Number.NaN))
+  return Array.from(toFlat(density), (v) => (v > 0 ? v : Number.NaN))
 }
 
 /**

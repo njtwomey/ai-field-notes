@@ -1,18 +1,17 @@
 /**
- * Figure helpers for the PCA reconstruction-error note, composed from omai-engine: the engine's `pca` (fitted with
- * every component, then cut to k with `pcaVerbs`) gives the scores and reconstructions, `standardScaler` the
- * standardisation, `multivariateNormal` the seeded data, and `chi2`, `fDistribution` and `normal` the quantiles of
- * the control limits, `covarianceEllipse` and `squaredMahalanobis` the Mahalanobis comparison. Hotelling's T², the Q statistic with its per-variable contributions, and the Box and
- * Jackson-Mudholkar limits stand in for a missing engine PCA detector (OMAI_ENGINE_GAPS.md, evaluation-1 and
- * reconstruction-methods-1).
+ * Figure helpers for the PCA reconstruction-error note, composed from omai-engine: the engine's `pcaDetector` gives
+ * the eigenvalues, Hotelling's T², the Q statistic, its per-variable contributions and the reconstructions, and
+ * `hotellingLimit` and `jacksonMudholkarLimit` the default control limits; `standardScaler` the standardisation,
+ * `multivariateNormal` the seeded data, `chi2` the quantiles of the χ² limit of T² and Box's limit of Q, and
+ * `covarianceEllipse` and `squaredMahalanobis` the Mahalanobis comparison.
  */
+import { hotellingLimit, jacksonMudholkarLimit, pcaDetector } from 'omai-engine/anomaly'
 import { squaredMahalanobis } from 'omai-engine/covariance'
-import { pca, pcaVerbs, type PcaParams } from 'omai-engine/decomposition'
-import { chi2, fDistribution, multivariateNormal, normal } from 'omai-engine/dists'
+import { chi2, multivariateNormal } from 'omai-engine/dists'
 import { standardScaler } from 'omai-engine/learn/preprocessing'
 import { covarianceEllipse } from 'omai-engine/numerics/geometry'
 import { keyFromPath } from 'omai-engine/random'
-import { item, toArray } from 'omai-engine/tensor'
+import { item, toArray, toFlat } from 'omai-engine/tensor'
 
 /** A dense matrix as rows. */
 export type Matrix = number[][]
@@ -25,14 +24,13 @@ const sum = (v: readonly number[]) => v.reduce((a, b) => a + b, 0)
 export type T2Method = 'chi2' | 'f'
 
 /**
- * The control limit of Hotelling's T² at false-alarm rate α: the 1 − α quantile of χ²_k, or of
- * k(n − 1)(n + 1)/(n(n − k)) · F_{k, n − k} for a new row when the mean and covariance come from n rows (Tracy et al.
- * 1992). Stands in for a missing engine function (OMAI_ENGINE_GAPS.md, reconstruction-methods-1).
+ * The control limit of Hotelling's T² at false-alarm rate α: the 1 − α quantile of χ²_k, or the engine's
+ * `hotellingLimit`, k(n − 1)(n + 1)/(n(n − k)) · F_{k, n − k}, for a new row when the mean and covariance come from n
+ * rows (Tracy et al. 1992).
  */
 export function t2Limit(k: number, alpha: number, method: T2Method = 'chi2', n = Infinity): number {
   if (method === 'chi2' || !Number.isFinite(n)) return item(chi2(k).ppf(1 - alpha))
-  const scale = (k * (n - 1) * (n + 1)) / (n * (n - k))
-  return scale * item(fDistribution(k, n - k).ppf(1 - alpha))
+  return hotellingLimit(k, n, 1 - alpha)
 }
 
 /** The sums θ_r = Σ λ_j^r over the discarded eigenvalues, r = 1, 2, 3. */
@@ -45,22 +43,18 @@ export type QMethod = 'box' | 'jackson-mudholkar'
 
 /**
  * The control limit of Q = Σ_{j > k} λ_j z_j² at false-alarm rate α from the discarded eigenvalues: Box's scaled
- * chi-square g χ²_h with g = θ₂/θ₁ and h = θ₁²/θ₂ (Box 1954), or Jackson and Mudholkar's normal approximation to
- * (Q/θ₁)^{h₀} (Jackson and Mudholkar 1979). Stands in for a missing engine function (OMAI_ENGINE_GAPS.md,
- * reconstruction-methods-1).
+ * chi-square g χ²_h with g = θ₂/θ₁ and h = θ₁²/θ₂ (Box 1954), or the engine's `jacksonMudholkarLimit`, Jackson and
+ * Mudholkar's normal approximation to (Q/θ₁)^{h₀} (Jackson and Mudholkar 1979).
  */
 export function qLimit(discarded: readonly number[], alpha: number, method: QMethod = 'jackson-mudholkar'): number {
-  const [t1, t2, t3] = thetas(discarded)
+  const [t1, t2] = thetas(discarded)
   if (t1 <= 0) return 0
   if (method === 'box') {
     const g = t2 / t1
     const h = (t1 * t1) / t2
     return g * item(chi2(h).ppf(1 - alpha))
   }
-  const h0 = 1 - (2 * t1 * t3) / (3 * t2 * t2)
-  const c = item(normal(0, 1).ppf(1 - alpha))
-  const inner = (c * Math.sqrt(2 * t2 * h0 * h0)) / t1 + 1 + (t2 * h0 * (h0 - 1)) / (t1 * t1)
-  return t1 * inner ** (1 / h0)
+  return jacksonMudholkarLimit(discarded, 1 - alpha)
 }
 
 // ------------------------------------------------------------------------------------------------------------- monitor
@@ -95,48 +89,38 @@ export interface PcaMonitor {
   readonly qLimit: (alpha: number, method?: QMethod) => number
 }
 
-/**
- * Fit the engine's PCA with every component to the normal rows, keep the first k, and score new rows by T² and Q.
- * Stands in for a missing engine PCA detector (OMAI_ENGINE_GAPS.md, evaluation-1).
- */
+/** Fit the engine's PCA detector with k components to the normal rows and score new rows by T² and Q. */
 export function pcaMonitor(x: Matrix, k: number): PcaMonitor {
-  const full = pca.with({ nComponents: null }).fit({ x }).params
-  const eigenvalues = [...full.explainedVariance]
-  const kk = Math.max(1, Math.min(k, eigenvalues.length))
-  const discarded = eigenvalues.slice(kk)
-  const kept: PcaParams = {
-    ...full,
-    components: full.components.slice(0, kk),
-    explainedVariance: eigenvalues.slice(0, kk),
-    explainedVarianceRatio: full.explainedVarianceRatio.slice(0, kk),
-    singularValues: full.singularValues.slice(0, kk),
-    noiseVariance: discarded.length > 0 ? sum(discarded) / discarded.length : 0,
-  }
-  const verbs = pcaVerbs(kept)
-  const lambda = kept.explainedVariance
+  const p = x[0]?.length ?? 1
+  const kk = Math.max(1, Math.min(k, p - 1))
+  const fitted = pcaDetector({ nComponents: kk, statistic: 'q' }).fit({ x })
+  const { mean, variances, residualVariances } = fitted.params
+  // Each axis signed so that its largest loading is positive, as the engine's `pca` signs them.
+  const components = fitted.params.components.map((c) => {
+    const top = c.reduce((b, v) => (Math.abs(v) > Math.abs(b) ? v : b), 0)
+    return top < 0 ? c.map((v) => -v) : [...c]
+  })
   const score = (rows: Matrix): MonitorScores => {
     if (rows.length === 0) return { scores: [], reconstruction: [], t2: [], q: [], contributions: [] }
-    const scores = toArray(verbs.transform(rows)) as Matrix
-    const reconstruction = toArray(verbs.inverseTransform(scores)) as Matrix
-    const contributions = rows.map((r, i) => r.map((v, j) => (v - reconstruction[i][j]) ** 2))
+    const { q, t2 } = fitted.statistics(rows)
     return {
-      scores,
-      reconstruction,
-      t2: scores.map((s) => s.reduce((a, t, j) => a + (t * t) / lambda[j], 0)),
-      q: contributions.map(sum),
-      contributions,
+      scores: rows.map((r) => components.map((c) => c.reduce((s, v, j) => s + v * ((r[j] ?? 0) - (mean[j] ?? 0)), 0))),
+      reconstruction: toArray(fitted.reconstruct(rows)) as Matrix,
+      t2: [...toFlat(t2)],
+      q: [...toFlat(q)],
+      contributions: toArray(fitted.contributions(rows)) as Matrix,
     }
   }
   return {
     k: kk,
     n: x.length,
-    mean: [...full.mean],
-    components: kept.components.map((c) => [...c]),
-    eigenvalues,
-    discarded,
+    mean: [...mean],
+    components,
+    eigenvalues: [...variances, ...residualVariances],
+    discarded: [...residualVariances],
     score,
     t2Limit: (alpha, method = 'f') => t2Limit(kk, alpha, method, x.length),
-    qLimit: (alpha, method = 'jackson-mudholkar') => qLimit(discarded, alpha, method),
+    qLimit: (alpha, method = 'jackson-mudholkar') => qLimit(residualVariances, alpha, method),
   }
 }
 

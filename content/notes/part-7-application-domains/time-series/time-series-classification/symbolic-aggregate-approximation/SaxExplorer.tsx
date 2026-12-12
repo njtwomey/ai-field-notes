@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { paa, sax, saxMindist, zNormalize } from 'omai-engine/signal'
 import { cumsum } from 'omai-engine/tensor'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 
 const N = 64
 
@@ -38,7 +38,7 @@ export function SaxExplorer() {
     [((i + 1) * N) / w, v],
   ])
   const xRange = useHeldRange([0, N])
-  const yRange = useHeldRange(fitRange([...r.x, ...r.sx.breakpoints]))
+  const yRange = useHeldRange(fitRange([...r.x, ...r.sx.breakpoints], [0, 1], 0.04))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -89,7 +89,7 @@ export function SaxExplorer() {
       ]}
       caption="The series is z-normalised (grey), averaged over w segments of equal or near-equal length (PAA, blue steps), and each segment mean is mapped to a letter by the breakpoints (dashed) that cut the standard normal into a equally likely regions. The readouts compare a second random series with this one: the distance between their SAX words (MINDIST) never exceeds the distance between their PAA representations, which never exceeds the Euclidean distance between the series. That ordering is the lower-bounding property that makes SAX safe for search."
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.6} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>
   )
 }

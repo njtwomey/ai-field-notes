@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -16,16 +16,6 @@ const MODES: { value: Mode; label: string }[] = [
     label: 'Keypoint Annotations: Visibility Flags (v=0, 1, 2) vs Loss Gradient Masking',
   },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function ImageAnnotationFormatsVisualizer() {
   const tk = useTokens()
@@ -191,17 +181,16 @@ export function ImageAnnotationFormatsVisualizer() {
         { label: 'Format Setup', value: results.stat1 },
         { label: 'Coordinate Rule', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'bbox_formats'
               ? 'Target Format'
               : visualizerMode === 'mask_compression'
                 ? 'RLE Footprint'
                 : 'Supervision Rule',
-            visualizerMode === 'mask_compression' ? tk.tab0 : tk.tab3,
-          ),
+          colour: visualizerMode === 'mask_compression' ? tk.tab0 : tk.tab3,
           value: results.stat3,
         },
-        { label: dotted('Engineering Warning', tk.tab7), value: results.warning },
+        { label: 'Engineering Warning', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

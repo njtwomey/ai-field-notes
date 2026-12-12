@@ -14,7 +14,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import {
   characteristics,
   initialPhi,
@@ -124,6 +124,20 @@ export function BurgersShock() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 't', value: fmt(t), group: 'now' },
+        {
+          label: 'breaking time 1/A',
+          value: profile === 'sine' ? fmt(breaking) : '0 (a jump from the start)',
+          group: 'now',
+        },
+        { label: 'grid', value: `${run.n} points, Δx = ${fmt(run.dx)}`, group: 'now' },
+        { label: 'jump Δu', value: fmt(shock.jump), group: 'shock' },
+        { label: 'measured width Δu / max(−uₓ)', value: fmt(shock.width), group: 'shock' },
+        { label: 'predicted width 8ν/Δu', value: fmt(predicted), group: 'shock' },
+        { label: 'ratio', value: fmt(shock.width / predicted), group: 'shock' },
+        { label: 'grid points across the width', value: fmt(shock.width / run.dx), group: 'shock' },
+      ]}
       title="A Burgers shock from the heat equation"
       width="fill"
       height="auto"
@@ -171,28 +185,6 @@ export function BurgersShock() {
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildU} />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2} build={buildPhi} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'now',
-              items: [
-                { label: 't', value: fmt(t) },
-                { label: 'breaking time 1/A', value: profile === 'sine' ? fmt(breaking) : '0 (a jump from the start)' },
-                { label: 'grid', value: `${run.n} points, Δx = ${fmt(run.dx)}` },
-              ],
-            },
-            {
-              title: 'shock',
-              items: [
-                { label: 'jump Δu', value: fmt(shock.jump) },
-                { label: 'measured width Δu / max(−uₓ)', value: fmt(shock.width) },
-                { label: 'predicted width 8ν/Δu', value: fmt(predicted) },
-                { label: 'ratio', value: fmt(shock.width / predicted) },
-                { label: 'grid points across the width', value: fmt(shock.width / run.dx) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

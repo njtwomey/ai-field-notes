@@ -18,16 +18,14 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 
 const X = Array.from(toFlat(linspace(0, 50, 401)))
 const pdf = (r: TrueSkillRating) => Array.from(toFlat(normal(r.mu, r.sigma).prob(X)))
@@ -46,20 +44,6 @@ const Dot = ({ colour, children }: { colour: string; children: string }) => (
     {children}
   </span>
 )
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 /**
  * The outcome's probability and TrueSkill's v and w: the performance difference d of the winner over the loser is
@@ -121,6 +105,20 @@ export function MatchSpecimen() {
   const f = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '—')
   return (
     <FigureFrame
+      readouts={[
+        { label: 'p(this outcome)', value: f(u.probability), group: 'update' },
+        { label: 'v, w', value: `${f(u.v)}, ${f(u.w)}`, group: 'update' },
+        {
+          label: <Dot colour={tk.tab0}>player 1</Dot>,
+          value: `${formatNumber(u.player1.mu)} ± ${formatNumber(u.player1.sigma)}`,
+          group: 'after',
+        },
+        {
+          label: <Dot colour={tk.tab1}>player 2</Dot>,
+          value: `${formatNumber(u.player2.mu)} ± ${formatNumber(u.player2.sigma)}`,
+          group: 'after',
+        },
+      ]}
       width="fill"
       height="auto"
       title="A TrueSkill match update"
@@ -157,30 +155,6 @@ export function MatchSpecimen() {
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.5} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'update',
-              items: [
-                { label: 'p(this outcome)', value: f(u.probability) },
-                { label: 'v, w', value: `${f(u.v)}, ${f(u.w)}` },
-              ],
-            },
-            {
-              title: 'after',
-              items: [
-                {
-                  label: <Dot colour={tk.tab0}>player 1</Dot>,
-                  value: `${formatNumber(u.player1.mu)} ± ${formatNumber(u.player1.sigma)}`,
-                },
-                {
-                  label: <Dot colour={tk.tab1}>player 2</Dot>,
-                  value: `${formatNumber(u.player2.mu)} ± ${formatNumber(u.player2.sigma)}`,
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, points, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -10,11 +10,12 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { barycentreWeights, locallyLinearEmbedding } from 'omai-engine/manifold'
 import { pearson } from 'omai-engine/stats'
-import { fitRange, segmentCurve, useHeldRange } from '../../_shared/charts'
 import { arcSample, type Sampling } from '../_shared/curves'
 import { componentCount, neighbourGraph } from '../_shared/graphs'
 
@@ -65,14 +66,10 @@ export function ReconstructionWeights() {
       const nb = local.order.map((j) => data.x[j])
       return cartesian(
         [
-          lines([
-            {
-              name: 'neighbours of the point',
-              ...segmentCurve(nb.map((p) => ({ from: query, to: [p[0], p[1]] as Vec2 }))),
-              colour: tk.muted,
-              width: 1,
-            },
-          ]),
+          segments(
+            nb.map((p) => ({ from: query, to: [p[0], p[1]] as Vec2 })),
+            { name: 'neighbours of the point', colour: tk.muted, width: 1 },
+          ),
           points([
             { name: 'sample', x: data.x.map((p) => p[0]), y: data.x.map((p) => p[1]), colour: tk.tab0, size: 6 },
             {

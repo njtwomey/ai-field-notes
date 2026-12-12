@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, points, referenceLines, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursRegressor, requireVerb, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -9,7 +9,6 @@ import { linearModel } from 'omai-engine/linear'
 import { meanSquaredError } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { std } from 'omai-engine/stats'
-import { ReadoutGroups, segmentCurve, useSettled, type Segment } from '../_shared/figure'
 import { draw, LEARNERS, ROOT, TEST } from './problem'
 
 /** The two-sided 90% normal quantile. */
@@ -79,14 +78,12 @@ export function NaiveIntervals() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            ...(view.hit.length > 0
-              ? [{ name: 'interval covers Err_D', ...segmentCurve(view.hit), colour: t.tab0, width: 2 }]
-              : []),
-            ...(view.miss.length > 0
-              ? [{ name: 'interval misses Err_D', ...segmentCurve(view.miss), colour: t.tab1, width: 2 }]
-              : []),
-          ]),
+          ...(view.hit.length > 0
+            ? [segments(view.hit, { name: 'interval covers Err_D', colour: t.tab0, width: 2 })]
+            : []),
+          ...(view.miss.length > 0
+            ? [segments(view.miss, { name: 'interval misses Err_D', colour: t.tab1, width: 2 })]
+            : []),
           points([{ name: 'Err_D', x: view.index, y: view.err, colour: t.fg, size: 4, opacity: stale ? 0.4 : 1 }]),
           referenceLines({ y: [{ value: view.average, label: 'Err' }] }, { colour: t.fg, dash: 'dashed' }),
         ],
@@ -103,6 +100,13 @@ export function NaiveIntervals() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'covers Err_D', value: formatNumber(view.coverConditional), group: 'coverage' },
+        { label: 'covers Err', value: formatNumber(view.coverExpected), group: 'coverage' },
+        { label: 'nominal', value: '0.9', group: 'coverage' },
+        { label: 'naive s/√K (mean)', value: formatNumber(view.meanSe), group: 'standard error of CV' },
+        { label: 'actual spread over data sets', value: formatNumber(view.spread), group: 'standard error of CV' },
+      ]}
       width="fill"
       height="auto"
       title="Naive cross-validation intervals are too narrow"
@@ -155,25 +159,6 @@ export function NaiveIntervals() {
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'coverage',
-              items: [
-                { label: 'covers Err_D', value: formatNumber(view.coverConditional) },
-                { label: 'covers Err', value: formatNumber(view.coverExpected) },
-                { label: 'nominal', value: '0.9' },
-              ],
-            },
-            {
-              title: 'standard error of CV',
-              items: [
-                { label: 'naive s/√K (mean)', value: formatNumber(view.meanSe) },
-                { label: 'actual spread over data sets', value: formatNumber(view.spread) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

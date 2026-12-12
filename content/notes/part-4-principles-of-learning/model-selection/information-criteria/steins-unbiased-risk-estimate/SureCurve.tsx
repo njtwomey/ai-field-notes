@@ -1,11 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { proxL1 } from 'omai-engine/optim'
 import { Generator, keyFromPath, type Key } from 'omai-engine/random'
 import { abs, add, cast, fromStorage, greater, mean, minimum, mul, square, sub, sum, toFlat } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 
 const T_MAX = 4
 const STEP = 0.05

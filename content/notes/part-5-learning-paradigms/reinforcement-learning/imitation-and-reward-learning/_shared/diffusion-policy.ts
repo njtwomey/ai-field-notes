@@ -2,12 +2,12 @@
  * A 2-D point robot that must pass a round obstacle on its way from the start to the goal, with demonstrations that go
  * round either side. The action is the heading (a 2-D vector of length about one; the robot moves 0.1 of it per step).
  * The demonstrations' conditional action distribution at a state is a Gaussian mixture over the demonstrated actions
- * at nearby states (kernel weights): the regression (MSE) policy acts with its mean, and the diffusion policy samples
- * it by DDPM denoising with the mixture's exact noise prediction (omai `gaussianMixtureTruth`, `ddpmSampler`). A
+ * at nearby states (kernel weights, omai `kernelConditionalMixture`): the regression (MSE) policy acts with its mean,
+ * and the diffusion policy samples it by DDPM denoising with the mixture's exact noise prediction (omai `ddpmSampler`). A
  * trained diffusion policy learns that noise prediction with a network; the exact one isolates what sampling buys.
  */
 import { keyFromPath, uniform } from 'omai-engine/random'
-import { ddpmSampler, gaussianMixtureTruth, linearSchedule } from 'omai-engine/stochastic'
+import { ddpmSampler, kernelConditionalMixture, linearSchedule } from 'omai-engine/stochastic'
 import { toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 
@@ -22,7 +22,8 @@ export const ACTION_STD = 0.12
 const NEIGHBOURS = 40
 const SCHEDULE = linearSchedule()
 
-export type Pair = { readonly s: readonly [number, number]; readonly a: readonly [number, number] }
+/** A demonstrated (state, action) pair: `x` the state, `y` the action, the layout `kernelConditionalMixture` reads. */
+export type Pair = { readonly x: readonly [number, number]; readonly y: readonly [number, number] }
 export type Demo = { readonly x: number[]; readonly y: number[]; readonly side: number }
 
 /** Points every STEP along the polyline through `points`. */
@@ -62,36 +63,21 @@ export function demonstrations(count: number, seed: number): { demos: Demo[]; pa
     ])
     for (let j = 0; j + 1 < path.length; j++) {
       const [x, y] = path[j]
-      pairs.push({ s: [x, y], a: [(path[j + 1][0] - x) / STEP, (path[j + 1][1] - y) / STEP] })
+      pairs.push({ x: [x, y], y: [(path[j + 1][0] - x) / STEP, (path[j + 1][1] - y) / STEP] })
     }
     demos.push({ x: path.map((p) => p[0]), y: path.map((p) => p[1]), side })
   }
   return { demos, pairs }
 }
 
-/**
- * The demonstrations' action distribution at state s: the nearest demonstrated actions with Gaussian kernel weights.
- * Stands in for a missing engine kernel conditional mixture (OMAI_ENGINE_GAPS.md, imitation-and-reward-learning-1).
- */
-export function conditional(pairs: readonly Pair[], s: readonly [number, number], bandwidth: number) {
-  const scored = pairs.map((p) => ({
-    a: p.a,
-    w: Math.exp(-((p.s[0] - s[0]) ** 2 + (p.s[1] - s[1]) ** 2) / (2 * bandwidth ** 2)),
-  }))
-  scored.sort((p, q) => q.w - p.w)
-  const top = scored.slice(0, NEIGHBOURS).filter((p) => p.w > 1e-12)
-  const near = top.length > 0 ? top : scored.slice(0, 1).map((p) => ({ ...p, w: 1 }))
-  const total = near.reduce((acc, p) => acc + p.w, 0)
-  return { means: near.map((p) => [p.a[0], p.a[1]]), weights: near.map((p) => p.w / total) }
-}
+/** The demonstrations' action distribution at state s: the nearest demonstrated actions with Gaussian kernel weights. */
+export const actionMixture = (pairs: readonly Pair[], s: readonly [number, number], bandwidth: number) =>
+  kernelConditionalMixture(pairs, s, { bandwidth, neighbours: NEIGHBOURS, std: ACTION_STD })
 
 /** The regression policy: the conditional mean action (what a network trained with squared error converges to). */
 export function meanAction(pairs: readonly Pair[], s: readonly [number, number], bandwidth: number): [number, number] {
-  const c = conditional(pairs, s, bandwidth)
-  return c.means.reduce<[number, number]>(
-    (acc, m, i) => [acc[0] + c.weights[i] * m[0], acc[1] + c.weights[i] * m[1]],
-    [0, 0],
-  )
+  const [ax = 0, ay = 0] = actionMixture(pairs, s, bandwidth).mean()
+  return [ax, ay]
 }
 
 /** The DDPM cloud of `samples` actions at state s after each of `steps` denoising steps (step 0 is pure noise). */
@@ -103,8 +89,7 @@ export function denoise(
   steps: number,
   seed: number,
 ): { x: number[]; y: number[] }[] {
-  const c = conditional(pairs, s, bandwidth)
-  const truth = gaussianMixtureTruth({ means: c.means, stds: ACTION_STD, weights: c.weights })
+  const truth = actionMixture(pairs, s, bandwidth)
   const sampler = ddpmSampler({
     schedule: SCHEDULE,
     model: truth.model(SCHEDULE, 'epsilon'),
@@ -153,8 +138,7 @@ export function policyRollouts(input: DiffusionPolicyInput, progress: (fraction:
   for (let r = 0; r < input.rollouts; r++) {
     diffusion.push(
       rollout((s, t) => {
-        const c = conditional(pairs, s, input.bandwidth)
-        const truth = gaussianMixtureTruth({ means: c.means, stds: ACTION_STD, weights: c.weights })
+        const truth = actionMixture(pairs, s, input.bandwidth)
         const sampler = ddpmSampler({
           schedule: SCHEDULE,
           model: truth.model(SCHEDULE, 'epsilon'),

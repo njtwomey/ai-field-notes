@@ -66,9 +66,9 @@ The answer has two parts: the estimate and its uncertainty.
 4. **The ranking at each $K$.** On classification the paired differences are $1.7 \pm 1.0$, $0.9 \pm 0.8$,
    $1.0 \pm 0.6$, $0.3 \pm 0.6$ and $0.3 \pm 0.6$ points at $K = 1, 2, 5, 10, 20$. The pretrained embedding is better
    by about one point up to five shots, and the two cannot be told apart beyond. Both are far above nearest mean on raw
-   inputs ($34.4\%$ at one shot, $58.0\%$ at 20). On sine regression at $K = 10$ the errors are $0.95 \pm 0.29$ for
-   Reptile, $1.13 \pm 0.29$ for MAML, $1.40 \pm 0.38$ for first-order MAML, $1.79 \pm 0.46$ for pretraining and
-   $3.29 \pm 0.69$ from a random initialisation. The meta-learners beat pretraining at every $K$.
+   inputs ($34.4\%$ at one shot, $58.0\%$ at 20). On sine regression at $K = 10$ the errors are $1.22 \pm 0.26$ for
+   Reptile, $1.31 \pm 0.25$ for MAML, $1.49 \pm 0.27$ for first-order MAML, $2.15 \pm 0.42$ for pretraining and
+   $4.09 \pm 0.69$ from a random initialisation. The meta-learners beat pretraining at every $K$.
 
 The ranking between MAML and Reptile depends on the inner loop each was trained with: MAML differentiates through one
 step and Reptile takes five, and the test uses ten. The figure lets the training length change, and the order of the

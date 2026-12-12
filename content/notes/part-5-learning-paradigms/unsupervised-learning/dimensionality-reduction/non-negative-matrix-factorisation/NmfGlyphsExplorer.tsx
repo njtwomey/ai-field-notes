@@ -11,11 +11,11 @@ import {
   Select,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { initialNmfFactors, nmfAlgorithm, pca, type NmfLoss, type NmfSolver } from 'omai-engine/decomposition'
 import { keyFromPath } from 'omai-engine/random'
 import { iterate } from 'omai-engine/trace'
-import { useHeldRange } from '../../_shared/charts'
 import { strokeGlyphs } from '../_shared/synthetic'
 
 const SOLVERS: { value: 'mu-f' | 'mu-kl' | 'hals'; label: string; solver: NmfSolver; loss: NmfLoss }[] = [

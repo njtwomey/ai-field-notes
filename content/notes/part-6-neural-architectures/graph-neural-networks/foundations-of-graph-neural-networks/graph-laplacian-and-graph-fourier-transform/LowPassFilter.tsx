@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, polygons, rug, type Polygon } from 'omai-render/charts'
+import { cartesian, columns, lines, points, rug } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -9,11 +9,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import { bareChart, colouredNodes, divergingColour, edgeCurve } from '../../_shared/graph-drawing'
 import { EDGES, EIGENVALUES, graphFourier, inverseGraphFourier, N, POSITIONS } from '../_shared/sensorGraph'
 
@@ -39,20 +40,15 @@ const gain = (kind: Kind, cutoff: number, lambda: number) =>
   kind === 'ideal' ? (lambda <= cutoff ? 1 : 0) : Math.exp(-lambda / cutoff)
 const snapCutoff = (x: number) => Math.max(0.05, Math.min(7.5, Math.round(x * 20) / 20))
 
-/** Bars of width 0.05 at the eigenvalues, as rectangles (neighbouring eigenvalues may be closer than a bar). */
-const bars = (heights: readonly number[], name: string, colour: string, opacity: number): Polygon[] =>
-  EIGENVALUES.map((l, k) => ({
-    name,
-    colour,
-    opacity,
-    edges: false,
-    points: [
-      [l - 0.025, 0],
-      [l + 0.025, 0],
-      [l + 0.025, heights[k]],
-      [l - 0.025, heights[k]],
-    ],
-  }))
+/** Bars of width 0.05 at the eigenvalues (neighbouring eigenvalues may be closer than a bar). */
+const bars = (heights: readonly number[], name: string, colour: string, opacity: number) => ({
+  x: EIGENVALUES,
+  height: heights,
+  width: 0.05,
+  name,
+  colour,
+  opacity,
+})
 
 /**
  * Denoising a graph signal by a spectral filter: transform with the Laplacian eigenvectors, multiply each coefficient
@@ -103,9 +99,9 @@ export function LowPassFilter() {
     (fig: Figure) =>
       cartesian(
         [
-          polygons([
-            ...bars(noisyHat.map(Math.abs), 'noisy', t.muted, 0.8),
-            ...bars(filteredHat.map(Math.abs), 'filtered', t.tab0, 0.9),
+          columns([
+            bars(noisyHat.map(Math.abs), 'noisy', t.muted, 0.8),
+            bars(filteredHat.map(Math.abs), 'filtered', t.tab0, 0.9),
           ]),
           points([{ name: 'clean', x: EIGENVALUES, y: CLEAN_HAT.map(Math.abs), colour: t.fg, size: 5 }]),
         ],

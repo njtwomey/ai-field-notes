@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, points, type PointSet } from 'omai-render/charts'
-import type { Figure, Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select } from 'omai-render/react'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useHeldRange } from 'omai-render/react'
 import { interpolateColours } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { swissRollEmbedding } from 'omai-engine/datasets'
 import { pca } from 'omai-engine/decomposition'
 import { gram, kernelPca, rbfKernel } from 'omai-engine/kernels'
@@ -11,7 +12,6 @@ import { classicalMds, isomap, locallyLinearEmbedding, mds, spectralEmbedding } 
 import { pdist, squareform } from 'omai-engine/numerics/geometry'
 import { keyFromPath, normal, uniform } from 'omai-engine/random'
 import { add, mul, toArray, toFlat } from 'omai-engine/tensor'
-import { fitRange } from '../../_shared/charts'
 
 const METHOD_OPTIONS = [
   { value: 'lle', label: 'LLE (Locally Linear Embedding)' },
@@ -39,16 +39,6 @@ function swissRoll(n: number): { x: number[][]; t: number[] } {
   const h = toFlat(uniform(keyFromPath(0, 'content/embed/swiss-roll', 'height'), [n])).map((u) => 8 * u)
   const noise = mul(normal(keyFromPath(0, 'content/embed/swiss-roll', 'noise'), [n, 3]), 0.1)
   return { x: toArray(add(swissRollEmbedding(t, h), noise)) as number[][], t }
-}
-
-/** A range fixed when `key` changes and kept while it stays the same. */
-function useRangeAtKey(fit: Range, key: string): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  if (held.key !== key) {
-    setHeld({ key, range: fit })
-    return fit
-  }
-  return held.range
 }
 
 export function ManifoldExplorer() {
@@ -110,8 +100,8 @@ export function ManifoldExplorer() {
     }).filter((s) => s.x.length > 0)
   }, [data, embedded])
 
-  const xRange = useRangeAtKey(fitRange(embedded.x), method)
-  const yRange = useRangeAtKey(fitRange(embedded.y), method)
+  const xRange = useHeldRange(fitRange(embedded.x), method, 'initial')
+  const yRange = useHeldRange(fitRange(embedded.y), method, 'initial')
 
   const build = useCallback(
     (fig: Figure) =>

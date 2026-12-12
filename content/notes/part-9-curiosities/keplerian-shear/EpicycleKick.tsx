@@ -13,7 +13,6 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups } from '../_shared/figure'
 import { epicycle, epicyclicFrequency, SHEAR_EXPONENT, type Potential } from './shear'
 
 /** The kick arrow is drawn this many times its length in velocity units. */
@@ -130,6 +129,31 @@ export function EpicycleKick() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'κ / Ω, theory', value: formatNumber(kappa), group: 'frequencies' },
+        {
+          label: 'κ / Ω, measured as 360° / azimuth swept',
+          value: Number.isFinite(swept) ? formatNumber(360 / swept) : '—',
+          group: 'frequencies',
+        },
+        {
+          label: 'radial period, between pericentres',
+          value: Number.isFinite(radialPeriod) ? formatNumber(radialPeriod) : '—',
+          group: 'frequencies',
+        },
+        {
+          label: 'azimuth swept between pericentres',
+          value: Number.isFinite(swept) ? `${swept.toFixed(2)}°` : '—',
+          group: 'frequencies',
+        },
+        { label: 'ξ (radial offset)', value: formatNumber(r.xi[i]), group: `at t = ${r.t[i].toFixed(2)}` },
+        { label: 'η (azimuthal offset)', value: formatNumber(r.eta[i]), group: `at t = ${r.t[i].toFixed(2)}` },
+        {
+          label: 'energy error E − E₀',
+          value: formatNumber(r.energy[i] - r.energy[0]),
+          group: `at t = ${r.t[i].toFixed(2)}`,
+        },
+      ]}
       title="An epicycle in the rotating frame"
       width="fill"
       height="auto"
@@ -202,36 +226,6 @@ export function EpicycleKick() {
           />
           <ResponsiveChart className="min-w-0" aspect={1.3} narrowAspect={1.3} build={buildRotating} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'frequencies',
-              items: [
-                { label: 'κ / Ω, theory', value: formatNumber(kappa) },
-                {
-                  label: 'κ / Ω, measured as 360° / azimuth swept',
-                  value: Number.isFinite(swept) ? formatNumber(360 / swept) : '—',
-                },
-                {
-                  label: 'radial period, between pericentres',
-                  value: Number.isFinite(radialPeriod) ? formatNumber(radialPeriod) : '—',
-                },
-                {
-                  label: 'azimuth swept between pericentres',
-                  value: Number.isFinite(swept) ? `${swept.toFixed(2)}°` : '—',
-                },
-              ],
-            },
-            {
-              title: `at t = ${r.t[i].toFixed(2)}`,
-              items: [
-                { label: 'ξ (radial offset)', value: formatNumber(r.xi[i]) },
-                { label: 'η (azimuthal offset)', value: formatNumber(r.eta[i]) },
-                { label: 'energy error E − E₀', value: formatNumber(r.energy[i] - r.energy[0]) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

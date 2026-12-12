@@ -12,13 +12,11 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import {
-  diracGradients,
-  type DiracObjective,
-  type DiracOrder,
-  type DiracSettings,
-  diracTrajectory,
-} from '../_shared/dirac-gan'
+import { type DiracGame, diracGan, diracGradients, type DiracOrder } from 'omai-engine/nn'
+import { toFlat } from 'omai-engine/tensor'
+
+/** The generator's objective. */
+type DiracObjective = 'non-saturating' | 'minimax'
 
 const BOX = 2
 const snap = (v: number) => Number((Math.round(Math.min(BOX - 0.1, Math.max(-BOX + 0.1, v)) / 0.05) * 0.05).toFixed(2))
@@ -61,24 +59,31 @@ export function DiracDynamics() {
     rate: 0.2,
     steps: 300,
   })
-  const settings: DiracSettings = useMemo(
-    () => ({ objective: values.objective, gamma: values.gamma, rate: values.rate, order: values.order }),
-    [values.objective, values.gamma, values.rate, values.order],
+  const game: DiracGame = useMemo(
+    () => ({ objective: values.objective, r1: values.gamma }),
+    [values.objective, values.gamma],
   )
-  const path = useMemo(
-    () => diracTrajectory([values.theta0, values.psi0], values.steps, settings),
-    [values.theta0, values.psi0, values.steps, settings],
-  )
+  // Gradient steps from the dragged start; a diverging run stops once it has left the plotted box far behind.
+  const path = useMemo(() => {
+    const run = diracGan({
+      ...game,
+      rate: values.rate,
+      order: values.order,
+      start: [values.theta0, values.psi0],
+      steps: values.steps,
+    })
+    return { theta: Array.from(toFlat(run.theta), Number), psi: Array.from(toFlat(run.psi), Number) }
+  }, [game, values.rate, values.order, values.theta0, values.psi0, values.steps])
   const arrows = useMemo(
     () =>
       fieldArrows(
         (theta, psi) => {
-          const [gt, gp] = diracGradients(theta, psi, settings)
+          const [gt, gp] = diracGradients(theta, psi, game)
           return [-gt, -gp] as const
         },
         { x: [-BOX, BOX], y: [-BOX, BOX], n: 15 },
       ),
-    [settings],
+    [game],
   )
   const last = path.theta.length - 1
   const distance = Math.hypot(path.theta[last] ?? 0, path.psi[last] ?? 0)

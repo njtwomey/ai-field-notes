@@ -5,7 +5,7 @@
  * omai-engine/text through `compute.ts`; the shingles and analogy figures follow.
  */
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, heatmap, histogram, lines, points, type Layer, type PointSet } from 'omai-render/charts'
+import { cartesian, heatmap, lines, points, type Layer, type PointSet, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
@@ -643,9 +643,7 @@ const SORTS: readonly { value: Sort; label: string }[] = (
 
 /** Bars of heights `y` at positions `x` (empty when there are none). */
 const bars = (x: readonly number[], y: readonly number[], colour: string, name: string): Layer[] =>
-  x.length === 0
-    ? []
-    : [histogram(x, { bins: x.flatMap((c) => [c - 0.35, c + 0.35]), weights: y, colour, opacity: 1, name })]
+  x.length === 0 ? [] : [columns([{ x: x, height: y, width: 0.7, colour, opacity: 1, name }])]
 
 function MatrixFigure({
   model,
@@ -679,7 +677,7 @@ function MatrixFigure({
             ? [...idx].sort((a, b) => model.groups[a] - model.groups[b] || a - b)
             : [...idx].sort((a, b) => angle(a) - angle(b))
     const full = model.matrix
-    let columns: number[]
+    let kept: number[]
     let names: string[]
     let z: number[][]
     const positions = model.positions
@@ -689,37 +687,37 @@ function MatrixFigure({
       z = order.map((i) => positions.matrix[i])
     } else if (model.rep === 'co-occurrence') {
       // The contexts are the same words: order the columns like the rows, so blocks sit on the diagonal.
-      columns = order
-      names = columns.map((j) => model.features[j])
+      kept = order
+      names = kept.map((j) => model.features[j])
       z = pickColumns(
         order.map((i) => full[i]),
-        columns,
+        kept,
       )
     } else if (model.itemKind === 'word' && model.rep !== 'random indexing' && corpus.labels) {
       // Documents as columns, grouped by topic.
       const labels = corpus.labels
       const docs = labels.map((_, d) => d).slice(0, MAX_COLUMNS * 2)
-      columns = (
+      kept = (
         sort === 'topic' || sort === 'clustered' ? [...docs].sort((a, b) => labels[a] - labels[b] || a - b) : docs
       ).slice(0, MAX_COLUMNS * 2)
-      names = columns.map((j) => model.features[j])
+      names = kept.map((j) => model.features[j])
       z = pickColumns(
         order.map((i) => full[i]),
-        columns,
+        kept,
       )
     } else {
       // The heaviest columns.
       const weight = model.features.map((_, j) => full.reduce((s, r) => s + Math.abs(r[j]), 0))
-      columns = weight
+      kept = weight
         .map((w, j) => ({ w, j }))
         .sort((a, b) => b.w - a.w || a.j - b.j)
         .slice(0, model.rep === 'random indexing' ? model.features.length : MAX_COLUMNS)
         .map((e) => e.j)
         .sort((a, b) => a - b)
-      names = columns.map((j) => model.features[j])
+      names = kept.map((j) => model.features[j])
       z = pickColumns(
         order.map((i) => full[i]),
-        columns,
+        kept,
       )
     }
     return { order, names, z }

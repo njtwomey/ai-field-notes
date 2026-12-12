@@ -116,10 +116,10 @@ best value achievable on the same input, so that it lies in $[0, 1]$.
 <LabelTreeBeam />
 
 With 2048 labels and leaves of 16, the tree has 255 nodes, depth 7 and 128 leaves. Scoring every label gives P@1 0.91
-and P@3 0.77. A beam of 1 computes 30 scores per query and reaches P@1 0.79 and P@3 0.53: it follows a single path, and
-a true label in a sibling leaf is lost. A beam of 8 computes 206 scores, a tenth of $L$, and reaches 0.90 and 0.72. With
-8192 labels a beam of 1 falls to P@1 0.64, because the path is two levels longer and each level is a chance to leave the
-true labels' branch; a beam of 64 recovers P@3 0.77 with 1534 scores, 19% of $L$.
+and P@3 0.77. A beam of 1 computes 30 scores per query and reaches P@1 0.74 and P@3 0.48: it follows a single path, and
+a true label in a sibling leaf is lost. A beam of 8 computes 206 scores, a tenth of $L$, and reaches 0.91 and 0.73. With
+8192 labels a beam of 1 falls to P@1 0.66, because the path is two levels longer and each level is a chance to leave the
+true labels' branch; a beam of 64 reaches P@3 0.76, against 0.77 for scoring every label, with 1534 scores, 19% of $L$.
 
 ## Assumptions
 

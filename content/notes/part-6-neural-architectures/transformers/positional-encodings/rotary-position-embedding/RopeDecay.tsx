@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
+import { fitRange } from 'omai-render/figure'
 
 const MAX_DISTANCE = 2000
 const DISTANCES = Array.from({ length: 401 }, (_, i) => (i * MAX_DISTANCE) / 400)
@@ -39,7 +39,7 @@ export function RopeDecay() {
   const { values, set } = useParams({ logBase: 4, d: 128 })
   const base = 10 ** values.logBase
   const r = useMemo(() => curves(values.d, base), [values.d, base])
-  const xRange = useHeldRange(fitRange(DISTANCES))
+  const xRange = useHeldRange(fitRange(DISTANCES, [0, 1], 0.02))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -87,7 +87,7 @@ export function RopeDecay() {
       }
       readouts={[{ label: 'longest wavelength (tokens)', value: formatNumber(Math.round(r.wavelength)) }]}
     >
-      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.4} build={build} />
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
     </FigureFrame>
   )
 }

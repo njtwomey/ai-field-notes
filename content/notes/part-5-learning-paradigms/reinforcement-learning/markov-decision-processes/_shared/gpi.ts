@@ -2,11 +2,11 @@
  * Generalised policy iteration on a tabular MDP, one step at a time: from the values V₀ = 0 and a starting policy,
  * each round makes the policy greedy with respect to the current values (keeping the current action when it is among
  * the maximisers) and then applies m sweeps of that policy's Bellman expectation backup, warm-started from the current
- * values. This is modified policy iteration (Puterman and Shin 1978): m = 1 is value iteration and m → ∞ is policy
- * iteration. Composed from omai's `policyEvaluationAlgorithm` (warm-started with `init` at the current values and
- * stepped with `iterate`), `qFromV` and `valueIteration` (the optimal values the frames are measured against).
+ * values. This is modified policy iteration (Puterman and Shin 1978, omai `modifiedPolicyIterationAlgorithm`, stepped
+ * with `iterate`): m = 1 is value iteration and m → ∞ is policy iteration. The frames add the error against the optimal
+ * values (omai `valueIteration`) and the count of states whose action is not optimal.
  */
-import { policyEvaluationAlgorithm, qFromV, type TabularMdp, valueIteration } from 'omai-engine/rl'
+import { modifiedPolicyIterationAlgorithm, type TabularMdp, valueIteration } from 'omai-engine/rl'
 import { iterate } from 'omai-engine/trace'
 
 /** One frame of the walk: the start, an improvement or one evaluation sweep. */
@@ -38,11 +38,12 @@ export type GpiOptions = {
   readonly active: ArrayLike<number>
   /** Stop after this many evaluation sweeps (default 150). */
   readonly maxSweeps?: number
-  /** Stop once the policy is stable and a sweep changes no value by more than this (default 1e-6). */
+  /**
+   * Stop at an improvement that changes no action when the sweep before it changed no value by more than this
+   * (default 1e-6).
+   */
   readonly tol?: number
 }
-
-const TIE = 1e-9
 
 /** The walk of generalised policy iteration, frame by frame, and the optimal values it is measured against. */
 export function gpiTrace(mdp: TabularMdp, options: GpiOptions): { frames: GpiFrame[]; optimal: Float64Array } {
@@ -64,42 +65,24 @@ export function gpiTrace(mdp: TabularMdp, options: GpiOptions): { frames: GpiFra
     }, 0)
   const shown = (policy: readonly number[]) => Int32Array.from(policy, (a, s) => (active[s] ? a : -1))
 
-  let V: Float64Array = new Float64Array(n)
-  let policy = Array.from({ length: n }, (_, s) => options.start?.[s] ?? 0)
+  const start = Array.from({ length: n }, (_, s) => options.start?.[s] ?? 0)
   const frames: GpiFrame[] = []
-  const push = (
-    phase: GpiFrame['phase'],
-    extra: { sweeps: number; round: number; changed: number; sweepInRound: number },
-  ) => frames.push({ phase, V, policy: shown(policy), error: error(V), wrong: wrong(policy), ...extra })
-  push('start', { sweeps: 0, round: 0, changed: 0, sweepInRound: 0 })
-
   let sweeps = 0
   let round = 0
-  while (sweeps < maxSweeps) {
-    // Improvement: greedy with respect to V, keeping the current action when it is a maximiser.
-    const Q = qFromV(mdp, Array.from(V))
-    let changed = 0
-    policy = policy.map((current, s) => {
-      if (!active[s]) return current
-      const q = Q[s]
-      const best = Math.max(...q)
-      if (q[current] >= best - TIE * Math.max(1, Math.abs(best))) return current
-      changed += 1
-      return q.findIndex((x) => x >= best - TIE * Math.max(1, Math.abs(best)))
-    })
-    round += 1
-    push('improve', { sweeps, round, changed, sweepInRound: 0 })
-    // Evaluation: m sweeps of the new policy's backup, from the current values.
-    const evaluation = policyEvaluationAlgorithm(mdp, policy, { tol: 0, init: V })
-    let delta = Infinity
-    for (const { t, state } of iterate(evaluation, { maxSteps: Math.min(m, maxSweeps - sweeps) })) {
-      if (t === 0) continue
-      V = state.V
-      delta = state.delta
+  const mpi = modifiedPolicyIterationAlgorithm(mdp, { m, policy: start, tol })
+  // At most m + 1 steps per round, so this bound never binds before maxSweeps does.
+  for (const { t, state } of iterate(mpi, { maxSteps: (m + 1) * maxSweeps + 1 })) {
+    const V = Float64Array.from(state.V)
+    const frame = { V, policy: shown(state.policy), error: error(V), wrong: wrong(state.policy) }
+    if (t === 0) frames.push({ ...frame, phase: 'start', sweeps, round, changed: 0, sweepInRound: 0 })
+    else if (state.phase === 'improve') {
+      round += 1
+      frames.push({ ...frame, phase: 'improve', sweeps, round, changed: state.changed, sweepInRound: 0 })
+    } else {
       sweeps += 1
-      push('evaluate', { sweeps, round, changed: 0, sweepInRound: t })
+      frames.push({ ...frame, phase: 'evaluate', sweeps, round, changed: 0, sweepInRound: state.sweeps })
+      if (sweeps >= maxSweeps) break
     }
-    if (changed === 0 && delta < tol) break
   }
   return { frames, optimal }
 }

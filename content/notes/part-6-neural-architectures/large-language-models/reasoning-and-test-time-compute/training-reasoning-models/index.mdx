@@ -89,11 +89,11 @@ probability 0.9 if the policy thinks at least as long as the prompt needs and 0.
 <LengthGrowth />
 
 With the default settings, GRPO with groups of 8 on 16 prompts per step moves the mean thinking length from 529 tokens
-at the start to 2,013 after 50 steps, 4,651 after 100 and 7,872 after 200. Pass@1 rises from 0.17 to 0.83. The policy
-settles on 8,000 tokens rather than 16,000, which would be right a little more often (0.885 against 0.834): once 97% of
+at the start to 2,268 after 50 steps, 4,591 after 100 and 7,947 after 200. Pass@1 rises from 0.17 to 0.83. The policy
+settles on 8,000 tokens rather than 16,000, which would be right a little more often (0.885 against 0.834): once 96% of
 samples choose 8,000, the 16,000-token option is almost never sampled, and an option that is not sampled gets no
 gradient. The grey line shows the share of groups with equal rewards, which carry no signal; it climbs as the policy
-becomes consistent. A penalty of 0.05 per 1,000 tokens first shortens the chains, to 334 tokens by step 50, then lets
+becomes consistent. A penalty of 0.05 per 1,000 tokens first shortens the chains, to 436 tokens by step 50, then lets
 them grow to about 4,000, where the extra accuracy of thinking longer no longer pays for the penalty.
 
 ### The DeepSeek-R1 pipeline

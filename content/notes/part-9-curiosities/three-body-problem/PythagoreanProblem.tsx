@@ -14,10 +14,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { useKeptPlayback, useSettled } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { frameSteps, MASSES, pathSteps, START } from './pythagorean'
 import type { TimedRun } from './pythagorean.stage'
 

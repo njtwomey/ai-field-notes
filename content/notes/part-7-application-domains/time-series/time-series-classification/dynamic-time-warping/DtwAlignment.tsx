@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, heatmap, lines } from 'omai-render/charts'
+import { cartesian, heatmap, lines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { dtw, lbKeogh } from 'omai-engine/signal'
 import { maximumFilter, minimumFilter } from 'omai-engine/signal/image'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, segmentCurve, useHeldRange } from '../../_shared/figure-helpers'
 
 const N = 40
 const INDEX = Array.from({ length: N }, (_, i) => i)
@@ -75,19 +75,17 @@ export function DtwAlignment() {
 
   // Alignment: draw b shifted down by 3 and join the points the path matches.
   const shift = 3
-  const pairRange = useHeldRange(fitRange([...res.a, ...res.b.map((v) => v - shift)]))
-  const envelopeRange = useHeldRange(fitRange([...res.a, ...res.upper, ...res.lower]))
+  const pairRange = useHeldRange(fitRange([...res.a, ...res.b.map((v) => v - shift)], [0, 1], 0.04))
+  const envelopeRange = useHeldRange(fitRange([...res.a, ...res.upper, ...res.lower], [0, 1], 0.04))
   const buildPair = useCallback(
     (fig: Figure) => {
-      const links = segmentCurve(
-        res.path
-          .filter((_, k) => k % 2 === 0)
-          .map(([i, j]) => ({ from: [i, res.a[i]] as const, to: [j, res.b[j] - shift] as const })),
-      )
+      const links = res.path
+        .filter((_, k) => k % 2 === 0)
+        .map(([i, j]) => ({ from: [i, res.a[i]] as const, to: [j, res.b[j] - shift] as const }))
       return cartesian(
         [
+          segments(links, { colour: t.muted, width: 1 }),
           lines([
-            { ...links, colour: t.muted, width: 1 },
             { name: 'a', x: INDEX, y: res.a, colour: t.tab0 },
             { name: 'b (shifted down)', x: INDEX, y: res.b.map((v) => v - shift), colour: t.tab1 },
           ]),

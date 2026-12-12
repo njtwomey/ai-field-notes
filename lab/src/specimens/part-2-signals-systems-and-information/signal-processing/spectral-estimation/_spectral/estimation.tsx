@@ -22,9 +22,10 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
+import { useCallback, useMemo, useState } from 'react'
 import {
   type ArFit,
   band as confidenceBand,
@@ -177,16 +178,6 @@ function estimatorOf(s: Settings): Estimator {
     case 'music':
       return { key: 'music', sinusoids: s.sinusoids, order: s.mOrder }
   }
-}
-
-/** A value that follows another after it has stopped changing for `ms`. */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** Keep the last finished value while a new one runs. */

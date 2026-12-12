@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, points, columns, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -13,7 +13,6 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins, segmentCurve, type Segment } from '../../../_shared/axis-helpers'
 import {
   type CellKind,
   inputSensitivity,
@@ -68,7 +67,7 @@ export function ContextWindow() {
       const inside = graph.edges.filter((e) => cone.has(e.from) && cone.has(e.to))
       const outside = graph.edges.filter((e) => !(cone.has(e.from) && cone.has(e.to)))
       const curve = (edges: typeof graph.edges) =>
-        segmentCurve(edges.map((e) => segment(e.from, e.to)).filter((g): g is Segment => g !== undefined))
+        edges.map((e) => segment(e.from, e.to)).filter((g): g is Segment => g !== undefined)
       const faint = curve(outside)
       const ink = curve(inside)
       const group = (kind: string, inCone: boolean) =>
@@ -103,10 +102,8 @@ export function ContextWindow() {
       ]
       return cartesian(
         [
-          lines([
-            { x: faint.x, y: faint.y, colour: t.muted, width: 1, opacity: 0.6 },
-            { x: ink.x, y: ink.y, colour: t.fg, width: 2 },
-          ]),
+          segments(faint, { colour: t.muted, width: 1, opacity: 0.6 }),
+          segments(ink, { colour: t.fg, width: 2 }),
           points([
             ...marks,
             ...(outputs.length
@@ -138,7 +135,11 @@ export function ContextWindow() {
   const buildSensitivity = useCallback(
     (fig: Figure) =>
       cartesian(
-        [histogram(stepAxis, { ...barBins(stepAxis, sensitivity), colour: t.tab2, name: 'input sensitivity' })],
+        [
+          columns([
+            { x: stepAxis, height: sensitivity, width: 0.8, colour: t.tab2, name: 'input sensitivity', opacity: 0.75 },
+          ]),
+        ],
         {
           figure: fig,
           legend: false,

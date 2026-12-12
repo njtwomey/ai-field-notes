@@ -1,7 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, referenceLines } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { defineEstimator, makeScorer, requireVerb, rowsOf, type LearnData } from 'omai-engine/learn'
 import { crossValidate, kFold, splitIndices, stratifiedKFold } from 'omai-engine/learn/model-selection'
 import { linearModel } from 'omai-engine/linear'
@@ -9,7 +18,7 @@ import { recallScore, zeroOneLoss } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { std } from 'omai-engine/stats'
 import { fromStorage, toFlat, type TensorLike } from 'omai-engine/tensor'
-import { fmt, useHeldRange, useSettled } from '../_shared/figure'
+import { fmt } from '../_shared/figure'
 import { FoldGrid } from '../_shared/FoldGrid'
 import { twoGaussians, type TwoClasses } from '../_shared/problems'
 

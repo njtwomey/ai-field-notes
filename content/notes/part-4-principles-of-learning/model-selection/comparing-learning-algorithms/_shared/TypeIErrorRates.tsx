@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines, referenceLines } from 'omai-render/charts'
+import { cartesian, columns, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useJob, useTokens, type JobStage } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -102,16 +102,16 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
         set.length === 0
           ? []
           : [
-              histogram(
-                set.map((test) => position(test.key)),
+              columns([
                 {
-                  bins: set.flatMap((test) => [position(test.key) - BAR, position(test.key) + BAR]),
-                  weights: set.map((test) => test.rate),
+                  x: set.map((test) => position(test.key)),
+                  height: set.map((test) => test.rate),
+                  width: 2 * BAR,
                   name,
                   colour,
                   opacity,
                 },
-              ),
+              ]),
             ]
       return cartesian(
         [

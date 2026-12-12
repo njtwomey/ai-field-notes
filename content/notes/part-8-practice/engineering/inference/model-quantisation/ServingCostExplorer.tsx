@@ -1,9 +1,17 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { bars, fitRange, useHeldRange } from '../../../_shared/figure-helpers'
+import { zeroRange } from '../../../_shared/figure-helpers'
 import { decodeThroughput, servingMemory } from '../_shared/serving-cost'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '—')
@@ -59,15 +67,33 @@ export function ServingCostExplorer() {
   const weightsGb = rows.map((r) => r.mem.weights / 1e9)
   const cacheGb = rows.map((r) => r.mem.kvCache / 1e9)
   const speeds = rows.map((r) => r.speed.tokensPerSecond)
-  const memRange = useHeldRange(fitRange([...weightsGb, ...cacheGb, memoryGb], { zero: true }))
-  const speedRange = useHeldRange(fitRange(speeds, { zero: true }))
+  const memRange = useHeldRange(zeroRange([...weightsGb, ...cacheGb, memoryGb]))
+  const speedRange = useHeldRange(zeroRange(speeds))
 
   const buildMemory = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ name: 'model weights', x: INDEX.map((i) => i - 0.2), y: weightsGb, width: 0.38, colour: t.tab0 }),
-          ...bars({ name: 'KV cache', x: INDEX.map((i) => i + 0.2), y: cacheGb, width: 0.38, colour: t.tab1 }),
+          columns([
+            {
+              name: 'model weights',
+              x: INDEX.map((i) => i - 0.2),
+              height: weightsGb,
+              width: 0.38,
+              colour: t.tab0,
+              opacity: 0.75,
+            },
+          ]),
+          columns([
+            {
+              name: 'KV cache',
+              x: INDEX.map((i) => i + 0.2),
+              height: cacheGb,
+              width: 0.38,
+              colour: t.tab1,
+              opacity: 0.75,
+            },
+          ]),
           lines([
             {
               name: `device memory: ${memoryGb} GB`,
@@ -93,7 +119,7 @@ export function ServingCostExplorer() {
       const compute = rows.flatMap((r, i) => (r.speed.bound === 'compute' ? [i] : []))
       return cartesian(
         [
-          ...bars({ name: 'tokens / sec', x: INDEX, y: speeds, width: 0.8, colour: t.tab2 }),
+          columns([{ name: 'tokens / sec', x: INDEX, height: speeds, width: 0.8, colour: t.tab2, opacity: 0.75 }]),
           ...(compute.length > 0
             ? [
                 points([

@@ -3,7 +3,8 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { CHINCHILLA_REFIT, computeOptimal, inferenceOptimal, lifetimeFlops, powerOfTen } from '../_shared/scaling-laws'
+import { computeOptimal, inferenceOptimal } from 'omai-engine/stats'
+import { CHINCHILLA_REFIT, lifetimeFlops, powerOfTen } from '../_shared/scaling-laws'
 
 const LAW = CHINCHILLA_REFIT
 const LOG_N = Array.from({ length: 161 }, (_, i) => 8 + i / 40)

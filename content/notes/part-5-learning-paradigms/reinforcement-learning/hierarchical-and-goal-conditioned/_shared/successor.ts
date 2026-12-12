@@ -2,13 +2,11 @@
  * The successor representation on the four-rooms layout (omai `FOUR_ROOMS`). The policy is the uniform random walk,
  * and no cell ends it.
  *
- * `successorMatrix` and `successorTd` stand in for omai functions that are missing (OMAI_ENGINE_GAPS.md,
- * hierarchical-and-goal-conditioned-1): the exact M = (I - gamma P)^{-1} by omai `inv`, and the TD(0) estimate of M
- * from one random walk.
+ * The exact M = (I - gamma P)^{-1} is omai's `successorMatrix` of the walk, and the TD(0) estimate of M from one random
+ * walk is omai's `successorTd` on the walk's steps.
  */
-import { inv } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { fromStorage, toFlat } from 'omai-engine/tensor'
+import { successorMatrix as successorOf, successorTd as successorTdOf, tabularMdp } from 'omai-engine/rl'
 import { FOUR_ROOMS } from 'omai-engine/worlds'
 import { gridLayout } from './layout'
 
@@ -40,20 +38,24 @@ export function randomWalkMatrix(): Float64Array {
   return P
 }
 
-/** The successor matrix M = (I - gamma P)^{-1} of a transition matrix (n x n, row-major), as rows. */
-export function successorMatrix(P: Float64Array, n: number, gamma: number): number[][] {
-  const A = new Float64Array(n * n)
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) A[i * n + j] = (i === j ? 1 : 0) - gamma * (P[i * n + j] ?? 0)
-  const flat = toFlat(inv(fromStorage(A, [n, n], 'float64')))
-  return Array.from({ length: n }, (_, i) => flat.slice(i * n, (i + 1) * n))
+/** A transition matrix (n x n, row-major) as a one-action MDP that never ends, so that its policy is that action. */
+function walkMdp(P: Float64Array, n: number) {
+  const rows = Array.from({ length: n }, (_, i) => [Array.from(P.subarray(i * n, (i + 1) * n))])
+  return tabularMdp({ transitions: rows, rewards: rows.map(() => [0]) })
 }
 
-/**
- * TD(0) learning of the successor matrix along one random walk of `steps` moves from a uniformly drawn start: after
- * each move s -> s', the row M(s, .) moves towards e_s + gamma M(s', .) with step size alpha. Seeded by omai keys.
- */
-export function successorTd(P: Float64Array, n: number, gamma: number, steps: number, alpha: number, seed: number) {
-  const M = Array.from({ length: n }, () => new Float64Array(n))
+/** The successor matrix M = (I - gamma P)^{-1} of a transition matrix (n x n, row-major), as rows. */
+export function successorMatrix(P: Float64Array, n: number, gamma: number): number[][] {
+  return successorOf(walkMdp(P, n), new Array<number>(n).fill(0), gamma)
+}
+
+/** One random walk of `steps` moves under P from a uniformly drawn start, as (state, next state) pairs. */
+function* randomWalk(
+  P: Float64Array,
+  n: number,
+  steps: number,
+  seed: number,
+): IterableIterator<readonly [number, number]> {
   const gen = new Generator(keyFromPath(seed, 7))
   const u = gen.uniform([Math.max(1, steps + 1)]).data
   let s = Math.min(n - 1, Math.floor((u[0] ?? 0) * n))
@@ -69,11 +71,15 @@ export function successorTd(P: Float64Array, n: number, gamma: number, steps: nu
         break
       }
     }
-    const row = M[s] as Float64Array
-    const ahead = M[next] as Float64Array
-    for (let j = 0; j < n; j++)
-      row[j] = (row[j] ?? 0) + alpha * ((j === s ? 1 : 0) + gamma * (ahead[j] ?? 0) - (row[j] ?? 0))
+    yield [s, next]
     s = next
   }
-  return M.map((row) => Array.from(row))
+}
+
+/**
+ * TD(0) learning of the successor matrix along one random walk of `steps` moves from a uniformly drawn start: after
+ * each move s -> s', the row M(s, .) moves towards e_s + gamma M(s', .) with step size alpha. Seeded by omai keys.
+ */
+export function successorTd(P: Float64Array, n: number, gamma: number, steps: number, alpha: number, seed: number) {
+  return successorTdOf(randomWalk(P, n, steps, seed), n, { gamma, alpha })
 }

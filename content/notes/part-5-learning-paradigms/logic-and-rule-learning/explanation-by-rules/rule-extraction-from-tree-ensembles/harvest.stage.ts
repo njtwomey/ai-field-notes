@@ -2,23 +2,15 @@
  * Rules from a random forest on two moons, in the stage worker. A random forest (omai `randomForestClassifier`) is
  * fitted to noisy two moons. The conditions of its nodes down to a depth are harvested, measured against the forest's
  * own predictions on the training rows, pruned by inTrees' leave-one-out rule and de-duplicated, then summarised into
- * an ordered rule list for a range of coverage thresholds (`../_shared/ensemble-rules`). Each list is applied with omai
+ * an ordered rule list for a range of coverage thresholds (omai `ensembleRuleList`). Each list is applied with omai
  * `predictCounts` and scored by its fidelity to the forest and its accuracy (omai `fidelity`) on fresh draws.
  */
 import { fidelity } from 'omai-engine/explain'
 import { randomForestClassifier } from 'omai-engine/ensembles'
 import { keyFromPath } from 'omai-engine/random'
-import { argmaxOf, predictCounts } from 'omai-engine/rules'
+import { argmaxOf, ensembleRuleList, harvestConditions, literalsBox, predictCounts } from 'omai-engine/rules'
 import { type Tensor, toFlat } from 'omai-engine/tensor'
-import {
-  conditionKey,
-  harvestConditions,
-  type MeasuredCondition,
-  measureCondition,
-  pruneCondition,
-  summariseConditions,
-} from '../_shared/ensemble-rules'
-import { flatRows, literalsBox, MOONS_X, MOONS_Y, moonRows, predictionGrid, type Rows } from '../_shared/rule-boxes'
+import { flatRows, MOONS_X, MOONS_Y, moonRows, predictionGrid, type Rows } from '../_shared/rule-boxes'
 
 export interface HarvestInput {
   readonly trees: number
@@ -91,26 +83,21 @@ export function harvestForest(input: HarvestInput, progress: (fraction: number) 
   const prob = Array.from({ length: grid.rows.length }, (_, i) => p[2 * i + 1])
   progress(0.3)
 
-  const rows = { data: flatRows(train.x), d: 2 }
-  const harvested = harvestConditions(forest.params.trees, maxLength)
-  const seen = new Set<string>()
-  const pool: MeasuredCondition[] = []
-  for (const literals of harvested) {
-    const pruned = pruneCondition(literals, rows, fTrain, CLASSES, decay)
-    const key = conditionKey(pruned)
-    if (seen.has(key)) continue
-    seen.add(key)
-    const m = measureCondition(pruned, rows, fTrain, CLASSES)
-    if (m.covered > 0) pool.push(m)
-  }
-  progress(0.6)
+  const harvested = harvestConditions(forest.params.trees, maxLength).length
+  let distinct = 0
+  progress(0.4)
 
   const testData = flatRows(test.x)
   const lists: ThresholdList[] = THRESHOLDS.map((threshold, k) => {
-    const list = summariseConditions(pool, rows, fTrain, CLASSES, { minCoverage: threshold })
+    const list = ensembleRuleList(
+      forest.params.trees,
+      { x: train.x },
+      { target: fTrain, maxDepth: maxLength, decay, minCoverage: threshold },
+    )
+    distinct = list.pool.length
     const counts = predictCounts(list.model, testData)
     const pred = Array.from({ length: test.y.length }, (_, i) => CLASSES[argmaxOf(counts.subarray(2 * i, 2 * i + 2))])
-    progress(0.6 + (0.4 * (k + 1)) / THRESHOLDS.length)
+    progress(0.4 + (0.6 * (k + 1)) / THRESHOLDS.length)
     const boxes = list.rules.map((r) => ({
       ...literalsBox(r.literals, 2),
       label: r.label,
@@ -137,8 +124,8 @@ export function harvestForest(input: HarvestInput, progress: (fraction: number) 
     prob,
     forestAccuracy: fidelity(test.y, fTest, 'classification'),
     nodes: forest.params.trees.reduce((a, t) => a + t.left.length, 0),
-    harvested: harvested.length,
-    distinct: pool.length,
+    harvested,
+    distinct,
     lists,
   }
 }

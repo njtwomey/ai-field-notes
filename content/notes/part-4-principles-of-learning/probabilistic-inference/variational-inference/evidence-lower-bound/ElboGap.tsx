@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { normal } from 'omai-engine/dists'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 const LOG_2PI = Math.log(2 * Math.PI)
 const ZS_T = linspace(-4, 4, 321)
@@ -38,7 +46,7 @@ export function ElboGap() {
     }),
     [r.pm, r.pv, state.m, state.s],
   )
-  const yRange = useHeldRange(fitRange([...curves.prior, ...curves.posterior, ...curves.q], 0))
+  const yRange = useHeldRange(zeroRange([...curves.prior, ...curves.posterior, ...curves.q]))
 
   const build = useCallback(
     (fig: Figure) =>

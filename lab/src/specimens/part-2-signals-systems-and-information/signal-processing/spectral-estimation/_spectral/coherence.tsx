@@ -16,9 +16,9 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { coherenceThreshold, coupledPair, crossSpectralDelay } from './spectral-data'
 
 const db = (v: number) => 10 * Math.log10(Math.max(v, 1e-30))

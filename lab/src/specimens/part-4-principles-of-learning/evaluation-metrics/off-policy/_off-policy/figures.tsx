@@ -4,7 +4,7 @@
  * omai-engine/rl. Logs are redrawn from seeded keys, so the spread of each estimator across logs is its sampling
  * distribution. The page computes summaries of estimates only.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, histogram, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -15,6 +15,7 @@ import {
   Select,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -57,16 +58,6 @@ const sdOf = (v: readonly number[]) => {
   return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1))
 }
 
-/** The value once it has stopped changing for `ms` (a heavy sweep recomputes on release, not on every step). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /** A dashed horizontal or vertical reference line with a label at its end. */
 function reference(t: Tok, at: number, axis: 'x' | 'y', span: readonly [number, number], text: string): Layer[] {
   const [a, b] = span
@@ -101,7 +92,7 @@ export function OffPolicySweepSpecimen() {
   const t = useTokens()
   const { values, set } = useParams({ n: 400, logs: 60, modelError: 0.6, modelBias: 0.5, seed: 0, clip: 5 })
   const inputs = useMemo(() => ({ ...values }), [values])
-  const settled = useSettled(inputs)
+  const settled = useSettled(inputs, 250)
   const stale = settled !== inputs
   const sweep = useMemo(() => {
     const { n, logs, modelError, modelBias, seed, clip } = settled
@@ -304,7 +295,7 @@ export function ClippingSpecimen() {
     modelBias: 0.5,
   })
   const inputs = useMemo(() => ({ ...values }), [values])
-  const settled = useSettled(inputs)
+  const settled = useSettled(inputs, 250)
   const stale = settled !== inputs
   const sweep = useMemo(() => {
     const { sharpness, n, logs, seed, method, modelError, modelBias } = settled

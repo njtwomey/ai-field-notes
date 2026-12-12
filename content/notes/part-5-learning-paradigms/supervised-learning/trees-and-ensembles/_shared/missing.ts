@@ -3,6 +3,7 @@
  * root split on a feature with missing values when the missing rows go left, go right or follow a surrogate split, and
  * the binary splits of a categorical feature, by mean-target order and by exhaustive search.
  */
+import { matrixView } from 'omai-engine/learn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 import {
@@ -12,6 +13,7 @@ import {
   searchSplits,
   splitProblem,
   type SplitProblem,
+  surrogateSplits,
   treeData,
 } from 'omai-engine/trees'
 
@@ -53,10 +55,11 @@ export function missingSample(input: MissingInput, part: number): MissingSample 
 }
 
 /**
- * The best surrogate of a primary split `x[primary] <= t` on another feature: the threshold s and direction (x ≤ s or
- * x > s sends left) whose routing agrees most often with the primary split on the rows where both features are
- * present. CART keeps a surrogate only when it agrees more often than sending every row to the primary split's larger
- * side ("go with the majority"); otherwise missing rows go to that side.
+ * The best surrogate of a primary split `x[primary] <= t` on one other feature (omai's `surrogateSplits` on those two
+ * columns): the threshold s and direction (x ≤ s or x > s sends left) whose routing agrees most often with the primary
+ * split on the rows where both features are present. CART keeps a surrogate only when it agrees more often than sending
+ * every row to the primary split's larger side ("go with the majority"); otherwise `agreement` is NaN and missing rows
+ * go to that side.
  */
 export function surrogateSplit(
   x: readonly (readonly number[])[],
@@ -64,26 +67,27 @@ export function surrogateSplit(
   primary: { feature: number; threshold: number },
   feature: number,
 ): { threshold: number; flip: boolean; agreement: number; majority: number; majorityLeft: boolean } {
+  const pair = matrixView(
+    x.map((r) => [r[primary.feature], r[feature]]),
+    'surrogateSplit',
+    { allowNaN: true },
+  )
+  const w = new Float64Array(x.length).fill(1)
+  const found = surrogateSplits(
+    { x: pair, w },
+    rows,
+    { feature: 0, threshold: primary.threshold },
+    { maxSurrogates: 1 },
+  )[0]
   const both = rows.filter((i) => !Number.isNaN(x[i][primary.feature]) && !Number.isNaN(x[i][feature]))
-  const left = both.map((i) => x[i][primary.feature] <= primary.threshold)
-  const nLeft = left.filter(Boolean).length
-  const order = both.map((_, k) => k).sort((a, b) => x[both[a]][feature] - x[both[b]][feature])
-  // Sweep thresholds of the surrogate: after k rows, those k go left; agreement = left-and-primary-left + right-and-primary-right.
-  let best = { threshold: Number.NEGATIVE_INFINITY, flip: false, agreement: -1 }
-  let leftAgree = 0
-  for (let k = 0; k < order.length; k++) {
-    if (left[order[k]]) leftAgree += 1
-    const next = order[k + 1]
-    const v = x[both[order[k]]][feature]
-    if (next !== undefined && x[both[next]][feature] === v) continue
-    const rightAgree = order.length - (k + 1) - (nLeft - leftAgree)
-    const same = (leftAgree + rightAgree) / order.length
-    const threshold = next === undefined ? v : (v + x[both[next]][feature]) / 2
-    if (same > best.agreement) best = { threshold, flip: false, agreement: same }
-    if (1 - same > best.agreement) best = { threshold, flip: true, agreement: 1 - same }
+  const nLeft = both.filter((i) => x[i][primary.feature] <= primary.threshold).length
+  return {
+    threshold: found?.threshold ?? Number.NaN,
+    flip: found?.flip ?? false,
+    agreement: found?.agreement ?? Number.NaN,
+    majority: Math.max(nLeft, both.length - nLeft) / Math.max(1, both.length),
+    majorityLeft: 2 * nLeft >= both.length,
   }
-  const majorityLeft = 2 * nLeft >= both.length
-  return { ...best, majority: Math.max(nLeft, both.length - nLeft) / Math.max(1, both.length), majorityLeft }
 }
 
 export type RootCurves = {

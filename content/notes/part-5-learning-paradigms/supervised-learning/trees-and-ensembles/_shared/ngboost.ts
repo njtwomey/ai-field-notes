@@ -1,16 +1,12 @@
 /**
  * Natural gradient boosting (NGBoost) of a normal distribution's mean and log standard deviation, for the
- * probabilistic-boosting figure, composed from omai: the per-row gradients of the Gaussian negative log-likelihood by
- * omai's autodiff (`gaussianNll`), one omai regression tree (`decisionTreeRegressor`) per parameter per round, and omai's
- * quantile gradient boosting for comparison intervals.
+ * probabilistic-boosting figure: omai's `ngboost` with natural and ordinary gradients, read back round by round, and
+ * omai's quantile gradient boosting for comparison intervals.
  */
-import { grad } from 'omai-engine/autodiff'
 import { normal } from 'omai-engine/dists'
-import { gradientBoostingRegressor } from 'omai-engine/ensembles'
-import { gaussianNll } from 'omai-engine/losses'
+import { gradientBoostingRegressor, ngboost } from 'omai-engine/ensembles'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { exp, item, mul, type Tensor, tensor, toFlat } from 'omai-engine/tensor'
-import { decisionTreeRegressor, treeOutputs } from 'omai-engine/trees'
+import { item, toArray, toFlat } from 'omai-engine/tensor'
 
 /** The input range of the funnel data. */
 export const FUNNEL_RANGE: [number, number] = [0, 5]
@@ -41,23 +37,6 @@ export function meanNll(mu: readonly number[], s: readonly number[], y: readonly
   return total / y.length
 }
 
-/**
- * Per-row gradients of the summed Gaussian negative log-likelihood with respect to each row's mean mu_i and log
- * standard deviation s_i, by omai's autodiff through `gaussianNll` with variance exp(2 s).
- */
-export function nllGradients(
-  mu: readonly number[],
-  s: readonly number[],
-  y: readonly number[],
-): { gMu: number[]; gS: number[] } {
-  const loss = (p: unknown) => {
-    const q = p as { mu: Tensor; s: Tensor }
-    return gaussianNll(q.mu, [...y], exp(mul(q.s, 2)), { reduction: 'sum' })
-  }
-  const g = grad(loss)({ mu: tensor([...mu]), s: tensor([...s]) }) as { mu: Tensor; s: Tensor }
-  return { gMu: Array.from(toFlat(g.mu)), gS: Array.from(toFlat(g.s)) }
-}
-
 export type NgbOptions = {
   rounds: number
   /** Learning rate η. */
@@ -84,11 +63,11 @@ export type NgbFit = {
 }
 
 /**
- * Stand-in for a missing engine function (`ngboost`, see OMAI_ENGINE_GAPS.md): NGBoost with a normal distribution in
- * (mu, log σ) and the log score. Start every row at the marginal fit (the mean of y and the log of its standard
- * deviation); each round, take every row's gradient of the negative log-likelihood, precondition it by the inverse
- * Fisher information when `natural`, fit one depth-limited regression tree per parameter to it, choose one scale ρ by
- * halving from 1 until the training loss falls, and step θ_i ← θ_i − η ρ f(x_i).
+ * NGBoost with a normal distribution in (mu, log σ) and the log score (omai's `ngboost`, natural or ordinary gradient):
+ * every row starts at the marginal fit (the mean of y and the log of its standard deviation); each round fits one
+ * depth-limited regression tree per parameter to every row's gradient (preconditioned by the inverse Fisher information
+ * when `natural`), chooses one scale ρ by halving from 1 until the training loss falls, and steps θ_i ← θ_i − η ρ f(x_i).
+ * The parameters are read back after every round on the grid, the training rows and the test rows.
  */
 export function ngboostNormal(
   train: Rows,
@@ -96,69 +75,34 @@ export function ngboostNormal(
   opts: NgbOptions,
   progress: (f: number) => void = () => {},
 ): NgbFit {
-  const n = train.y.length
   const rows = train.x.map((v) => [v])
-  const testRows = test.x.map((v) => [v])
-  const gridRows = NGB_GRID.map((v) => [v])
-  const ybar = train.y.reduce((a, v) => a + v, 0) / n
-  const s0 = 0.5 * Math.log(train.y.reduce((a, v) => a + (v - ybar) ** 2, 0) / n)
-  let mu = new Array<number>(n).fill(ybar)
-  let s = new Array<number>(n).fill(s0)
-  let tMu = new Array<number>(test.y.length).fill(ybar)
-  let tS = new Array<number>(test.y.length).fill(s0)
-  let gMuGrid = NGB_GRID.map(() => ybar)
-  let gSGrid = NGB_GRID.map(() => s0)
-  const out: NgbFit = {
-    mu: [gMuGrid],
-    s: [gSGrid],
-    rho: [],
-    trainNll: [meanNll(mu, s, train.y)],
-    testNll: [meanNll(tMu, tS, test.y)],
-    testMu: [],
-    testS: [],
+  const model = ngboost({
+    dist: 'normal',
+    natural: opts.natural,
+    nEstimators: opts.rounds,
+    learningRate: opts.eta,
+    base: { maxDepth: opts.maxDepth, minSamplesLeaf: opts.minSamplesLeaf },
+  }).fit({ x: rows, y: train.y }, { key: keyFromPath(opts.seed, 60, opts.natural ? 1 : 0) })
+  progress(0.8)
+  const [mu0, s0] = model.params.init
+  /** Per round, from round 0 (the marginal fit): each row's mean and log standard deviation. */
+  const staged = (x: readonly number[]) => {
+    const at = model.staged(x.map((v) => [v])).map((t) => toArray(t) as number[][])
+    const column = (j: number, start: number) => [x.map(() => start), ...at.map((table) => table.map((r) => r[j]))]
+    return { mu: column(0, mu0), s: column(1, s0) }
   }
-  const tree = { maxDepth: opts.maxDepth, minSamplesLeaf: opts.minSamplesLeaf }
-  for (let m = 0; m < opts.rounds; m++) {
-    const { gMu, gS } = nllGradients(mu, s, train.y)
-    // Fisher information of N(mu, σ²) in (mu, log σ) is diag(1/σ², 2): the natural gradient is (σ² g_mu, g_s / 2).
-    const dMu = opts.natural ? gMu.map((v, i) => v * Math.exp(2 * s[i])) : gMu
-    const dS = opts.natural ? gS.map((v) => v / 2) : gS
-    const fitMu = decisionTreeRegressor(tree).fit({ x: rows, y: dMu }, { key: keyFromPath(opts.seed, 60, m, 0) }).params
-    const fitS = decisionTreeRegressor(tree).fit({ x: rows, y: dS }, { key: keyFromPath(opts.seed, 60, m, 1) }).params
-    const fMu = toFlat(treeOutputs(fitMu, rows))
-    const fS = toFlat(treeOutputs(fitS, rows))
-    const before = meanNll(mu, s, train.y)
-    let rho = 1
-    for (let k = 0; k < 40; k++) {
-      const after = meanNll(
-        mu.map((v, i) => v - rho * fMu[i]),
-        s.map((v, i) => v - rho * fS[i]),
-        train.y,
-      )
-      if (Number.isFinite(after) && after < before) break
-      rho /= 2
-    }
-    const step = opts.eta * rho
-    mu = mu.map((v, i) => v - step * fMu[i])
-    s = s.map((v, i) => v - step * fS[i])
-    const oMu = toFlat(treeOutputs(fitMu, testRows))
-    const oS = toFlat(treeOutputs(fitS, testRows))
-    tMu = tMu.map((v, i) => v - step * oMu[i])
-    tS = tS.map((v, i) => v - step * oS[i])
-    const qMu = toFlat(treeOutputs(fitMu, gridRows))
-    const qS = toFlat(treeOutputs(fitS, gridRows))
-    gMuGrid = gMuGrid.map((v, j) => v - step * qMu[j])
-    gSGrid = gSGrid.map((v, j) => v - step * qS[j])
-    out.mu.push(gMuGrid)
-    out.s.push(gSGrid)
-    out.rho.push(rho)
-    out.trainNll.push(meanNll(mu, s, train.y))
-    out.testNll.push(meanNll(tMu, tS, test.y))
-    if (m % 10 === 0) progress(m / opts.rounds)
+  const grid = staged(NGB_GRID)
+  const fit = staged(train.x)
+  const held = staged(test.x)
+  return {
+    mu: grid.mu,
+    s: grid.s,
+    rho: [...model.scalings],
+    trainNll: fit.mu.map((m, k) => meanNll(m, fit.s[k], train.y)),
+    testNll: held.mu.map((m, k) => meanNll(m, held.s[k], test.y)),
+    testMu: held.mu[held.mu.length - 1],
+    testS: held.s[held.s.length - 1],
   }
-  out.testMu = tMu
-  out.testS = tS
-  return out
 }
 
 /** z with P(Z ≤ z) = 0.95 for a standard normal Z, from omai's normal quantile function. */

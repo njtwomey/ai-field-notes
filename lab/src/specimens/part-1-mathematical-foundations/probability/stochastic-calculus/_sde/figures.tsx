@@ -34,6 +34,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -378,16 +379,6 @@ const STEPS = [0.2, 0.1, 0.05, 0.025, 0.0125]
 const COUNTS = STEPS.map((h) => Math.round(1 / h))
 const FINEST = Math.max(...COUNTS)
 const PATHS = 3000
-
-/** Debounce a value so a heavy study reruns once a field settles, not on every keystroke or drag. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 type Study = { value: SdeMethod; label: string; colour: string; strong: number[]; weak: number[]; order: number }
 

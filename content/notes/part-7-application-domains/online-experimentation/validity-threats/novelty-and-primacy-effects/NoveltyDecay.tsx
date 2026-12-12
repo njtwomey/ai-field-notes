@@ -1,9 +1,17 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
+import { fitRange } from 'omai-render/figure'
 
 const MAX_DAYS = 56
 
@@ -34,7 +42,7 @@ export function NoveltyDecay() {
 
   const estimate = averageEffect(t0, tInf, lambda, days)
 
-  const yRange = useHeldRange(fitRange([...curves.effect, ...curves.estimate, tInf]))
+  const yRange = useHeldRange(fitRange([...curves.effect, ...curves.estimate, tInf], [0, 1], 0.04))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(

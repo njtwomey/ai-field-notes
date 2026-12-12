@@ -1,85 +1,56 @@
 /**
- * Bayesian logistic regression by the Laplace approximation, composed from engine calls. It stands in for a missing
- * engine estimator (OMAI_ENGINE_GAPS.md, section classification-1, `bayesianLogistic`).
- *
- * The prior is w ~ N(0, v I) on every weight, the bias included: each row gains a leading 1. The mode is the engine's
- * L2-penalised binomial GLM (`linearModel`), the precision is the autodiff Hessian of the negative log posterior at
- * the mode, and the predictive averages the logistic function over the Gaussian latent score, either by MacKay's
- * probit approximation or by Monte Carlo over posterior weight draws.
+ * Bayesian logistic regression by the Laplace approximation, for the figure of the Bayesian logistic regression note:
+ * omai's `bayesianLogistic` with the prior w ~ N(0, v I) on every weight, the bias included. The helpers read its
+ * posterior with the bias first, [b, w₁, w₂, …], the order the figure draws boundary lines in.
  */
-import { hessian } from 'omai-engine/autodiff'
-import { multivariateNormal } from 'omai-engine/dists'
-import { linearModel } from 'omai-engine/linear'
-import { binaryCrossEntropyWithLogits } from 'omai-engine/losses'
-import { inv } from 'omai-engine/numerics/linalg'
-import { expit } from 'omai-engine/numerics/special'
+import { bayesianLogistic, type BayesianLogisticParams, type BayesianLogisticVerbs } from 'omai-engine/linear'
 import type { Key } from 'omai-engine/random'
-import { add, matmul, mean, mul, sum, tensor, toArray, toFlat, transpose, type Value } from 'omai-engine/tensor'
+import { toArray, toFlat } from 'omai-engine/tensor'
 
 export type Rows = number[][]
 
-/** The Laplace posterior N(mean, covariance) over the weights (bias first). */
+/** The fitted Laplace posterior, and its mean with the bias first. */
 export type LaplacePosterior = {
-  mean: number[]
-  covariance: number[][]
-  /** The negative log posterior's Hessian at the mode: Xᵀ S X + I / v. */
-  precision: number[][]
+  readonly model: BayesianLogisticVerbs
+  readonly params: BayesianLogisticParams
+  /** The posterior mean (the mode), [b, w₁, w₂, …]. */
+  readonly mean: number[]
 }
 
-/** Rows with a leading constant 1, whose weight is the bias. */
-export const withOne = (x: Rows): Rows => x.map((r) => [1, ...r])
+/** The engine's weight order [w₁, …, w_d, b] rearranged to [b, w₁, …, w_d]. */
+const biasFirst = (w: readonly number[]): number[] => [w[w.length - 1], ...w.slice(0, -1)]
 
 /**
- * The Laplace approximation to the posterior of logistic regression with prior N(0, v I).
+ * The Laplace approximation to the posterior of logistic regression with prior N(0, v I) on the bias and every weight.
  *
  * @param x - Feature rows (no constant column).
  * @param y - Labels in {0, 1}.
- * @param priorVariance - v, the prior variance of every weight.
+ * @param priorVariance - v, the prior variance of every weight and of the bias.
  */
 export function laplaceLogistic(x: Rows, y: number[], priorVariance: number): LaplacePosterior {
-  const rows = withOne(x)
-  const n = rows.length
-  // The engine's objective is the mean log loss + (alpha / 2) |w|², so alpha = 1 / (n v) gives the summed log loss
-  // + |w|² / (2 v), the negative log posterior.
-  const fit = linearModel({ family: 'binomial', alpha: 1 / (n * priorVariance), fitIntercept: false }).fit({
-    x: rows,
-    y,
-  })
-  const mode = fit.params.coef
-  const X = tensor(rows)
-  const Y = tensor(y)
-  const negLogPosterior = (w: Value): Value =>
-    add(binaryCrossEntropyWithLogits(matmul(X, w), Y, { reduction: 'sum' }), mul(0.5 / priorVariance, sum(mul(w, w))))
-  const precision = toArray(hessian(negLogPosterior)(mode)) as Rows
-  return { mean: mode, covariance: toArray(inv(precision)) as Rows, precision }
+  const fitted = bayesianLogistic({ priorVariance, interceptPriorVariance: priorVariance }).fit({ x, y })
+  return { model: fitted, params: fitted.params, mean: biasFirst(fitted.params.mean) }
 }
 
 /** The mean and variance of the latent score a = wᵀx̃ under the posterior, at each row (no constant column). */
 export function latentMoments(post: LaplacePosterior, x: Rows): { mean: number[]; variance: number[] } {
-  const X = tensor(withOne(x))
-  const mu = toFlat(matmul(X, tensor(post.mean)))
-  // Row-wise x̃ᵀ Σ x̃: (X Σ) ⊙ X summed along each row.
-  const variance = toFlat(sum(mul(matmul(X, tensor(post.covariance)), X), 1))
-  return { mean: mu, variance }
+  const m = post.model.latentMoments(x)
+  return { mean: Array.from(toFlat(m.mean)), variance: Array.from(toFlat(m.variance)) }
 }
 
-/** The plug-in probability σ(μ) of the mode. */
-export const pluginProbability = (mu: number[]): number[] => toFlat(expit(mu))
-
-/** MacKay's moderated output σ(κ μ), κ = (1 + π s² / 8)^(−1/2): the probit approximation to E[σ(a)], a ~ N(μ, s²). */
-export function moderatedProbability(mu: number[], variance: number[]): number[] {
-  return toFlat(expit(mu.map((m, i) => m / Math.sqrt(1 + (Math.PI * variance[i]) / 8))))
+/** The probability of class 1 at each row: the plug-in σ(μ) of the mode, MacKay's σ(κμ), or a Monte Carlo average. */
+export function predictive(
+  post: LaplacePosterior,
+  x: Rows,
+  method: 'plugin' | 'probit' | 'monteCarlo',
+  draws?: { readonly key: Key; readonly count: number },
+): number[] {
+  const p = toArray(post.model.predictProba(x, { method, draws: draws?.count, key: draws?.key })) as Rows
+  return p.map((row) => row[1])
 }
 
 /** `count` weight vectors drawn from the Laplace posterior, as rows [bias, w₁, w₂, …]. */
 export function posteriorDraws(post: LaplacePosterior, key: Key, count: number): Rows {
   if (count === 0) return []
-  return toArray(multivariateNormal(post.mean, { covariance: post.covariance }).sample(key, [count])) as Rows
-}
-
-/** The Monte Carlo predictive (1/S) Σ_s σ(w_sᵀx̃) at each row, from weight draws. */
-export function monteCarloProbability(draws: Rows, x: Rows): number[] {
-  if (draws.length === 0) return x.map(() => Number.NaN)
-  const scores = matmul(tensor(withOne(x)), transpose(tensor(draws)))
-  return toFlat(mean(expit(scores), 1))
+  return (toArray(post.model.sample(key, count)) as Rows).map(biasFirst)
 }

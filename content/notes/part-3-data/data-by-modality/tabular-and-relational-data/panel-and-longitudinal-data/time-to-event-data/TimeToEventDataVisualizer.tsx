@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -16,16 +16,6 @@ const MODES: { value: Mode; label: string }[] = [
   },
   { value: 'competing_risks', label: 'Competing Risks: Cumulative Incidence vs Kaplan-Meier Bias' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function TimeToEventDataVisualizer() {
   const tk = useTokens()
@@ -202,17 +192,16 @@ export function TimeToEventDataVisualizer() {
         { label: 'Study Cohort', value: results.stat1 },
         { label: 'Censoring Metric', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'kaplan_meier_censoring'
               ? '60-Mo Survival'
               : visualizerMode === 'landmarking_dynamics'
                 ? 'Active Units'
                 : 'Primary Incidence',
-            visualizerMode === 'competing_risks' ? tk.tab7 : tk.tab0,
-          ),
+          colour: visualizerMode === 'competing_risks' ? tk.tab7 : tk.tab0,
           value: results.stat3,
         },
-        { label: dotted('Methodological Directive', tk.tab3), value: results.warning },
+        { label: 'Methodological Directive', colour: tk.tab3, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

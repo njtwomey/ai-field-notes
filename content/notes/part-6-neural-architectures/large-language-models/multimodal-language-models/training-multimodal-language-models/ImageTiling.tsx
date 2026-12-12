@@ -14,7 +14,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { tileGrid } from '../_shared/multimodal-tokens'
+import { anyResolutionGrid } from 'omai-engine/vision'
 
 const MAX_SIDE = 2400
 const LONG = Array.from({ length: 290 }, (_, i) => 112 + 8 * i)
@@ -35,16 +35,14 @@ export function ImageTiling() {
   })
   const grid = useMemo(
     () =>
-      tileGrid({
-        width: values.width,
-        height: values.height,
+      anyResolutionGrid(values.width, values.height, {
         tile: values.tile,
-        maxTiles: values.maxTiles,
+        maxTiles: Math.max(1, Math.round(values.maxTiles)),
         thumbnail: values.thumbnail,
       }),
     [values.width, values.height, values.tile, values.maxTiles, values.thumbnail],
   )
-  const tokens = grid.images * values.perTile
+  const tokens = grid.views * values.perTile
   const aspect = values.width / values.height
 
   const buildImage = useCallback(
@@ -93,8 +91,11 @@ export function ImageTiling() {
         const w = aspect >= 1 ? s : s * aspect
         const h = aspect >= 1 ? s / aspect : s
         return (
-          tileGrid({ width: w, height: h, tile: values.tile, maxTiles: values.maxTiles, thumbnail: values.thumbnail })
-            .images * values.perTile
+          anyResolutionGrid(w, h, {
+            tile: values.tile,
+            maxTiles: Math.max(1, Math.round(values.maxTiles)),
+            thumbnail: values.thumbnail,
+          }).views * values.perTile
         )
       }),
     [aspect, values.tile, values.maxTiles, values.thumbnail, values.perTile],
@@ -196,7 +197,7 @@ export function ImageTiling() {
       readouts={[
         { label: 'grid (columns × rows)', value: `${grid.cols} × ${grid.rows}` },
         { label: 'resized to', value: `${grid.resized[0]} × ${grid.resized[1]}` },
-        { label: 'tiles encoded', value: String(grid.images) },
+        { label: 'tiles encoded', value: String(grid.views) },
         { label: 'visual tokens', value: formatNumber(tokens) },
         {
           label: 'one tile instead: downscale',

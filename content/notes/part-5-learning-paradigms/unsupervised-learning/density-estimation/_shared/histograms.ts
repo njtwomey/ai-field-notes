@@ -2,7 +2,7 @@
  * Density histograms for the histogram figure, from the engine's binning: equal-width bins from a chosen origin,
  * equal-count bins with edges at sample quantiles, and the least-squares cross-validation score of a bin width.
  */
-import { histogram as binCounts, quantile } from 'omai-engine/stats'
+import { histogram as binCounts, histogramBinEdges } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
 
 /** A density histogram: bin edges, centres, heights ν_k/(n h_k), and the height at any x. */
@@ -18,7 +18,7 @@ function fromEdges(data: readonly number[], edges: number[]): DensityHistogram {
   const heights = counts.map((c, k) => c / (data.length * (edges[k + 1] - edges[k])))
   const centres = counts.map((_, k) => (edges[k] + edges[k + 1]) / 2)
   const at = (x: number) => {
-    if (x < edges[0] || x >= edges[edges.length - 1]) return 0
+    if (x < edges[0] || x > edges[edges.length - 1]) return 0
     let lo = 0
     let hi = edges.length - 1
     while (hi - lo > 1) {
@@ -48,20 +48,16 @@ export function equalWidthHistogram(
 
 /**
  * Equal-count bins: as many bins as equal-width bins of width h would put over the data's range, with edges at the
- * sample quantiles k/m, so each bin holds about n/m points.
+ * sample quantiles k/m (engine `histogramBinEdges` with `{ quantiles: m }`), so each bin holds about n/m points.
  */
 export function equalCountHistogram(data: readonly number[], h: number): DensityHistogram {
-  const lo = Math.min(...data)
-  const hi = Math.max(...data)
-  const m = Math.max(1, Math.ceil((hi - lo) / h))
-  const levels = Array.from({ length: m + 1 }, (_, k) => k / m)
-  const edges = Array.from(toFlat(quantile([...data], levels))).filter((e, k, all) => k === 0 || e > all[k - 1])
-  edges[edges.length - 1] = hi + 1e-9
-  return fromEdges(data, edges)
+  const m = Math.max(1, Math.ceil((Math.max(...data) - Math.min(...data)) / h))
+  return fromEdges(data, Array.from(toFlat(histogramBinEdges([...data], { bins: { quantiles: m } }))))
 }
 
 /**
- * The least-squares cross-validation score of an equal-width histogram,
+ * The least-squares cross-validation score of an equal-width histogram with bins anchored at `origin` (the engine's
+ * `bins: 'cv'` chooses a bin count over the data's range, with the first edge at the minimum, and returns no score),
  * 2/((n − 1)h) − (n + 1)/((n − 1)h) Σ p̂ₖ², with p̂ₖ the share of the sample in bin k. Lower is better.
  */
 export function histogramCv(data: readonly number[], h: number, origin: number): number {

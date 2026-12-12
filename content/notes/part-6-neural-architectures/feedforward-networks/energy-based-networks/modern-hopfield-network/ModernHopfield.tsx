@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { barBins } from '../../../_shared/axis-helpers'
 import { GLYPH_SIZE, LETTERS, glyph } from '../_shared/glyphs'
 import { PixelImage } from '../_shared/PixelImage'
 import { corrupt, overlap } from '../_shared/spins'
@@ -34,7 +33,13 @@ function Panel({ title, values, note }: { title: string; values: ArrayLike<numbe
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs text-muted-foreground">{title}</span>
-      <PixelImage width={GLYPH_SIZE} height={GLYPH_SIZE} values={values} ariaLabel={title} className="mx-auto w-full max-w-[160px]" />
+      <PixelImage
+        width={GLYPH_SIZE}
+        height={GLYPH_SIZE}
+        values={values}
+        ariaLabel={title}
+        className="mx-auto w-full max-w-[160px]"
+      />
       <span className="text-xs">{note}</span>
     </div>
   )
@@ -94,7 +99,11 @@ export function ModernHopfield() {
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
-        [histogram(positions, { ...barBins(positions, weights), name: 'attention weight', colour: tk.tab0, opacity: 1 })],
+        [
+          columns([
+            { x: positions, height: weights, width: 0.8, name: 'attention weight', colour: tk.tab0, opacity: 1 },
+          ]),
+        ],
         {
           figure: fig,
           legend: false,
@@ -156,7 +165,15 @@ export function ModernHopfield() {
             max={0.4}
             step={0.01}
           />
-          <NumberField label="dense exponent n" value={n} onChange={(v) => set({ n: v })} min={2} max={8} step={1} integer />
+          <NumberField
+            label="dense exponent n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={2}
+            max={8}
+            step={1}
+            integer
+          />
           <NumberField
             label="inverse temperature β"
             value={beta}

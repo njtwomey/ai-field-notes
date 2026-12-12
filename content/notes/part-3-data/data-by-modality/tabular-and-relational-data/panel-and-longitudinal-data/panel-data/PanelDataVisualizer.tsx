@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -13,16 +13,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'attrition_dynamics', label: 'Unbalanced Panels: Non-Random Cohort Attrition & Missingness' },
   { value: 'splitting_paradigms', label: 'Splitting Strategy: Entity Group vs Temporal Cutoff Generalization' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function PanelDataVisualizer() {
   const tk = useTokens()
@@ -201,17 +191,16 @@ export function PanelDataVisualizer() {
         { label: 'Panel Scale', value: results.stat1 },
         { label: 'Longitudinal Metric', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'within_vs_between'
               ? 'Within-Unit Var'
               : visualizerMode === 'attrition_dynamics'
                 ? 'Active Units'
                 : 'Split Integrity',
-            visualizerMode === 'splitting_paradigms' ? tk.tab0 : tk.tab3,
-          ),
+          colour: visualizerMode === 'splitting_paradigms' ? tk.tab0 : tk.tab3,
           value: results.stat3,
         },
-        { label: dotted('Methodological Caution', tk.tab7), value: results.warning },
+        { label: 'Methodological Caution', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

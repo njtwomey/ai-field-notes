@@ -1,10 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { contentStage } from '@/workers/stage'
-import { fitRange, groupedPoints, useHeldRange } from '../../_shared/charts'
+import { groupedPoints } from '../../_shared/charts'
 import { manifold, type DatasetId, type MethodId } from '../../_shared/manifold'
 import { EXPLORER_N, SCORE_K, type ExplorerInput, type ExplorerResult } from './method-explorer.stage'
 

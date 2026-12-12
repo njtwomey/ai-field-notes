@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, points, vectorField } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
@@ -11,6 +11,7 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
@@ -39,14 +40,6 @@ const PRESET_OPTIONS: { value: Preset; label: string }[] = (Object.keys(PRESETS)
 }))
 /** Each item's handle moves only up and down its own column, inside the score range. */
 const ON_COLUMN = ITEMS.map((i) => chain(alongAxis('y', i), inBox([i, i], Y_RANGE)))
-
-/** An axis range that only grows. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * One list of six items with draggable scores. For the chosen loss, arrows show −∂L/∂s on every item (the direction a

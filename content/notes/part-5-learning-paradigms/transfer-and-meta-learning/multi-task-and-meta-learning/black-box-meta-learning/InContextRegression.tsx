@@ -45,7 +45,7 @@ const clamp = (v: number) => Math.min(CEIL, Math.max(FLOOR, v))
  */
 export function InContextRegression() {
   const t = useTokens()
-  const { values, set } = useParams({ layers: 1, sigma: 0.1, steps: 1000, n: 10 })
+  const { values, set } = useParams({ layers: 1, sigma: 0.1, steps: 2000, n: 10 })
   const { layers, sigma, steps, n } = values
 
   const stages = useMemo(
@@ -129,7 +129,7 @@ export function InContextRegression() {
             max={4000}
             step={100}
             integer
-            ladder={[500, 1000, 2000]}
+            ladder={[500, 1000, 2000, 4000]}
           />
         </>
       }

@@ -9,8 +9,7 @@ import {
   type BinsResult,
   exactSplitScan,
   friedmanRows,
-  gradientHistogram,
-  histogramSplitScan,
+  histogramScan,
   squaredLossAtMean,
 } from '../_shared/histogram'
 
@@ -32,7 +31,7 @@ export function HistogramSplits() {
   const scans = useMemo(() => {
     const xs = data.x.map((r) => r[Number(feature)])
     const exact = exactSplitScan(xs, grads.g, grads.h, 0)
-    const hist = histogramSplitScan(gradientHistogram(xs, grads.g, grads.h, bins), 0)
+    const hist = histogramScan(xs, grads.g, grads.h, bins, 0)
     return { exact, hist, be: argmax(exact.gains), bh: argmax(hist.gains) }
   }, [data, grads, feature, bins])
 

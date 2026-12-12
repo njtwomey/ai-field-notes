@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { StudiesInput, Totals } from '../../_shared/knn-bias-variance.stage'
@@ -18,14 +26,6 @@ function useLastResult<R>(result: R | undefined, initial: R): R {
   const [held, setHeld] = useState(initial)
   if (result !== undefined && result !== held) setHeld(result)
   return result ?? held
-}
-
-/** aifn's `hold: 'union'` with a key: the y range only grows while the key stays, and restarts when it changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
 }
 
 /**

@@ -1,11 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { entropy } from 'omai-engine/information'
 import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
-import { barBins } from '../../../../_shared/axis-helpers'
 
 /** Next-token logits at the answer boundary for tokens that are not answer codes; fixed, as a trained model sets them. */
 const OTHERS = [
@@ -64,18 +63,12 @@ export function AnswerScoring() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(codeIdx, {
-            ...barBins(codeIdx, full.slice(0, n), 0.35),
-            name: 'answer codes',
-            colour: t.tab0,
-            opacity: 1,
-          }),
-          histogram(otherIdx, {
-            ...barBins(otherIdx, full.slice(n), 0.35),
-            name: 'other tokens',
-            colour: t.muted,
-            opacity: 1,
-          }),
+          columns([
+            { x: codeIdx, height: full.slice(0, n), width: 0.7, name: 'answer codes', colour: t.tab0, opacity: 1 },
+          ]),
+          columns([
+            { x: otherIdx, height: full.slice(n), width: 0.7, name: 'other tokens', colour: t.muted, opacity: 1 },
+          ]),
         ],
         {
           figure: fig,
@@ -87,14 +80,11 @@ export function AnswerScoring() {
   )
   const buildDecision = useCallback(
     (fig: Figure) =>
-      cartesian(
-        [histogram(codeIdx, { ...barBins(codeIdx, q, 0.35), name: 'decision q', colour: t.tab0, opacity: 1 })],
-        {
-          figure: fig,
-          x: categoryAxis('option code', codes),
-          y: { label: 'decision probability q', limits: [0, 1] },
-        },
-      ),
+      cartesian([columns([{ x: codeIdx, height: q, width: 0.7, name: 'decision q', colour: t.tab0, opacity: 1 }])], {
+        figure: fig,
+        x: categoryAxis('option code', codes),
+        y: { label: 'decision probability q', limits: [0, 1] },
+      }),
     [codeIdx, q, codes, t],
   )
 

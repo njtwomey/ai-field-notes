@@ -1,16 +1,15 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
@@ -25,28 +24,6 @@ const N_TRAIN = 400
 const N_TEST = 1000
 
 const mse = (p: readonly number[], y: readonly number[]) => p.reduce((a, v, i) => a + (v - y[i]) ** 2, 0) / y.length
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** A y range that only grows (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Palette slot k of the site's tokens (aifn `slot: k`). */
 const slotColour = (t: Tokens, k: number): string =>
@@ -208,6 +185,45 @@ export function RuleFitPath() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'terms kept',
+          value: `${fit.nonzero[t]} (${ruleCount} rules)`,
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        {
+          label: 'held-out MSE, training MSE',
+          value: `${formatNumber(test[t])}, ${formatNumber(train[t])}`,
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        {
+          label: 'smallest held-out MSE on the path',
+          value: `${formatNumber(test[best])} with ${fit.nonzero[best]} terms`,
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        {
+          label: 'boosted ensemble, held-out MSE',
+          value: formatNumber(ensembleTest),
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        {
+          label: 'lasso on the linear terms alone',
+          value: formatNumber(linearOnly),
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        {
+          label: 'candidate rules',
+          value: `${candidates} from the trees, ${fit.rules.length} after merging equal coverage`,
+          group: `at α = ${formatNumber(fit.alphas[t])}`,
+        },
+        ...terms
+          .slice(0, 6)
+          .map((r, k) => ({
+            label: `${k + 1}. ${describe(r)}`,
+            value: `${r.kind === 'rule' ? `s = ${r.support.toFixed(2)}, ` : ''}coef ${formatNumber(r.coefficient)}, importance ${formatNumber(r.importance)}`,
+          }))
+          .map((r) => ({ ...r, group: 'most important terms' })),
+      ]}
       width="fill"
       height="auto"
       title="RuleFit: a lasso path over rules from a boosted ensemble"
@@ -266,34 +282,6 @@ export function RuleFitPath() {
           />
           <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildPaths} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `at α = ${formatNumber(fit.alphas[t])}`,
-              items: [
-                { label: 'terms kept', value: `${fit.nonzero[t]} (${ruleCount} rules)` },
-                { label: 'held-out MSE, training MSE', value: `${formatNumber(test[t])}, ${formatNumber(train[t])}` },
-                {
-                  label: 'smallest held-out MSE on the path',
-                  value: `${formatNumber(test[best])} with ${fit.nonzero[best]} terms`,
-                },
-                { label: 'boosted ensemble, held-out MSE', value: formatNumber(ensembleTest) },
-                { label: 'lasso on the linear terms alone', value: formatNumber(linearOnly) },
-                {
-                  label: 'candidate rules',
-                  value: `${candidates} from the trees, ${fit.rules.length} after merging equal coverage`,
-                },
-              ],
-            },
-            {
-              title: 'most important terms',
-              items: terms.slice(0, 6).map((r, k) => ({
-                label: `${k + 1}. ${describe(r)}`,
-                value: `${r.kind === 'rule' ? `s = ${r.support.toFixed(2)}, ` : ''}coef ${formatNumber(r.coefficient)}, importance ${formatNumber(r.importance)}`,
-              })),
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

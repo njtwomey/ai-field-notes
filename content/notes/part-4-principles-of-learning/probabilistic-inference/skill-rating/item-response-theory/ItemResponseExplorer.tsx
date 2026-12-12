@@ -10,11 +10,12 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { newton } from 'omai-engine/numerics/roots'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 type Form = '1PL' | '2PL' | '3PL' | '4PL'
 type Item = { a: number; b: number; c: number; d: number }
@@ -190,18 +191,8 @@ export function ItemResponseExplorer() {
     [posts, v.form, tk],
   )
 
-  const infoRange = useHeldRange(
-    fitRange(
-      infoCurves.flatMap((c) => c.y as number[]),
-      0,
-    ),
-  )
-  const postRange = useHeldRange(
-    fitRange(
-      postCurves.flatMap((c) => c.y as number[]),
-      0,
-    ),
-  )
+  const infoRange = useHeldRange(zeroRange(infoCurves.flatMap((c) => c.y as number[])))
+  const postRange = useHeldRange(zeroRange(postCurves.flatMap((c) => c.y as number[])))
 
   const buildIcc = useCallback(
     (fig: Figure) =>

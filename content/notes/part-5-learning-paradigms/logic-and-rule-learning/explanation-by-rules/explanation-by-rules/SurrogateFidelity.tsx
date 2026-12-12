@@ -1,5 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, contours, type Curve, heatmap, type Layer, lines, type PointSet, points } from 'omai-render/charts'
+import {
+  cartesian,
+  contours,
+  type Curve,
+  heatmap,
+  type Layer,
+  lines,
+  type PointSet,
+  points,
+  segments,
+} from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -12,8 +22,8 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { nearestIndex, ReadoutGroups, useLastResult } from '../_shared/figure-helpers'
-import { asGrid, boxSegments, boxText, MOONS_X, MOONS_Y, segmentCurve } from '../_shared/rule-boxes'
+import { nearestIndex, useLastResult } from '../_shared/figure-helpers'
+import { asGrid, boxSegments, boxText, MOONS_X, MOONS_Y } from '../_shared/rule-boxes'
 import type { SurrogateInput, SurrogateResult } from './surrogate.stage'
 
 const fmt = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? formatNumber(v, { digits: 3 }) : '—')
@@ -97,18 +107,11 @@ export function SurrogateFidelity() {
       }
       if (sets.length > 0) layers.push(points(sets))
       if (size) {
-        const curves: Curve[] = []
         for (const c of [0, 1]) {
           const segs = size.boxes.filter((b) => b.label === c).flatMap((b) => boxSegments(b, MOONS_X, MOONS_Y))
           if (segs.length > 0)
-            curves.push({
-              name: `rules for class ${c}`,
-              ...segmentCurve(segs),
-              colour: c === 1 ? t.tab1 : t.tab0,
-              width: 1.5,
-            })
+            layers.push(segments(segs, { name: `rules for class ${c}`, colour: c === 1 ? t.tab1 : t.tab0, width: 1.5 }))
         }
-        if (curves.length > 0) layers.push(lines(curves))
       }
       return cartesian(layers, {
         figure: fig,
@@ -169,6 +172,44 @@ export function SurrogateFidelity() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'fidelity to the network',
+          value: fmt(size?.fidelity),
+          group: size ? `surrogate tree with ${size.leaves} rules` : 'surrogate tree',
+        },
+        {
+          label: 'accuracy',
+          value: fmt(size?.accuracy),
+          group: size ? `surrogate tree with ${size.leaves} rules` : 'surrogate tree',
+        },
+        {
+          label: 'accuracy of the network',
+          value: fmt(result?.netAccuracy),
+          group: size ? `surrogate tree with ${size.leaves} rules` : 'surrogate tree',
+        },
+        {
+          label: 'held-out points where they disagree',
+          value: size ? `${size.disagree.length} of 2000` : '—',
+          group: size ? `surrogate tree with ${size.leaves} rules` : 'surrogate tree',
+        },
+        ...topRules
+          .slice(0, 5)
+          .map((b) => ({
+            label: `if ${boxText(b)}`,
+            value: `class ${b.label}, covers ${Math.round(100 * b.cover)}%`,
+          }))
+          .map((r) => ({ ...r, group: 'largest rules of the tree' })),
+        ...(ripper ? ripper.text : [])
+          .slice(0, 8)
+          .map((line, i) => ({ label: `${i + 1}`, value: line }))
+          .map((r) => ({
+            ...r,
+            group: ripper
+              ? `RIPPER list: ${ripper.rules} rules, ${ripper.conditions} conditions, fidelity ${fmt(ripper.fidelity)}`
+              : 'RIPPER list',
+          })),
+      ]}
       width="fill"
       height="auto"
       title="Global surrogate rules for a network"
@@ -246,32 +287,6 @@ export function SurrogateFidelity() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: size ? `surrogate tree with ${size.leaves} rules` : 'surrogate tree',
-              items: [
-                { label: 'fidelity to the network', value: fmt(size?.fidelity) },
-                { label: 'accuracy', value: fmt(size?.accuracy) },
-                { label: 'accuracy of the network', value: fmt(result?.netAccuracy) },
-                { label: 'held-out points where they disagree', value: size ? `${size.disagree.length} of 2000` : '—' },
-              ],
-            },
-            {
-              title: 'largest rules of the tree',
-              items: topRules.slice(0, 5).map((b) => ({
-                label: `if ${boxText(b)}`,
-                value: `class ${b.label}, covers ${Math.round(100 * b.cover)}%`,
-              })),
-            },
-            {
-              title: ripper
-                ? `RIPPER list: ${ripper.rules} rules, ${ripper.conditions} conditions, fidelity ${fmt(ripper.fidelity)}`
-                : 'RIPPER list',
-              items: (ripper ? ripper.text : []).slice(0, 8).map((line, i) => ({ label: `${i + 1}`, value: line })),
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

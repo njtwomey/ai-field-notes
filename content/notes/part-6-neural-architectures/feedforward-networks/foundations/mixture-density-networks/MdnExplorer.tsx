@@ -13,6 +13,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -30,15 +31,6 @@ const XS = grid(...X_RANGE, G)
 const TS = grid(...T_RANGE, G)
 const BRANCH_T = grid(0, 1, 201)
 const BRANCHES = { x: BRANCH_T.map(forward), y: BRANCH_T }
-
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 function useLastResult<R>(result: R | undefined): R | undefined {
   const [held, setHeld] = useState<R | undefined>(result)
@@ -58,7 +50,7 @@ export function MdnExplorer() {
   const { components, width, steps, noise, probeX } = values
 
   const latest = useMemo<MdnRunInput>(() => ({ noise, components, width, steps }), [noise, components, width, steps])
-  const settled = useSettled(latest)
+  const settled = useSettled(latest, 250)
   const stages = useMemo(
     () => [
       contentStage<undefined, MdnRun>({

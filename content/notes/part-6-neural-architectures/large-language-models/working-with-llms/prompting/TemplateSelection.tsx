@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { optimismCurve, templateStudy } from '../_shared/template-selection'
 
 /** Numbers of templates for the curve. */
@@ -30,12 +29,16 @@ export function TemplateSelection() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(ids, {
-            ...barBins(ids, [...study.dev], 0.35),
-            name: 'development accuracy (one draw)',
-            colour: t.tab0,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: ids,
+              height: [...study.dev],
+              width: 0.7,
+              name: 'development accuracy (one draw)',
+              colour: t.tab0,
+              opacity: 1,
+            },
+          ]),
           lines([{ name: 'true accuracy', x: ids, y: [...study.truth], colour: t.fg, width: 2, markers: true }]),
           points([
             {

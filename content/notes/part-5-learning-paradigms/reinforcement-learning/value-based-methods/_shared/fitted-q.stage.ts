@@ -1,7 +1,8 @@
 /**
  * Fitted Q-iteration on cart-pole, in the site's stage worker: a batch of transitions logged by a uniformly random
- * policy (omai `collectDataset`, `randomAgent`, `cartPole`), then K regressions with each of three engine regressors
- * (`extraTreesRegressor`, `decisionTreeRegressor`, a ridge `linearModel` on per-action linear features). After every
+ * policy (omai `collectDataset`, `randomAgent`, `cartPole`), then K regressions (omai `fittedQIterationAlgorithm`,
+ * stepped with `iterate`) with each of three engine regressors (`extraTreesRegressor`, `decisionTreeRegressor`, a ridge
+ * `linearModel` on per-action linear features). After every
  * iteration the greedy policy of Q_k is run on the real environment (`evaluatePolicy`) and the fitted value of the
  * logged start states is recorded.
  */
@@ -10,10 +11,10 @@ import { extraTreesRegressor } from 'omai-engine/ensembles'
 import { cartPole } from 'omai-engine/environments'
 import { linearModel } from 'omai-engine/linear'
 import { keyFromPath } from 'omai-engine/random'
-import { behaviourPolicy, evaluatePolicy, make, type Predictor } from 'omai-engine/rl'
+import { behaviourPolicy, evaluatePolicy, fittedQIterationAlgorithm, make, type Predictor } from 'omai-engine/rl'
 import { type Tensor, toArray, type TensorLike } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 import { decisionTreeRegressor } from 'omai-engine/trees'
-import { fittedQIteration, greedyAction } from './fitted-q'
 
 export type FqiRegressor = 'extra-trees' | 'tree' | 'linear'
 
@@ -72,15 +73,18 @@ const asPredictor =
   (inputs) =>
     toArray(predict(inputs.map((r) => [...r]))) as number[]
 
+/** The regressor of one run; the trees of iteration k (counted from 0) are keyed by k. */
 function fitter(regressor: FqiRegressor, input: FqiInput) {
-  return (inputs: readonly (readonly number[])[], targets: readonly number[], k: number): Predictor => {
+  let k = 0
+  return (inputs: readonly (readonly number[])[], targets: readonly number[]): Predictor => {
+    k += 1
     const data = { x: inputs.map((r) => [...r]), y: [...targets] }
     if (regressor === 'linear') {
       const m = linearModel({ family: 'gaussian', alpha: 1e-4, fitIntercept: false }).fit(data, { explain: false })
       return asPredictor(m.predict)
     }
     // No exposition records: nobody reads them, and they cost time at every iteration.
-    const options = { key: keyFromPath(input.seed, 2, k), explain: false }
+    const options = { key: keyFromPath(input.seed, 2, k - 1), explain: false }
     const m =
       regressor === 'extra-trees'
         ? extraTreesRegressor({ nEstimators: input.trees, minSamplesLeaf: input.minLeaf }).fit(data, options)
@@ -105,18 +109,26 @@ export function cartPoleFqi(input: FqiInput, progress: (fraction: number) => voi
     const features = regressor === 'linear' ? linearFeatures : treeFeatures
     const greedyReturn: number[] = []
     const startValue: number[] = []
-    for (const step of fittedQIteration(data, {
+    // tol 0: run all K regressions.
+    const fqi = fittedQIterationAlgorithm(data, {
       nActions: N_ACTIONS,
       features,
       fit: fitter(regressor, input),
       gamma: input.gamma,
-      iterations: input.iterations,
-    })) {
-      const policy = (o: Obs) => greedyAction(step.predict, features, o, N_ACTIONS)
+      tol: 0,
+    })
+    for (const { state } of iterate(fqi, { maxSteps: input.iterations })) {
+      const predict = state.predict
+      if (predict === undefined) continue
+      // The greedy action, the first on ties, from one prediction of both actions.
+      const policy = (o: Obs) => {
+        const [q0 = 0, q1 = 0] = predict([features(o, 0), features(o, 1)])
+        return q1 > q0 ? 1 : 0
+      }
       // The same evaluation key for every regressor and iteration: the policies face the same start states.
       const evaluation = evaluatePolicy(ENV, policy, { episodes: input.evalEpisodes, key: keyFromPath(input.seed, 3) })
       greedyReturn.push(evaluation.meanReturn)
-      const q = step.predict(starts.flatMap((o) => [features(o, 0), features(o, 1)]))
+      const q = predict(starts.flatMap((o) => [features(o, 0), features(o, 1)]))
       let sum = 0
       for (let i = 0; i < starts.length; i++) sum += Math.max(q[2 * i] ?? 0, q[2 * i + 1] ?? 0)
       startValue.push(sum / starts.length)

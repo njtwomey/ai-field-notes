@@ -3,7 +3,7 @@
  * the per-fold test scores of a scaled logistic regression (`crossValidate`), and the optimism of reporting a tuning
  * run's best inner score against nested cross-validation (`gridSearchCV`, `nestedCrossValidation`, in a worker).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { makePipeline } from 'omai-engine/learn'
 import {
   crossValidate,
@@ -32,6 +32,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import type { NestedInput, NestedRun } from './nested-study'
@@ -261,16 +262,6 @@ export function SplitterSpecimen() {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The value, once it has stopped changing for `ms`: the study runs when a control settles. */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /** Keep the last finished value while a new one runs. */
 function useLastResult<R>(result: R | undefined, initial: R): R {
   const [held, setHeld] = useState(initial)
@@ -286,7 +277,7 @@ export function NestedOptimismSpecimen() {
   const { n, features, replicates } = s
   // Every replicate is a nested 5 × 5 grid search: it runs in a worker once the controls settle.
   const inputs = useMemo<NestedInput>(() => ({ n, features, replicates }), [n, features, replicates])
-  const at = useSettled(inputs)
+  const at = useSettled(inputs, 300)
   const stages = useMemo(
     () => [
       workerStage<unknown, NestedRun[]>({

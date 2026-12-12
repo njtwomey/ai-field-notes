@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { adjacencyMatrix, graph } from 'omai-engine/graph'
 import { gcnConv } from 'omai-engine/nn'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { matmul, tanh, tensor, toArray, toFlat } from 'omai-engine/tensor'
-import { barBins, fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import {
   bareChart,
   cellEdges,
@@ -153,7 +153,7 @@ export function PermutationEquivariance() {
     (bars: readonly number[], expected: readonly number[], colour: string, title: string, y: object) => (fig: Figure) =>
       cartesian(
         [
-          histogram(INDEX, { ...barBins(INDEX, bars, 0.4), name: 'output at label', colour, opacity: 1 }),
+          columns([{ x: INDEX, height: bars, width: 0.8, name: 'output at label', colour, opacity: 1 }]),
           points([{ name: 'original output, relabelled', x: INDEX, y: expected, colour: t.fg, size: 8 }]),
         ],
         { figure: fig, title, x: { label: 'node label', limits: LABEL_LIMITS, ticks: { interval: 1 } }, y },

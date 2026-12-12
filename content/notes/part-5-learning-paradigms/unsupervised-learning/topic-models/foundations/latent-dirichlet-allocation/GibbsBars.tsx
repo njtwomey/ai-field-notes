@@ -2,9 +2,18 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange, useHeldRange } from '../../../_shared/charts'
+import { fitRange } from 'omai-render/figure'
 import { K, TRUE_TOPICS, V, corpus, distanceToTruth, initialise, logLikelihood, sweep, topicWord } from './gibbs'
 
 const WORDS = Array.from({ length: V }, (_, w) => w + 1)

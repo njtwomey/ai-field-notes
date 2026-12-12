@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, referenceLines } from 'omai-render/charts'
+import { cartesian, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { nextCharacterLosses, showChar } from '../_shared/character-language-model'
 
 const PHRASES = [
@@ -27,7 +26,7 @@ export function NextCharacterLoss() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(xs, { ...barBins(xs, bits, 0.4), name: 'loss of each character', colour: t.tab0, opacity: 1 }),
+          columns([{ x: xs, height: bits, width: 0.8, name: 'loss of each character', colour: t.tab0, opacity: 1 }]),
           referenceLines({ y: [{ value: mean / Math.LN2, label: 'mean' }] }, { colour: t.fg, dash: 'dashed' }),
         ],
         {

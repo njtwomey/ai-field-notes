@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -11,7 +11,6 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { segmentCurve } from '../../_shared/charts'
 import { type Point, twoDensities, umapView } from '../_shared/neighbourhoods'
 
 const X_RANGE: [number, number] = [-4, 6]
@@ -33,14 +32,14 @@ export function FuzzyMembership() {
         y: CIRCLE.map((a) => query[1] + r * Math.sin(a)),
       })
       const nb = view.neighbours
-      const spokes = segmentCurve(nb.map((v) => ({ from: query, to: data.points[v.j] })))
+      const spokes = nb.map((v) => ({ from: query, to: data.points[v.j] }))
       return cartesian(
         [
           lines([
             { name: 'ρ', ...ring(view.rho), colour: tk.fg, width: 1 },
             { name: 'ρ + σ', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
-            { name: 'edges to the k − 1 neighbours', ...spokes, colour: tk.tab2, width: 1 },
           ]),
+          segments(spokes, { name: 'edges to the k − 1 neighbours', colour: tk.tab2, width: 1 }),
           points([
             {
               name: 'dense group',

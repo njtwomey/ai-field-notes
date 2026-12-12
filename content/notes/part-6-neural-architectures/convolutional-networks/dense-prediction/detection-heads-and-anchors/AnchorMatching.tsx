@@ -10,7 +10,7 @@ import {
   matchAnchors,
   type BoxCoords as Box,
 } from 'omai-engine/vision'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, type Layer, points, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   ControlPanel,
@@ -25,7 +25,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { anchorFreeTargets } from '../_shared/detection'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 
 const SIDE = 256
 const STRIDE = 16
@@ -63,24 +62,19 @@ const RULE_OPTIONS: { value: Rule; label: string }[] = [
   { value: 'fcos', label: 'anchor-free: cells inside the box (FCOS)' },
 ]
 
-/** Box outlines (and other segments) as one NaN-broken curve. */
-type Seg = [number, number, number, number]
-const outline = ([x0, y0, x1, y1]: Box): Seg[] => [
-  [x0, y0, x1, y0],
-  [x1, y0, x1, y1],
-  [x1, y1, x0, y1],
-  [x0, y1, x0, y0],
+/** The segment from (x0, y0) to (x1, y1). */
+const seg = (x0: number, y0: number, x1: number, y1: number): Segment => ({ from: [x0, y0], to: [x1, y1] })
+/** The four edges of a box. */
+const outline = ([x0, y0, x1, y1]: Box): Segment[] => [
+  seg(x0, y0, x1, y0),
+  seg(x1, y0, x1, y1),
+  seg(x1, y1, x0, y1),
+  seg(x0, y1, x0, y0),
 ]
-const segmentCurve = (segs: readonly Seg[]) => ({
-  x: segs.flatMap(([x0, , x1]) => [x0, x1, Number.NaN]),
-  y: segs.flatMap(([, y0, , y1]) => [y0, y1, Number.NaN]),
-})
-const CELL_EDGES = segmentCurve(
-  Array.from({ length: CELLS + 1 }, (_, i): Seg[] => [
-    [i * STRIDE, 0, i * STRIDE, SIDE],
-    [0, i * STRIDE, SIDE, i * STRIDE],
-  ]).flat(),
-)
+const CELL_EDGES = Array.from({ length: CELLS + 1 }, (_, i): Segment[] => [
+  seg(i * STRIDE, 0, i * STRIDE, SIDE),
+  seg(0, i * STRIDE, SIDE, i * STRIDE),
+]).flat()
 const f2 = (v: number) => formatNumber(Math.round(v * 1000) / 1000)
 const OFFSET = { min: -1, max: 1, step: 0.05 }
 const KEEP_CENTRE = inBox([0, SIDE], [0, SIDE])
@@ -129,34 +123,20 @@ export function AnchorMatching() {
 
   const build = useCallback(
     (fig: Figure) => {
-      const layers = [lines([{ name: 'cells', ...CELL_EDGES, colour: t.muted, width: 0.5 }])]
+      const layers: Layer[] = [segments(CELL_EDGES, { name: 'cells', colour: t.muted, width: 0.5 })]
       if (r.kind === 'anchors') {
-        layers.push(
-          lines([
-            ...(r.positives.length > 0
-              ? [
-                  {
-                    name: 'positive anchors',
-                    ...segmentCurve(r.positives.flatMap((i) => outline(GRID.anchors[i]))),
-                    colour: t.tab0,
-                    width: 1,
-                  },
-                ]
-              : []),
-            { name: 'best anchor', ...segmentCurve(outline(r.anchor)), colour: t.tab0, width: 2.5 },
-            ...(decoded
-              ? [
-                  {
-                    name: 'decoded prediction',
-                    ...segmentCurve(outline(decoded)),
-                    colour: t.tab1,
-                    dash: 'dashed' as const,
-                    width: 2,
-                  },
-                ]
-              : []),
-          ]),
-        )
+        if (r.positives.length > 0)
+          layers.push(
+            segments(
+              r.positives.flatMap((i) => outline(GRID.anchors[i])),
+              { name: 'positive anchors', colour: t.tab0, width: 1 },
+            ),
+          )
+        layers.push(segments(outline(r.anchor), { name: 'best anchor', colour: t.tab0, width: 2.5 }))
+        if (decoded)
+          layers.push(
+            segments(outline(decoded), { name: 'decoded prediction', colour: t.tab1, dash: 'dashed', width: 2 }),
+          )
       } else {
         if (r.pos.length > 0)
           layers.push(
@@ -174,23 +154,14 @@ export function AnchorMatching() {
           const [px, py] = POINTS[r.best]
           const [l, tp, rr, b] = fcosBest.ltrb
           layers.push(
-            lines([
-              {
-                name: 'edge distances of the most central point',
-                ...segmentCurve([
-                  [px, py, px - l, py],
-                  [px, py, px, py - tp],
-                  [px, py, px + rr, py],
-                  [px, py, px, py + b],
-                ]),
-                colour: t.tab1,
-                width: 1.5,
-              },
-            ]),
+            segments(
+              [seg(px, py, px - l, py), seg(px, py, px, py - tp), seg(px, py, px + rr, py), seg(px, py, px, py + b)],
+              { name: 'edge distances of the most central point', colour: t.tab1, width: 1.5 },
+            ),
           )
         }
       }
-      layers.push(lines([{ name: 'ground-truth box', ...segmentCurve(outline(truth)), colour: t.fg, width: 2 }]))
+      layers.push(segments(outline(truth), { name: 'ground-truth box', colour: t.fg, width: 2 }))
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
@@ -244,6 +215,7 @@ export function AnchorMatching() {
 
   return (
     <FigureFrame
+      readouts={[...groups.flatMap((g) => g.items.map((r) => ({ ...r, group: g.title })))]}
       width="fill"
       height="auto"
       title="Anchors, matching and box offsets"
@@ -292,7 +264,6 @@ export function AnchorMatching() {
             }
           />
         </div>
-        <ReadoutGroups groups={groups} />
       </div>
     </FigureFrame>
   )

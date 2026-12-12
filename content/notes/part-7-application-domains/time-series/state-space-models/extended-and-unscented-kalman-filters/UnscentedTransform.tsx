@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { normal } from 'omai-engine/dists'
 import { julierSigmaPoints, unscentedTransform } from 'omai-engine/dynamics/filtering'
 import { asTensor, toFlat } from 'omai-engine/tensor'
-import { bars, fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 
 type Fn = 'sin' | 'square' | 'exp'
 
@@ -90,8 +98,8 @@ export function UnscentedTransform() {
   const s = values.sigma
   const zAxis = useMemo(() => Array.from({ length: 201 }, (_, i) => m - 3.5 * s + (7 * s * i) / 200), [m, s])
   const gz = useMemo(() => zAxis.map(r.g), [zAxis, r])
-  const zRange = useHeldRange(fitRange(zAxis))
-  const gRange = useHeldRange(fitRange([...gz, ...r.images]))
+  const zRange = useHeldRange(fitRange(zAxis, [0, 1], 0.04))
+  const gRange = useHeldRange(fitRange([...gz, ...r.images], [0, 1], 0.04))
 
   const buildTop = useCallback(
     (fig: Figure) =>
@@ -122,7 +130,7 @@ export function UnscentedTransform() {
   const peak = Math.max(...r.density)
   // Cap the density axis at the exact density's scale, so a near-degenerate linearised Gaussian does not flatten the rest.
   const yMax = 1.4 * Math.max(peak, 1 / Math.sqrt(2 * Math.PI * Math.max(r.exact.variance, 1e-9)))
-  const yRange = useHeldRange(fitRange(ys))
+  const yRange = useHeldRange(fitRange(ys, [0, 1], 0.04))
 
   const buildBottom = useCallback(
     (fig: Figure) => {
@@ -133,14 +141,16 @@ export function UnscentedTransform() {
           : { name, x: ys, y: density(ys, est.mean, est.variance), colour }
       return cartesian(
         [
-          ...bars({
-            name: 'true density of y',
-            x: r.centres,
-            y: r.density,
-            width: r.width,
-            colour: t.muted,
-            opacity: 0.6,
-          }),
+          columns([
+            {
+              name: 'true density of y',
+              x: r.centres,
+              height: r.density,
+              width: r.width,
+              colour: t.muted,
+              opacity: 0.6,
+            },
+          ]),
           lines([
             curve('linearised (EKF)', r.ekf, t.tab0),
             curve('unscented (UKF)', r.ut, t.tab1),
@@ -190,8 +200,8 @@ export function UnscentedTransform() {
       caption="Top: the function g, its tangent at the input mean (what the extended Kalman filter uses) and the three sigma points of the unscented transform. Bottom: the exact distribution of y = g(z) for z ~ N(μ, σ²), with three Gaussian approximations. At μ = π/2 the sine has zero slope, so linearisation reports no uncertainty at all, while the sigma points see the curvature. For g(z) = z² the unscented transform is exact."
     >
       <div className="space-y-4">
-        <ResponsiveChart aspect={plotAspect(240)} narrowAspect={1.8} build={buildTop} />
-        <ResponsiveChart aspect={plotAspect(240)} narrowAspect={1.8} build={buildBottom} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildTop} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildBottom} />
       </div>
     </FigureFrame>
   )

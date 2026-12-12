@@ -28,13 +28,11 @@ import {
   FigureFrame,
   inBox,
   NumberField,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
   useParams,
   useTokens,
-  type ReadoutItem,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 
@@ -57,20 +55,6 @@ const FLAT = 1e-3
 const CIRCLE_POINTS = 128
 
 const FUNCTION_OPTIONS = (Object.keys(FUNCTIONS) as FunctionName[]).map((k) => ({ value: k, label: k }))
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups(props: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {props.groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function DerivativeSpecimen() {
   const tk = useTokens()
@@ -177,6 +161,13 @@ export function DerivativeSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'x₀', value: formatValue(at), group: 'at x₀' },
+        { label: 'f(x₀)', value: formatValue(y0), group: 'at x₀' },
+        { label: 'f′(x₀)', value: formatValue(p), group: 'at x₀' },
+        { label: 'f″(x₀)', value: formatValue(q), group: 'at x₀' },
+        { label: 'gradCheck relative error', value: formatValue(check.maxRelError), group: 'check' },
+      ]}
       width="fill"
       height="auto"
       title="f with its tangent and osculating circle, and f′, f″ from grad"
@@ -201,20 +192,6 @@ export function DerivativeSpecimen() {
         <ResponsiveChart aspect={2.25} narrowAspect={1.4} build={buildTop} overlay={handle} />
         <ResponsiveChart aspect={4.5} narrowAspect={2.6} build={buildBottom} overlay={handle} />
       </div>
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'at x₀',
-            items: [
-              { label: 'x₀', value: formatValue(at) },
-              { label: 'f(x₀)', value: formatValue(y0) },
-              { label: 'f′(x₀)', value: formatValue(p) },
-              { label: 'f″(x₀)', value: formatValue(q) },
-            ],
-          },
-          { title: 'check', items: [{ label: 'gradCheck relative error', value: formatValue(check.maxRelError) }] },
-        ]}
-      />
     </FigureFrame>
   )
 }

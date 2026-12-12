@@ -40,7 +40,10 @@ export function SparsePcaPath() {
     return { x, s, exact, pcaVariance, total: s.reduce((acc, row, i) => acc + row[i], 0) }
   }, [fig.dataset])
 
-  /** Two sparse components at each α, ordered by variance, with the first signed to agree with PCA's first axis. */
+  /**
+   * Two sparse components at each α, ordered by their variance vᵀSv, with the first signed to agree with PCA's first
+   * axis. omai orders them by deflated variance (the second measured after removing the first), which can disagree.
+   */
   const path = useMemo(
     () =>
       ALPHAS.map((alpha) => {

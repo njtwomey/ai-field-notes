@@ -38,9 +38,10 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo, useState } from 'react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { db, fmt, noise, range, stems } from './common'
 
 const FS = 1000

@@ -1,15 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import {
-  FigureFrame,
-  NumberField,
-  type ReadoutItem,
-  Readouts,
-  ResponsiveChart,
-  useParams,
-  useTokens,
-} from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { defineEstimator, requireVerb, rowsOf, type LearnData } from 'omai-engine/learn'
 import { gridSearchCV, kFold, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
@@ -18,7 +10,6 @@ import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { mean, std } from 'omai-engine/stats'
 import { add, fromStorage, matmul, type TensorLike } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 
 const D = 30
 const TEST = 20000
@@ -60,20 +51,6 @@ function draw(path: readonly (string | number)[], rows: number) {
   )
   const e = new Generator(keyFromPath(0, ...path, 'e')).normal([rows])
   return { x, y: add(matmul(x, BETA), e) }
-}
-
-/** Readouts in titled groups: a muted heading over each group's pairs. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-3">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <p className="text-xs text-muted-foreground">{g.title}</p>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 /** The K-fold curve of a ridge penalty with standard-error bars, the minimum and the one-standard-error choice. */
@@ -173,6 +150,24 @@ export function OneStandardErrorCurve() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'penalty', value: at(r.best), group: 'K-fold minimum' },
+        {
+          label: 'CV ± SE',
+          value: `${formatNumber(r.cv[r.best])} ± ${formatNumber(r.se[r.best])}`,
+          group: 'K-fold minimum',
+        },
+        { label: 'true error', value: formatNumber(r.truth[r.best]), group: 'K-fold minimum' },
+        { label: 'penalty', value: at(r.chosen), group: 'one-standard-error choice' },
+        {
+          label: 'CV (threshold)',
+          value: `${formatNumber(r.cv[r.chosen])} (${formatNumber(r.threshold)})`,
+          group: 'one-standard-error choice',
+        },
+        { label: 'true error', value: formatNumber(r.truth[r.chosen]), group: 'one-standard-error choice' },
+        { label: 'penalty', value: at(view.oracle), group: 'best possible' },
+        { label: 'true error', value: formatNumber(r.truth[view.oracle]), group: 'best possible' },
+      ]}
       width="fill"
       height="auto"
       title="The one-standard-error rule on a ridge path"
@@ -214,33 +209,6 @@ export function OneStandardErrorCurve() {
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'K-fold minimum',
-              items: [
-                { label: 'penalty', value: at(r.best) },
-                { label: 'CV ± SE', value: `${formatNumber(r.cv[r.best])} ± ${formatNumber(r.se[r.best])}` },
-                { label: 'true error', value: formatNumber(r.truth[r.best]) },
-              ],
-            },
-            {
-              title: 'one-standard-error choice',
-              items: [
-                { label: 'penalty', value: at(r.chosen) },
-                { label: 'CV (threshold)', value: `${formatNumber(r.cv[r.chosen])} (${formatNumber(r.threshold)})` },
-                { label: 'true error', value: formatNumber(r.truth[r.chosen]) },
-              ],
-            },
-            {
-              title: 'best possible',
-              items: [
-                { label: 'penalty', value: at(view.oracle) },
-                { label: 'true error', value: formatNumber(r.truth[view.oracle]) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

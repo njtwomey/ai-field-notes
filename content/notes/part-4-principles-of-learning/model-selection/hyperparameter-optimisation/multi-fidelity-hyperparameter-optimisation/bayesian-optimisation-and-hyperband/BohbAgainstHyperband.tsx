@@ -1,11 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { contentStage } from '@/workers/stage'
-import { ReadoutGroups } from '../../../_shared/ReadoutGroups'
-import { fitRange, useHeldRange, useLastResult, useSettled } from '../../../_shared/figureHooks'
+import { useLastResult } from '../../../_shared/figureHooks'
 import type { Comparison, ComparisonInput } from './bohb-comparison.stage'
 
 /** The maximum budget R (epochs) and the reduction factor, as in the worked example. */
@@ -123,6 +132,29 @@ export function BohbAgainstHyperband() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'random search',
+          value: r ? formatNumber(r.random[last]) : '—',
+          group: `after ${formatNumber(total)} full trainings`,
+        },
+        {
+          label: 'Hyperband',
+          value: r ? formatNumber(r.hyperband[last]) : '—',
+          group: `after ${formatNumber(total)} full trainings`,
+        },
+        {
+          label: 'BOHB',
+          value: r ? formatNumber(r.bohb[last]) : '—',
+          group: `after ${formatNumber(total)} full trainings`,
+        },
+        { label: 'best possible', value: formatNumber(OPTIMUM), group: `after ${formatNumber(total)} full trainings` },
+        {
+          label: 'configurations drawn at random',
+          value: r ? `${Math.round(100 * r.randomShare)}%` : '—',
+          group: 'BOHB',
+        },
+      ]}
       width="fill"
       height="auto"
       title="BOHB, Hyperband and random search at equal budget"
@@ -196,25 +228,6 @@ export function BohbAgainstHyperband() {
         )}
         <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={buildLoss} />
         <ResponsiveChart aspect={720 / 140} narrowAspect={2.6} build={buildModel} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: `after ${formatNumber(total)} full trainings`,
-              items: [
-                { label: 'random search', value: r ? formatNumber(r.random[last]) : '—' },
-                { label: 'Hyperband', value: r ? formatNumber(r.hyperband[last]) : '—' },
-                { label: 'BOHB', value: r ? formatNumber(r.bohb[last]) : '—' },
-                { label: 'best possible', value: formatNumber(OPTIMUM) },
-              ],
-            },
-            {
-              title: 'BOHB',
-              items: [
-                { label: 'configurations drawn at random', value: r ? `${Math.round(100 * r.randomShare)}%` : '—' },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

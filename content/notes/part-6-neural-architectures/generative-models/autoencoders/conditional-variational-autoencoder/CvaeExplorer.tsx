@@ -5,7 +5,7 @@ import { ControlPanel, FigureFrame, Player, ResponsiveChart, Select, useTokens }
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import type { TrainInput } from '../_shared/autoencoder-run.stage'
 import type { CloudSpec } from '../_shared/data'
-import { ReadoutGroups, useAutoencoderRun, useCheckpointPlayer } from '../_shared/figure'
+import { useAutoencoderRun, useCheckpointPlayer } from '../_shared/figure'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
@@ -289,6 +289,21 @@ export function CvaeExplorer() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'reconstruction loss', value: fmt(curRecon), group: 'loss values' },
+        { label: 'KL divergence', value: fmt(curKl), group: 'loss values' },
+        { label: 'total conditional ELBO', value: fmt(-(curRecon + curKl)), group: 'loss values' },
+        {
+          label: 'centroid separation (class 0 vs 1)',
+          value: `${fmt(classDist, 3)} units`,
+          group: 'latent space alignment',
+        },
+        {
+          label: 'latent structure',
+          value: modelChoice === 'cvae' ? 'shared prior N(0, I) for all classes' : 'partitioned into separate clusters',
+          group: 'latent space alignment',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Conditional VAE vs unconditional VAE: latent disentanglement"
@@ -328,31 +343,6 @@ export function CvaeExplorer() {
           <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildLatent} />
           <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildLoss} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'loss values',
-              items: [
-                { label: 'reconstruction loss', value: fmt(curRecon) },
-                { label: 'KL divergence', value: fmt(curKl) },
-                { label: 'total conditional ELBO', value: fmt(-(curRecon + curKl)) },
-              ],
-            },
-            {
-              title: 'latent space alignment',
-              items: [
-                { label: 'centroid separation (class 0 vs 1)', value: `${fmt(classDist, 3)} units` },
-                {
-                  label: 'latent structure',
-                  value:
-                    modelChoice === 'cvae'
-                      ? 'shared prior N(0, I) for all classes'
-                      : 'partitioned into separate clusters',
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

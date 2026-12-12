@@ -3,9 +3,15 @@
  * picks, the kernel estimate at each, and the least-squares cross-validation score beside the true integrated squared
  * error over a grid of bandwidths.
  */
-import { bandwidthCriterion, bandwidthCrossValidation, bandwidthSilverman, gaussianKde, std } from 'omai-engine/stats'
+import {
+  bandwidthCriterion,
+  bandwidthCrossValidation,
+  bandwidthSheatherJones,
+  bandwidthSilverman,
+  gaussianKde,
+  std,
+} from 'omai-engine/stats'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { bandwidthSheatherJones } from '../_shared/bandwidth'
 import { DOMAIN, integrate, ise, sample, trueDensityAt } from '../_shared/bimodal'
 
 export interface SelectorsInput {

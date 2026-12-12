@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cartesian, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   ControlPanel,
@@ -9,9 +9,10 @@ import {
   ResponsiveChart,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
+import { fitRange } from 'omai-render/figure'
 import { factorAnalysis, probabilisticPca } from 'omai-engine/decomposition'
-import { fitRange, useHeldRange } from '../../_shared/charts'
 import { latentFactorModel, latentFactors } from '../_shared/synthetic'
 
 const ITERATIONS = 100
@@ -23,13 +24,7 @@ const FEATURE_AXIS = { label: 'feature index', limits: [0.4, D + 0.6] as [number
 /** Bars of width 0.25 at the features, shifted for group k of three. */
 const bars = (k: number, ys: readonly number[], name: string, colour: string) => {
   const xs = FEATURES.map((f) => f + (k - 1) * 0.27)
-  return histogram(xs, {
-    bins: xs.flatMap((x) => [x - WIDTH / 2, x + WIDTH / 2]),
-    weights: ys,
-    name,
-    colour,
-    opacity: 1,
-  })
+  return columns([{ x: xs, height: ys, width: WIDTH, name, colour, opacity: 1 }])
 }
 
 /** Σⱼ Wᵢⱼ² per feature, from loadings given one row per factor (components[j][i]). */

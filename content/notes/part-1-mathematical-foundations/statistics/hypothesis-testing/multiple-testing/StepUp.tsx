@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
@@ -12,6 +12,7 @@ import {
   SeedInput,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtr } from 'omai-engine/numerics/special'
@@ -22,14 +23,6 @@ type Test = { p: number; effect: boolean }
 const Q_MIN = 0.005
 const Q_MAX = 0.5
 const Q_STEP = 0.005
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** A lower limit of a log axis, a power of ten that falls with the data and never rises. */
 function useHeldFloor(lowest: number): number {

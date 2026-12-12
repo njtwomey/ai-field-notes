@@ -2,11 +2,11 @@ import { useCallback, useMemo } from 'react'
 import { histogram as binCounts } from 'omai-engine/stats'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, std, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/held'
 
 const N = 200
 const EXPERIMENTS = 400
@@ -99,7 +99,7 @@ export function CupedDemo() {
     }
   }, [state.rho, state.effect, state.seed])
 
-  const xRange = useHeldRange(fitRange([...r.hr.x, ...r.hc.x, state.effect]))
+  const xRange = useHeldRange(fitRange([...r.hr.x, ...r.hc.x, state.effect], [0, 1], 0.04))
   const topRange = useHeldRange([0, r.peak * 1.05])
 
   const buildScatter = useCallback(

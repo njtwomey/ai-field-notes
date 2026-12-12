@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { lstsq as solveLeastSquares } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -42,14 +42,6 @@ const seasonBasis = (K: number) => (n: number) =>
 /** Least-squares coefficients of a small basis (omai's QR solve); an empty basis has no coefficients. */
 const lstsq = (rows: number[][], y: number[]): number[] =>
   (rows[0]?.length ?? 0) === 0 ? [] : toFlat(solveLeastSquares(rows, y))
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const X_LIMITS: Range = [-L, H - 1]
 
@@ -130,10 +122,41 @@ export function BasisFit() {
       caption="A series of 48 steps: a look-back window of L = 36 steps (n < 0) and a forecast window of H = 12 (n ≥ 0), on the N-BEATS grid t = n / H. The trend stack fits a polynomial of degree p in t to the look-back window by least squares; the seasonality stack fits K Fourier harmonics of period H/i to what the trend leaves. Each basis is then evaluated over the forecast window, and the forecast is the sum of the two partial forecasts. In N-BEATS the coefficients come from fully connected networks; here they come from least squares, so the figure shows only what the bases can express. A high polynomial degree fits the look-back window more closely and extrapolates wildly. Too few harmonics leave seasonal shape in the residual."
       controls={
         <>
-          <NumberField label="polynomial degree p" value={state.degree} onChange={(v) => set({ degree: v })} min={0} max={4} step={1} integer />
-          <NumberField label="harmonics K" value={state.harmonics} onChange={(v) => set({ harmonics: v })} min={0} max={6} step={1} integer />
-          <NumberField label="noise sd" value={state.noise} onChange={(v) => set({ noise: v })} min={0} max={4} step={0.1} />
-          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
+          <NumberField
+            label="polynomial degree p"
+            value={state.degree}
+            onChange={(v) => set({ degree: v })}
+            min={0}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="harmonics K"
+            value={state.harmonics}
+            onChange={(v) => set({ harmonics: v })}
+            min={0}
+            max={6}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="noise sd"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={4}
+            step={0.1}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={[

@@ -1,7 +1,16 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  usePlayback,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { mass } from 'omai-engine/signal'
@@ -39,14 +48,6 @@ function topMotif(P: Float64Array, I: Int32Array) {
   return a < 0 ? undefined : { a: Math.min(a, I[a]), b: Math.max(a, I[a]), distance: P[a] }
 }
 
-/** An axis range that only grows (aifn `hold: 'union'`), and starts again when `key` changes. */
-function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
-
 export function MatrixProfileFigureExplorer() {
   const tk = useTokens()
   const [n, setN] = useState(600)
@@ -81,7 +82,10 @@ export function MatrixProfileFigureExplorer() {
   const dp = useMemo(() => Array.from(mass(series.slice(p, p + m), series)), [p, m, series])
   const best = dp.reduce((b, v, i) => (Math.abs(i - p) > Math.ceil(m / 4) && v < dp[b] ? i : b), p === 0 ? m : 0)
 
-  const windowAt = useCallback((start: number) => ({ x: t.slice(start, start + m), y: y.slice(start, start + m) }), [t, y, m])
+  const windowAt = useCallback(
+    (start: number) => ({ x: t.slice(start, start + m), y: y.slice(start, start + m) }),
+    [t, y, m],
+  )
   const k = t.slice(0, n - m + 1)
   const top2 = Math.sqrt(4 * m)
   const vRange = useHeldRange(niceRange(padRange(extentOf(y) ?? [-1, 1], 0.04)), `${n}-${m}`)
@@ -114,10 +118,28 @@ export function MatrixProfileFigureExplorer() {
             { name: 'exact (STOMP)', x: k, y: exactProfile, colour: tk.fg, width: 1, dash: 'dashed' },
             { name: 'SCRIMP++ so far', x: k, y: profile, colour: tk.tab2, width: 2 },
           ]),
-          ...(top ? [points([{ name: 'motif points', x: [top.a, top.b], y: [top.distance, top.distance], colour: tk.tab0, size: 8 }])] : []),
-          ...(odd ? [points([{ name: 'discord point', x: [odd.at], y: [odd.distance], colour: tk.tab7, size: 8 }])] : []),
+          ...(top
+            ? [
+                points([
+                  {
+                    name: 'motif points',
+                    x: [top.a, top.b],
+                    y: [top.distance, top.distance],
+                    colour: tk.tab0,
+                    size: 8,
+                  },
+                ]),
+              ]
+            : []),
+          ...(odd
+            ? [points([{ name: 'discord point', x: [odd.at], y: [odd.distance], colour: tk.tab7, size: 8 }])]
+            : []),
         ],
-        { figure: fig, x: { label: 'time index', limits: [0, n] }, y: { label: 'profile (NN dist)', limits: [0, top2] } },
+        {
+          figure: fig,
+          x: { label: 'time index', limits: [0, n] },
+          y: { label: 'profile (NN dist)', limits: [0, top2] },
+        },
       ),
     [k, exactProfile, profile, top, odd, n, top2, tk],
   )
@@ -134,7 +156,11 @@ export function MatrixProfileFigureExplorer() {
             { x: [p], y: [top2], symbol: 'none', labels: ['query'], labelPosition: 'right', labelColour: tk.fg },
           ]),
         ],
-        { figure: fig, x: { label: 'time index', limits: [0, n] }, y: { label: `distance to [${p}, ${p + m})`, limits: [0, top2] } },
+        {
+          figure: fig,
+          x: { label: 'time index', limits: [0, n] },
+          y: { label: `distance to [${p}, ${p + m})`, limits: [0, top2] },
+        },
       ),
     [k, dp, p, best, m, n, top2, tk],
   )
@@ -201,7 +227,17 @@ export function MatrixProfileFigureExplorer() {
           aspect={720 / 220}
           narrowAspect={1.8}
           build={buildSeries}
-          overlay={<DraggableLine axis="x" value={p} onChange={(v) => setProbe(Math.round(v))} min={0} max={n - m} step={1} label="window" />}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={p}
+              onChange={(v) => setProbe(Math.round(v))}
+              min={0}
+              max={n - m}
+              step={1}
+              label="window"
+            />
+          }
         />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildProfile} />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildDistance} />

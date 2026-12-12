@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { multiTokenStudy } from '../_shared/multi-token-heads'
 
 const MAX_K = 8
@@ -20,29 +19,29 @@ export function MultiTokenHeads() {
   const buildLoss = useCallback(
     (fig: Figure) => {
       const layers: Layer[] = [
-        histogram(on, {
-          ...barBins(
-            on,
-            on.map((k) => study.loss[k - 1] ?? 0),
-            0.35,
-          ),
-          name: 'heads in use',
-          colour: t.tab0,
-          opacity: 1,
-        }),
+        columns([
+          {
+            x: on,
+            height: on.map((k) => study.loss[k - 1] ?? 0),
+            width: 0.7,
+            name: 'heads in use',
+            colour: t.tab0,
+            opacity: 1,
+          },
+        ]),
       ]
       if (off.length)
         layers.push(
-          histogram(off, {
-            ...barBins(
-              off,
-              off.map((k) => study.loss[k - 1] ?? 0),
-              0.35,
-            ),
-            name: 'further offsets',
-            colour: t.muted,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: off,
+              height: off.map((k) => study.loss[k - 1] ?? 0),
+              width: 0.7,
+              name: 'further offsets',
+              colour: t.muted,
+              opacity: 1,
+            },
+          ]),
         )
       layers.push(
         referenceLines({ y: [{ value: study.unigram, label: 'no context' }] }, { colour: t.fg, dash: 'dashed' }),

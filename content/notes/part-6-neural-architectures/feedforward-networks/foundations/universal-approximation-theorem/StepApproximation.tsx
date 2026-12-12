@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { relu } from 'omai-engine/nn'
 import { expit } from 'omai-engine/numerics/special'
 import { expandDims, linspace, matmul, mul, sub, tensor, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 
 type Target = 'sine' | 'bump' | 'kink'
 type Units = 'sigmoid' | 'relu'

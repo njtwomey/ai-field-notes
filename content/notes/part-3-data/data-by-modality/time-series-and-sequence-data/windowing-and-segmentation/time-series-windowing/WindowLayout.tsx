@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -15,12 +15,6 @@ const REGIMES = [0.9, -0.7]
 const BURN = 200
 
 type Seg = { from: [number, number]; to: [number, number] }
-
-/** Segments as one curve, broken (NaN) between segments. */
-const segmentCurve = (segs: Seg[]) => ({
-  x: segs.flatMap((s) => [s.from[0], s.to[0], NaN]),
-  y: segs.flatMap((s) => [s.from[1], s.to[1], NaN]),
-})
 
 /**
  * An AR(1) series whose coefficient switches between the two regimes at each changepoint: each segment is the
@@ -86,17 +80,15 @@ export function WindowLayout() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            ...(windows.pure[0].length > 0
-              ? [{ name: 'slow windows', ...segmentCurve(windows.pure[0]), colour: tk.tab0, width: 4 }]
-              : []),
-            ...(windows.pure[1].length > 0
-              ? [{ name: 'fast windows', ...segmentCurve(windows.pure[1]), colour: tk.tab1, width: 4 }]
-              : []),
-            ...(windows.mixed.length > 0
-              ? [{ name: 'mixed windows', ...segmentCurve(windows.mixed), colour: tk.muted, width: 4 }]
-              : []),
-          ]),
+          ...(windows.pure[0].length > 0
+            ? [segments(windows.pure[0], { name: 'slow windows', colour: tk.tab0, width: 4 })]
+            : []),
+          ...(windows.pure[1].length > 0
+            ? [segments(windows.pure[1], { name: 'fast windows', colour: tk.tab1, width: 4 })]
+            : []),
+          ...(windows.mixed.length > 0
+            ? [segments(windows.mixed, { name: 'mixed windows', colour: tk.muted, width: 4 })]
+            : []),
         ],
         {
           figure: fig,

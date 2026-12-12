@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
-import { FigureFrame, Player, ResponsiveChart, usePlayback, useTokens } from 'omai-render/react'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
+import { FigureFrame, Player, ResponsiveChart, usePlayback, useTokens, useHeldRange } from 'omai-render/react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BOX, exact, slackLayers, svmLayers } from './plot'
 import { C0, X, Y, dualObjective, gram, smo, weights } from './solver'
@@ -39,14 +39,6 @@ const LIM = (() => {
   // Pad and round outwards to quarter units so that the ticks are round numbers.
   return [Math.floor((lo - 0.1) * 4) / 4, Math.ceil((hi + 0.1) * 4) / 4] as [number, number]
 })()
-
-/** A range that only grows: the union of every range it has been given (aifn's `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const grid = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n)
 

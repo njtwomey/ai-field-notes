@@ -15,7 +15,7 @@ import {
 } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import {
-  conditional,
+  actionMixture,
   type DiffusionPolicyInput,
   denoise,
   demonstrations,
@@ -68,7 +68,7 @@ export function TwoWaysRound() {
     () => denoise(data.pairs, query, bandwidth, SAMPLES, steps, seed),
     [data, query, bandwidth, steps, seed],
   )
-  const components = useMemo(() => conditional(data.pairs, query, bandwidth), [data, query, bandwidth])
+  const components = useMemo(() => actionMixture(data.pairs, query, bandwidth), [data, query, bandwidth])
   const mean = useMemo(() => meanAction(data.pairs, query, bandwidth), [data, query, bandwidth])
   const walk = usePlayback(trace.length, { fps: 60 })
   const { pause, seek } = walk

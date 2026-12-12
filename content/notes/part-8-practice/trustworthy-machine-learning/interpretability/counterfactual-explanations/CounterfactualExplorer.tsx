@@ -5,7 +5,7 @@ import { expit } from 'omai-engine/numerics/special'
 import { keyFromPath } from 'omai-engine/random'
 import { gaussianKde } from 'omai-engine/stats'
 import { fromStorage, type Tensor, toFlat } from 'omai-engine/tensor'
-import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import { cartesian, contours, heatmap, lines, points, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
@@ -14,8 +14,6 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
@@ -55,20 +53,6 @@ const GRAPH_OPTIONS: { value: GraphType; label: string }[] = [
   { value: 'epsilon', label: 'ε-graph with Euclidean lengths' },
 ]
 
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups(props: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {props.groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** A click on the chart, in data coordinates. */
 function ClickPicker({ onPick }: { onPick: (p: [number, number]) => void }) {
   const { dataOf } = useOverlay()
@@ -82,12 +66,6 @@ function ClickPicker({ onPick }: { onPick: (p: [number, number]) => void }) {
     />
   )
 }
-
-/** One curve through many segments, broken by NaN between them. */
-const segmentCurve = (segs: readonly { from: readonly number[]; to: readonly number[] }[]) => ({
-  x: segs.flatMap((s) => [s.from[0], s.to[0], NaN]),
-  y: segs.flatMap((s) => [s.from[1], s.to[1], NaN]),
-})
 
 const RING = Array.from({ length: 121 }, (_, k) => (2 * Math.PI * k) / 120)
 
@@ -327,9 +305,7 @@ export function CounterfactualExplorer() {
       cartesian(
         [
           ...backdrop,
-          ...(edgeSegments.length > 0
-            ? [lines([{ ...segmentCurve(edgeSegments), colour: tk.muted, width: 0.6 }])]
-            : []),
+          ...(edgeSegments.length > 0 ? [segments(edgeSegments, { colour: tk.muted, width: 0.6 })] : []),
           points([
             { name: 'Class 0', ...dataByClass[0], colour: tk.tab0, size: 4, opacity: 0.6 },
             { name: 'Class 1', ...dataByClass[1], colour: tk.tab1, size: 4, opacity: 0.6 },
@@ -362,15 +338,10 @@ export function CounterfactualExplorer() {
             : []),
           ...(showDice
             ? [
-                lines([
-                  {
-                    name: 'DiCE Recourse',
-                    ...segmentCurve(diceRows.map((r) => ({ from: query, to: r }))),
-                    colour: tk.tab4,
-                    dash: 'dashed',
-                    width: 1.5,
-                  },
-                ]),
+                segments(
+                  diceRows.map((r) => ({ from: query, to: [r[0], r[1]] as const })),
+                  { name: 'DiCE Recourse', colour: tk.tab4, dash: 'dashed', width: 1.5 },
+                ),
                 points([
                   {
                     name: 'DiCE CFs',
@@ -489,6 +460,38 @@ export function CounterfactualExplorer() {
     <div className="space-y-8">
       {/* ── Figure 1: Gradient Recourse vs Manifold Paths (FACE) ── */}
       <FigureFrame
+        readouts={[
+          {
+            label: 'Coordinates (x₁, x₂)',
+            value: `(${fmt(query[0], 3)}, ${fmt(query[1], 3)})`,
+            group: 'Query Point x (drag handle or click data point)',
+          },
+          {
+            label: 'P(y = 1) at x',
+            value: fmt(queryProb, 3),
+            group: 'Query Point x (drag handle or click data point)',
+          },
+          {
+            label: 'FACE Reachable Candidates',
+            value: String(faceResult.candidates.length),
+            group: 'Query Point x (drag handle or click data point)',
+          },
+          {
+            label: 'FACE Path Cost',
+            value: faceResult.index >= 0 ? fmt(faceResult.cost, 3) : '—',
+            group: 'Query Point x (drag handle or click data point)',
+          },
+          ...ends
+            .map((e) => ({
+              label: e.name,
+              value: `${fmt(e.probability, 2)} · ${fmt(e.distance, 2)} · ${fmt(e.density, 2)}`,
+            }))
+            .map((r) => ({ ...r, group: 'Methods Comparison: P(y = 1) · Distance · Relative Density' })),
+          ...(faceResult.index < 0
+            ? [{ label: 'FACE', value: 'No reachable path meeting density & probability' }]
+            : []
+          ).map((r) => ({ ...r, group: 'Methods Comparison: P(y = 1) · Distance · Relative Density' })),
+        ]}
         width="fill"
         height="auto"
         title="Counterfactual Recourse: Shortest Change vs Feasible Manifold Path"
@@ -603,35 +606,34 @@ export function CounterfactualExplorer() {
             </>
           }
         />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'Query Point x (drag handle or click data point)',
-              items: [
-                { label: 'Coordinates (x₁, x₂)', value: `(${fmt(query[0], 3)}, ${fmt(query[1], 3)})` },
-                { label: 'P(y = 1) at x', value: fmt(queryProb, 3) },
-                { label: 'FACE Reachable Candidates', value: String(faceResult.candidates.length) },
-                { label: 'FACE Path Cost', value: faceResult.index >= 0 ? fmt(faceResult.cost, 3) : '—' },
-              ],
-            },
-            {
-              title: 'Methods Comparison: P(y = 1) · Distance · Relative Density',
-              items: [
-                ...ends.map((e) => ({
-                  label: e.name,
-                  value: `${fmt(e.probability, 2)} · ${fmt(e.distance, 2)} · ${fmt(e.density, 2)}`,
-                })),
-                ...(faceResult.index < 0
-                  ? [{ label: 'FACE', value: 'No reachable path meeting density & probability' }]
-                  : []),
-              ],
-            },
-          ]}
-        />
       </FigureFrame>
 
       {/* ── Figure 2: Growing Spheres Concentric Shell Search ── */}
       <FigureFrame
+        readouts={[
+          { label: 'Total Shells Evaluated', value: String(gsLayers.length), group: 'Search Shell Progress' },
+          { label: 'Model Forward Calls', value: String(gsResult.evaluations), group: 'Search Shell Progress' },
+          {
+            label: 'Current Shell Radius',
+            value: lastGsLayer ? `${fmt(lastGsLayer.inner, 2)} < r ≤ ${fmt(lastGsLayer.outer, 2)}` : '—',
+            group: 'Search Shell Progress',
+          },
+          {
+            label: 'Enemies Discovered in Shell',
+            value: lastGsLayer ? String(lastGsLayer.enemies) : '—',
+            group: 'Search Shell Progress',
+          },
+          {
+            label: 'Nearest Enemy',
+            value: gsResult.enemy ? `(${fmt(gsResult.enemy[0], 3)}, ${fmt(gsResult.enemy[1], 3)})` : '—',
+            group: 'Discovered Recourse',
+          },
+          {
+            label: 'Sparse Enemy',
+            value: gsResult.sparse ? `(${fmt(gsResult.sparse[0], 3)}, ${fmt(gsResult.sparse[1], 3)})` : '—',
+            group: 'Discovered Recourse',
+          },
+        ]}
         width="fill"
         height="auto"
         title="Growing Spheres: Shell Generation and Feature Sparsification"
@@ -668,35 +670,6 @@ export function CounterfactualExplorer() {
         caption="Growing Spheres evaluates concentric shells of thickness η growing outward from x. When enemies are found inside the initial radius, it halves η; otherwise it increments shell radiuses until opposite-class instances are found. At the final shell, the nearest enemy is projected onto coordinate axes to test whether individual feature changes can be dropped (sparse enemy)."
       >
         <ResponsiveChart aspect={1.3} build={buildSpheres} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'Search Shell Progress',
-              items: [
-                { label: 'Total Shells Evaluated', value: String(gsLayers.length) },
-                { label: 'Model Forward Calls', value: String(gsResult.evaluations) },
-                {
-                  label: 'Current Shell Radius',
-                  value: lastGsLayer ? `${fmt(lastGsLayer.inner, 2)} < r ≤ ${fmt(lastGsLayer.outer, 2)}` : '—',
-                },
-                { label: 'Enemies Discovered in Shell', value: lastGsLayer ? String(lastGsLayer.enemies) : '—' },
-              ],
-            },
-            {
-              title: 'Discovered Recourse',
-              items: [
-                {
-                  label: 'Nearest Enemy',
-                  value: gsResult.enemy ? `(${fmt(gsResult.enemy[0], 3)}, ${fmt(gsResult.enemy[1], 3)})` : '—',
-                },
-                {
-                  label: 'Sparse Enemy',
-                  value: gsResult.sparse ? `(${fmt(gsResult.sparse[0], 3)}, ${fmt(gsResult.sparse[1], 3)})` : '—',
-                },
-              ],
-            },
-          ]}
-        />
       </FigureFrame>
     </div>
   )

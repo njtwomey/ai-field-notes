@@ -1,11 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fixedShare, followTheLeader, hedgeRule } from 'omai-engine/optim'
 import { engineShareRate, SWITCH_SCHEDULE, switchingLosses, traceExperts } from '../_shared/experts'
-import { expertColour, ruleColour, useHeldRange } from '../_shared/figure'
+import { expertColour, ruleColour } from '../_shared/figure'
 
 const N = 4
 const T = 1000

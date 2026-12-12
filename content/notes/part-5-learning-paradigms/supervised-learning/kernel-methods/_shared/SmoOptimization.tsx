@@ -7,13 +7,11 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
   ResponsiveChart,
   useColourMode,
   useParams,
   usePlayback,
   useTokens,
-  type ReadoutItem,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
@@ -45,20 +43,6 @@ type Frame = {
   dualObjective: number
   /** The maximal KKT violation m(α) − M(α) at this α. */
   gap: number
-}
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: { title: string; items: ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 export function SmoOptimization() {
@@ -207,6 +191,15 @@ export function SmoOptimization() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'step', value: `${k} of ${run.steps.length - 1}`, group: 'This Step' },
+        { label: 'working pair', value: pi < 0 ? '—' : `(${pi}, ${pj})`, group: 'This Step' },
+        { label: 'clipped at bound', value: pi < 0 ? '—' : state.clipped ? 'yes' : 'no', group: 'This Step' },
+        { label: 'dual objective', value: formatNumber(state.dualObjective), group: 'Convergence' },
+        { label: 'KKT gap', value: formatNumber(state.gap), group: 'Convergence' },
+        { label: 'support vectors (α > 0)', value: sv.n, group: 'Convergence' },
+        { label: 'bias b', value: formatNumber(state.bias), group: 'Convergence' },
+      ]}
       width="fill"
       height="auto"
       title="Sequential Minimal Optimisation (SMO) step by step"
@@ -237,27 +230,6 @@ export function SmoOptimization() {
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={1.6} build={buildField} />
         <ResponsiveChart aspect={3.2} narrowAspect={2.2} build={buildGap} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'This Step',
-              items: [
-                { label: 'step', value: `${k} of ${run.steps.length - 1}` },
-                { label: 'working pair', value: pi < 0 ? '—' : `(${pi}, ${pj})` },
-                { label: 'clipped at bound', value: pi < 0 ? '—' : state.clipped ? 'yes' : 'no' },
-              ],
-            },
-            {
-              title: 'Convergence',
-              items: [
-                { label: 'dual objective', value: formatNumber(state.dualObjective) },
-                { label: 'KKT gap', value: formatNumber(state.gap) },
-                { label: 'support vectors (α > 0)', value: sv.n },
-                { label: 'bias b', value: formatNumber(state.bias) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

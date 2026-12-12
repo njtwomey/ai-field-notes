@@ -2,12 +2,12 @@
  * Loopy belief propagation on a 5 × 5 Ising grid (omai-engine/pgm `isingModel`, `beliefPropagation`) against the
  * marginals estimated by Gibbs sampling (`gibbsSample`), and their difference.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { beliefPropagation, factorValues, gibbsSample, isingModel } from 'omai-engine/pgm'
 import { keyFromPath } from 'omai-engine/random'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
+import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, useParams, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const SIDE = 5
@@ -20,16 +20,6 @@ const field = (h: number) =>
 
 const rows = (xs: ArrayLike<number>) =>
   Array.from({ length: SIDE }, (_, r) => Array.from({ length: SIDE }, (_, c) => xs[r * SIDE + c]))
-
-/** A value that follows its input once the input has rested for `ms` (the heavy Gibbs run waits for a release). */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /** One square panel of the grid. */
 function GridPanel({

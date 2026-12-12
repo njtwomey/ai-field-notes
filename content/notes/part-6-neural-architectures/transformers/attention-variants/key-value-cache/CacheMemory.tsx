@@ -10,10 +10,11 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
-import { slotColour, useHeldRange } from '../../../_shared/axis-helpers'
+import { slotColour } from '../../../_shared/axis-helpers'
 
 const MAX_LEN = 32768
 const LENGTHS = Array.from({ length: 65 }, (_, i) => (i * MAX_LEN) / 64)

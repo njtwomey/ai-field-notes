@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { beta } from 'omai-engine/dists'
 import { lgamma } from 'omai-engine/numerics/special'
 import { item, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 const logBeta = (a: number, b: number) => item(lgamma(a)) + item(lgamma(b)) - item(lgamma(a + b))
 /** log p(k successes in a given order out of n | Beta(1, 1) rate) = log B(1 + k, 1 + n − k). */
@@ -35,7 +35,7 @@ export function TrialEvidence() {
     () => ({ control: density(c, nc), treated: density(tr, nt), shared: density(c + tr, nc + nt) }),
     [c, tr, nc, nt],
   )
-  const yRange = useHeldRange(fitRange([...curves.control, ...curves.treated, ...curves.shared], 0))
+  const yRange = useHeldRange(zeroRange([...curves.control, ...curves.treated, ...curves.shared]))
 
   const build = useCallback(
     (fig: Figure) =>

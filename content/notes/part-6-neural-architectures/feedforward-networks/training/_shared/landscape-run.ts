@@ -3,27 +3,25 @@
  * (`moons`), a small multilayer perceptron (`mlp`) trained twice by `fit` with minibatch Adam, either from two
  * random initialisations or from one shared run split after a number of epochs (different minibatch orders afterwards);
  * the loss along the straight segment between the two solutions (`interpolationSlice`, `barrier`); a quadratic
- * Bézier curve between them whose control point is trained to lower the mean loss along the curve (`fitBezierCurve`,
- * a stand-in sketched in OMAI_ENGINE_GAPS.md under training-1; `bezierSlice` evaluates it); and a grid of losses
- * (`slice2d`) over the plane through the two solutions and the control point, or over two filter-normalised random
- * directions around the first solution (`randomDirection`).
+ * Bézier curve between them whose control point is trained to lower the mean loss along the curve (`fitBezierCurve`;
+ * `bezierSlice` evaluates it); and a grid of losses (`slice2d`) over the plane through the two solutions and the control
+ * point, or over two filter-normalised random directions around the first solution (`randomDirection`).
  */
-import { valueAndGrad } from 'omai-engine/autodiff'
 import { generate, xy } from 'omai-engine/data'
 import { moons } from 'omai-engine/datasets'
 import { crossEntropy } from 'omai-engine/losses'
 import { fit, mlp, type Params } from 'omai-engine/nn'
 import {
   adam,
-  applyUpdates,
   barrier,
   bezierSlice,
+  fitBezierCurve,
   interpolationSlice,
   randomDirection,
   slice2d,
 } from 'omai-engine/optim'
-import { foldIn, keyFromPath, uniform, type Key } from 'omai-engine/random'
-import { add, mul, sub, sum, toFlat, treeLeaves, treeMap, type Value } from 'omai-engine/tensor'
+import { foldIn, keyFromPath, type Key } from 'omai-engine/random'
+import { mul, sub, sum, toFlat, treeLeaves, treeMap, type Value } from 'omai-engine/tensor'
 
 export type Pairing = 'independent' | 'spawn'
 export type View = 'plane' | 'random'
@@ -71,39 +69,6 @@ const GRID = 31
 const dot = (u: Params, v: Params) =>
   treeLeaves(treeMap((x: Value, y: Value) => sum(mul(x, y)), u, v)).reduce((s, x) => s + Number(toFlat(x)[0]), 0)
 
-/**
- * Stand-in for the engine's missing curve fitter: train the control point θ_C of the quadratic Bézier curve
- * φ(t) = (1 − t)²θ_A + 2t(1 − t)θ_C + t²θ_B by Adam on L(φ(t)) at one t ~ U(0, 1) per step (Garipov et al. 2018),
- * starting from the midpoint of the two ends.
- */
-export function fitBezierCurve(
-  loss: LossFn,
-  a: Params,
-  b: Params,
-  options: { steps: number; learningRate: number; key: Key },
-): Params {
-  let c = treeMap((x: Value, y: Value) => mul(add(x, y), 0.5), a, b)
-  const opt = adam({ learningRate: options.learningRate })
-  let state = opt.init(c)
-  for (let s = 0; s < options.steps; s++) {
-    const t = Number(toFlat(uniform(foldIn(options.key, s), [1]))[0])
-    const along = (cc: Params) =>
-      loss(
-        treeMap(
-          (x: Value, m: Value, y: Value) => add(add(mul(x, (1 - t) ** 2), mul(m, 2 * (1 - t) * t)), mul(y, t * t)),
-          a,
-          cc,
-          b,
-        ),
-      )
-    const { grad } = valueAndGrad(along)(c)
-    const out = opt.update(grad, state, c)
-    state = out.state
-    c = applyUpdates(c, out.updates) as Params
-  }
-  return c
-}
-
 export function landscapeStudy(input: LandscapeInput, progress: (f: number) => void = () => {}): LandscapeStudy {
   const root = keyFromPath(0, 4400, input.seed)
   const data = generate(moons, { knobs: { n: 200, noise: 0.15, spacing: 'random' }, key: foldIn(root, 0) }).data
@@ -140,7 +105,7 @@ export function landscapeStudy(input: LandscapeInput, progress: (f: number) => v
   progress(0.45)
   const thetaC = fitBezierCurve(loss, thetaA, thetaB, {
     steps: input.curveSteps,
-    learningRate: 0.01,
+    optimizer: adam({ learningRate: 0.01 }),
     key: foldIn(root, 30),
   })
   progress(0.75)

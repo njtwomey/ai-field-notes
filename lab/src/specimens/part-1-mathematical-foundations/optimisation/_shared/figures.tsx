@@ -4,7 +4,7 @@
  * transformations sgd / adagrad / rmsprop / adam through `minimizer`, Newton, the dogleg trust region, BFGS, L-BFGS,
  * conjugate gradients, Nelder–Mead, CMA-ES and proximal gradient), stepped with `iterate`.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { himmelblau, quadraticBowl, rastrigin, rosenbrock, type TestFunction } from 'omai-engine/datasets'
 import {
   adagrad,
@@ -49,6 +49,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useSettled,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 
@@ -84,16 +85,6 @@ function surfaceOf(fn: TestFunction, box: Box, n = 90): number[][] {
 
 function surfaceLayer(z: number[][], box: Box): Layer {
   return heatmap(z, { x: [...box[0]], y: [...box[1]], ramp: 'blues', label: 'log₁₀(1 + f)' })
-}
-
-/** A value that follows `value` once it has stopped changing for `ms`. */
-function useSettled<T>(value: T, ms = 150): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 const clip = (v: number, [lo, hi]: readonly [number, number]) => Math.min(Math.max(v, lo), hi)
@@ -341,7 +332,10 @@ export function RosenbrockSpecimen() {
   const spec = METHODS.find((m) => m.value === method)
   const surface = useMemo(() => surfaceLayer(surfaceOf(ROSEN, ROSEN_BOX), ROSEN_BOX), [])
   // Up to 3000 steps per change: a dragged start recomputes once it rests.
-  const start = useSettled(useMemo(() => [sx, sy] as const, [sx, sy]))
+  const start = useSettled(
+    useMemo(() => [sx, sy] as const, [sx, sy]),
+    150,
+  )
   const frames = useMemo(() => runMethod(method, ROSEN, start, lr, 3000), [method, start, lr])
   const playback = useWalk(frames.length, frames)
   const at = Math.min(playback.frame, frames.length - 1)
@@ -675,7 +669,10 @@ export function NelderMeadSpecimen() {
   const { values, set } = useParams({ sx: -1, sy: -1 })
   const { sx, sy } = values
   const surface = useMemo(() => surfaceLayer(surfaceOf(HIMMELBLAU, HIMMELBLAU_BOX), HIMMELBLAU_BOX), [])
-  const start = useSettled(useMemo(() => [sx, sy] as const, [sx, sy]))
+  const start = useSettled(
+    useMemo(() => [sx, sy] as const, [sx, sy]),
+    150,
+  )
   // Zero tolerances: the run goes on until the step cap or until the simplex collapses exactly.
   const states: NelderMeadState[] = useMemo(
     () =>

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -9,11 +9,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator } from 'omai-engine/random'
 import { cumsum, toFlat } from 'omai-engine/tensor'
-import { barBins, fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import { hippoOnline, hippoReconstruct, hippoWindow, type HippoMeasure } from '../_shared/ssm'
 
 const T = 1000
@@ -99,21 +100,11 @@ export function HippoMemory() {
   )
   const buildBottom = useCallback(
     (fig: Figure) =>
-      cartesian(
-        [
-          histogram(index, {
-            ...barBins(index, h),
-            name: 'state h_n(t)',
-            colour: tk.tab1,
-            opacity: 1,
-          }),
-        ],
-        {
-          figure: fig,
-          x: { label: 'coefficient n', limits: [-0.5, 63.5] },
-          y: { label: 'h_n(t)', limits: cRange },
-        },
-      ),
+      cartesian([columns([{ x: index, height: h, width: 0.8, name: 'state h_n(t)', colour: tk.tab1, opacity: 1 }])], {
+        figure: fig,
+        x: { label: 'coefficient n', limits: [-0.5, 63.5] },
+        y: { label: 'h_n(t)', limits: cRange },
+      }),
     [index, h, cRange, tk],
   )
 

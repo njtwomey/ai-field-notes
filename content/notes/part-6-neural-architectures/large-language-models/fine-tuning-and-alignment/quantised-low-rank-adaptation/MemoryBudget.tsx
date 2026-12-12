@@ -6,13 +6,11 @@ import {
   ControlPanel,
   FigureFrame,
   NumberField,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
   useParams,
   useTokens,
-  type ReadoutItem,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slotColour } from '../../../_shared/axis-helpers'
@@ -95,20 +93,6 @@ const ATTENTION_OPTIONS: { value: NonNullable<FineTuningSetup['attention']>; lab
   { value: 'fused', label: 'fused kernel, recomputed' },
   { value: 'stored', label: 'stored, 5as/h term' },
 ]
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-col gap-2">
-      {groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function MemoryBudget() {
   const t = useTokens()
@@ -230,6 +214,40 @@ export function MemoryBudget() {
   const [full, lora, qlora] = result
   return (
     <FigureFrame
+      readouts={[
+        ...result
+          .map((r) => ({
+            label: r.label,
+            value: `${gb(r.memory.total)}${r.memory.fits ? `, fits one ${device.name}` : ''}`,
+          }))
+          .map((r) => ({ ...r, group: 'memory per device' })),
+        { label: 'adapter parameters Ψₐ', value: formatNumber(adapters), group: 'adapters' },
+        {
+          label: 'share of the model',
+          value: `${formatNumber((100 * adapters) / shape.parameters)}%`,
+          group: 'adapters',
+        },
+        {
+          label: 'FLOPs per token, full',
+          value: formatNumber(full.compute.flopsPerToken),
+          group: `compute, ${formatNumber(tokens * epochs)} tokens on ${device.name}`,
+        },
+        {
+          label: 'FLOPs per token, LoRA and QLoRA',
+          value: formatNumber(lora.compute.flopsPerToken),
+          group: `compute, ${formatNumber(tokens * epochs)} tokens on ${device.name}`,
+        },
+        {
+          label: 'full: GPU time, cost',
+          value: `${duration(full.compute.seconds)}, $${formatNumber(full.compute.cost)}`,
+          group: `compute, ${formatNumber(tokens * epochs)} tokens on ${device.name}`,
+        },
+        {
+          label: 'LoRA and QLoRA: GPU time, cost',
+          value: `${duration(qlora.compute.seconds)}, $${formatNumber(qlora.compute.cost)}`,
+          group: `compute, ${formatNumber(tokens * epochs)} tokens on ${device.name}`,
+        },
+      ]}
       width="fill"
       height="auto"
       title="Fine-tuning memory budget"
@@ -345,39 +363,6 @@ export function MemoryBudget() {
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'memory per device',
-              items: result.map((r) => ({
-                label: r.label,
-                value: `${gb(r.memory.total)}${r.memory.fits ? `, fits one ${device.name}` : ''}`,
-              })),
-            },
-            {
-              title: 'adapters',
-              items: [
-                { label: 'adapter parameters Ψₐ', value: formatNumber(adapters) },
-                { label: 'share of the model', value: `${formatNumber((100 * adapters) / shape.parameters)}%` },
-              ],
-            },
-            {
-              title: `compute, ${formatNumber(tokens * epochs)} tokens on ${device.name}`,
-              items: [
-                { label: 'FLOPs per token, full', value: formatNumber(full.compute.flopsPerToken) },
-                { label: 'FLOPs per token, LoRA and QLoRA', value: formatNumber(lora.compute.flopsPerToken) },
-                {
-                  label: 'full: GPU time, cost',
-                  value: `${duration(full.compute.seconds)}, $${formatNumber(full.compute.cost)}`,
-                },
-                {
-                  label: 'LoRA and QLoRA: GPU time, cost',
-                  value: `${duration(qlora.compute.seconds)}, $${formatNumber(qlora.compute.cost)}`,
-                },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

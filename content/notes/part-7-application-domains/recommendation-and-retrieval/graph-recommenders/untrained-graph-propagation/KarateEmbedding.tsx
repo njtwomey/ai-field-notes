@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, fitRange } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { karateClub } from 'omai-engine/datasets'
 import { normalisedAdjacency } from 'omai-engine/graph'
@@ -133,15 +141,6 @@ function graphLayers(Z: Matrix, t: Tokens) {
   ]
 }
 
-/** An axis range that only grows. */
-function useHeldRange(values: number[]): Range {
-  const fit = niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
-
 const MODES: { value: Mode; label: string }[] = [
   { value: 'gcn', label: 'tanh GCN' },
   { value: 'linear', label: 'linear Â^K R' },
@@ -160,8 +159,20 @@ export function KarateEmbedding() {
     return s / SEEDS
   }, [mode, layers])
 
-  const xRange = useHeldRange(Z.map((z) => z[0]))
-  const yRange = useHeldRange(Z.map((z) => z[1]))
+  const xRange = useHeldRange(
+    fitRange(
+      Z.map((z) => z[0]),
+      [-1, 1],
+      0.05,
+    ),
+  )
+  const yRange = useHeldRange(
+    fitRange(
+      Z.map((z) => z[1]),
+      [-1, 1],
+      0.05,
+    ),
+  )
   const build = useCallback(
     (fig: Figure) =>
       cartesian(graphLayers(Z, t), {

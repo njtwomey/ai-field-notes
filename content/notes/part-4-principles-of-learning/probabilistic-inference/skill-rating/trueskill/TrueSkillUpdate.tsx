@@ -5,12 +5,20 @@ import type { DiagramSpec } from '@/components/diagram/types'
 import { MathText } from '@/components/content/MathText'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { normal } from 'omai-engine/dists'
 import { TS_DEFAULTS, drawMargin, trueSkill1v1, type Outcome } from '../_shared/skill'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 const OUTCOMES: { value: Outcome; label: string }[] = [
   { value: 'win', label: 'A wins' },
@@ -147,13 +155,8 @@ export function TrueSkillUpdate() {
 
   const spec = useMemo(() => graph(k), [k])
 
-  const yTop = useHeldRange(
-    fitRange(
-      skillCurves.flatMap((c) => c.y as number[]),
-      0,
-    ),
-  )
-  const yDiff = useHeldRange(fitRange([...diff.prior, ...diff.truncated, ...diff.matched], 0))
+  const yTop = useHeldRange(zeroRange(skillCurves.flatMap((c) => c.y as number[])))
+  const yDiff = useHeldRange(zeroRange([...diff.prior, ...diff.truncated, ...diff.matched]))
 
   const buildSkills = useCallback(
     (fig: Figure) =>

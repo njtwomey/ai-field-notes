@@ -1,13 +1,23 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { BOUNDARIES } from './boundaries'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, THIN, useHeldRange } from '../../_shared/figure-helpers'
+import { THIN, zeroRange } from '../../_shared/figure-helpers'
 
 type Design = 'naive' | 'pocock' | 'obf'
 type Alpha = '0.01' | '0.05' | '0.1'
@@ -121,8 +131,8 @@ export function Peeking() {
     [drawn, r.bounds, drawnPaths, lookAxis, K, t],
   )
 
-  const rateX = useHeldRange(fitRange([1, Math.max(K, 2)]))
-  const rateY = useHeldRange(fitRange([...r.cumulative, Number(alpha)], { zero: true }))
+  const rateX = useHeldRange(fitRange([1, Math.max(K, 2)], [0, 1], 0.04))
+  const rateY = useHeldRange(zeroRange([...r.cumulative, Number(alpha)]))
   const buildRate = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = [{ name: 'simulated', x: lookAxis, y: r.cumulative, colour: t.tab1, width: 2 }]

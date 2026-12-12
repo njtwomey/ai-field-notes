@@ -2,13 +2,14 @@
  * A label tree against exhaustive scoring for extreme multilabel classification, in the stage worker. Labels are unit
  * vectors in 32 dimensions grouped in topics of 16; a query is the normalised sum of three labels of one topic plus
  * noise, and those three labels are its true labels. Every method scores a label by the inner product of its vector
- * with the query. The exhaustive method scores all `L` labels; the label tree (the `labelTree` stand-in, built with
- * omai `kMeans`) scores only the labels in the leaves a beam search reaches. Precision at k is omai's `precisionAtK`.
+ * with the query. The exhaustive method scores all `L` labels; the label tree (omai's `labelTree`, balanced 2-means)
+ * scores only the labels in the leaves omai's `beamSearch` reaches. Precision at k is omai's `precisionAtK`.
  */
 import { precisionAtK } from 'omai-engine/metrics'
+import { beamSearch, labelTree } from 'omai-engine/numerics/spatial'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
-import { beamSearch, exhaustiveTop, labelTree, unitMean } from '../_shared/label-tree'
+import { exhaustiveTop, unitMean } from '../_shared/label-tree'
 
 export interface TreeInput {
   /** Number of labels. */
@@ -75,7 +76,8 @@ export function treeStudy(input: TreeInput, progress: (fraction: number) => void
     const sum = labelVectors[truth[0]].map((_, d) => truth.reduce((a, l) => a + labelVectors[l][d], 0))
     queries.push({ x: unitMean([sum.map((v, d) => v + noise * qNoise[i][d])]), truth })
   }
-  const nodes = labelTree(labelVectors, leafSize, seed)
+  const tree = labelTree(labelVectors, { leafSize, key: keyFromPath(seed, 3) })
+  const nodes = tree.nodes
   progress(0.3)
   // Relevance rows for omai's precisionAtK, and a score matrix that puts a ranked top 3 first.
   const relevance = queries.map((qq) => {
@@ -95,7 +97,7 @@ export function treeStudy(input: TreeInput, progress: (fraction: number) => void
     let scored = 0
     let agreement = 0
     const tops = queries.map((qq, i) => {
-      const r = beamSearch(nodes, labelVectors, qq.x, beam, 3)
+      const r = beamSearch(tree, qq.x, { beam, k: 3 })
       scored += r.scored
       agreement += r.top.filter((l) => exact[i].includes(l)).length / 3
       return r.top

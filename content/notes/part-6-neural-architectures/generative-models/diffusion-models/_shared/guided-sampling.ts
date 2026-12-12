@@ -2,23 +2,19 @@
  * Classifier-free guidance on a planted two-dimensional mixture, for the guidance figures: three classes, each one
  * isotropic Gaussian component of omai's `gaussianMixtureTruth`, so the conditional and unconditional noise
  * predictions are exact and no network is trained. The guided model is the engine's `guidedModel`; DDIM is the
- * engine's `sampleDiffusion`; static thresholding is the sampler's `clipX0`.
- *
- * `dynamicThresholdModel` stands in for a missing engine function (dynamic thresholding, Saharia et al., 2022): it
- * rescales each sample's clean-data estimate by a high quantile of its absolute values when that quantile exceeds 1.
+ * engine's `sampleDiffusion`; static thresholding is the sampler's `clipX0`; dynamic thresholding (Saharia et al., 2022)
+ * is the engine's `dynamicThresholding`, which rescales each sample's clean-data estimate by a high quantile of its
+ * absolute values when that quantile exceeds 1.
  */
 import { keyFromPath } from 'omai-engine/random'
-import { quantile } from 'omai-engine/stats'
 import {
+  dynamicThresholding,
   gaussianMixtureTruth,
   guidedModel,
   linearSchedule,
   sampleDiffusion,
-  toX0AndNoise,
-  type DiffusionModel,
-  type NoiseSchedule,
 } from 'omai-engine/stochastic'
-import { div, mul, sub, tensor, toArray } from 'omai-engine/tensor'
+import { toArray } from 'omai-engine/tensor'
 
 /** The schedule of the guidance figures: the engine's linear variance-preserving schedule (β from 0.1 to 20). */
 export const GUIDANCE_SCHEDULE = linearSchedule()
@@ -36,30 +32,6 @@ export const MIXTURE = gaussianMixtureTruth({ means: CLASS_MEANS.map((m) => [...
 
 /** How the clean-data estimate is kept in range at each step. */
 export type Thresholding = 'none' | 'static' | 'dynamic'
-
-/**
- * Dynamic thresholding as a model wrapper (stand-in for a missing engine function). At each step the noise prediction
- * is turned into a clean-data estimate x̂₀; per sample, s = max(1, quantile of |x̂₀| at level q); x̂₀ is clipped to
- * [−s, s] and divided by s; the noise prediction consistent with the new x̂₀ is returned.
- *
- * @param model - A noise-predicting model.
- * @param schedule - Its schedule.
- * @param level - The quantile level q in [0, 1] (1 takes the largest absolute value).
- * @returns The thresholded model.
- */
-export function dynamicThresholdModel(model: DiffusionModel, schedule: NoiseSchedule, level: number): DiffusionModel {
-  return (x, t) => {
-    const a = schedule.alpha(t)
-    const s = schedule.sigma(t)
-    const { x0 } = toX0AndNoise('epsilon', model(x, t), x, a, s)
-    const rows = toArray(x0) as number[][]
-    const fixed = rows.map((row) => {
-      const bound = Math.max(1, quantile(row.map(Math.abs), level))
-      return row.map((v) => Math.min(bound, Math.max(-bound, v)) / bound)
-    })
-    return div(sub(x, mul(tensor(fixed), a)), s)
-  }
-}
 
 /** A guided sampling run: the final samples as rows. */
 export interface GuidedRun {
@@ -87,7 +59,7 @@ export function guidedRun(
     MIXTURE.model(schedule, 'epsilon'),
     1 + weight,
   )
-  const model = thresholding === 'dynamic' ? dynamicThresholdModel(guided, schedule, 1) : guided
+  const model = thresholding === 'dynamic' ? dynamicThresholding(guided, schedule, { percentile: 1 }) : guided
   const { x } = sampleDiffusion(
     {
       schedule,

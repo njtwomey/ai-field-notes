@@ -13,9 +13,9 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { localLinear, nadarayaWatson, type SmoothingKernel } from 'omai-engine/stats/smoothing'
+import { localLinear, nadarayaWatson, type SmoothingKernel, smootherWeights } from 'omai-engine/stats/smoothing'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-import { smootherWeights, stems } from '../_shared/linear-smoothers'
+import { stems } from '../_shared/linear-smoothers'
 
 const GRID = Array.from(toFlat(linspace(0, 1, 201)))
 const NOISE = 0.3
@@ -62,11 +62,13 @@ export function KernelRegressionExplorer() {
   const nw = useMemo(() => Array.from(toFlat(nadarayaWatson(data.x, data.y, GRID, opts))), [data, opts])
   const ll = useMemo(() => Array.from(toFlat(localLinear(data.x, data.y, GRID, opts))), [data, opts])
 
-  // The weights lⱼ(x₀) of each estimator at the target, from the estimators applied to unit responses.
+  // The weights lⱼ(x₀) of each estimator at the target (omai's smootherWeights: the estimators applied to unit responses).
   const weights = useMemo(() => {
     const n = data.x.length
-    const nwW = smootherWeights((e) => item(nadarayaWatson(data.x, e, [p.x0], opts)), n)
-    const llW = smootherWeights((e) => item(localLinear(data.x, e, [p.x0], opts)), n)
+    // A weight that comes back NaN (a compact kernel with no point in its window) is 0.
+    const row = (w: Parameters<typeof toFlat>[0]) => Array.from(toFlat(w), (v) => (Number.isFinite(v) ? v : 0))
+    const nwW = row(smootherWeights((e) => nadarayaWatson(data.x, e, [p.x0], opts), n))
+    const llW = row(smootherWeights((e) => localLinear(data.x, e, [p.x0], opts), n))
     const dot = (w: number[], v: number[]) => w.reduce((s, wi, i) => s + wi * v[i], 0)
     const offset = data.x.map((xi) => xi - p.x0)
     // A compact kernel narrower than the gap around x₀ sees no data: the estimate is undefined there.

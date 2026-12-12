@@ -414,22 +414,6 @@ export function plantedItems(
   })
 }
 
-/** Readouts in titled groups (a muted heading over each group's pairs), under the panels. */
-export function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-10 gap-y-3">
-      {groups
-        .filter((g) => g.items.length)
-        .map((g) => (
-          <div key={g.title} className="flex flex-col gap-1">
-            <div className="text-xs text-muted-foreground">{g.title}</div>
-            <Readouts items={g.items} />
-          </div>
-        ))}
-    </div>
-  )
-}
-
 // ── Refining a description by hand ──────────────────────────────────────────────────────────────────────────────
 
 const NUMERIC_OPS: { value: SelectorOp; label: string }[] = [

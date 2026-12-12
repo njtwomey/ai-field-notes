@@ -3,11 +3,9 @@
  * Gaussian noise added to every coordinate, and three estimates of d. Two are local and come from the engine's
  * `intrinsicDimension`: the TwoNN estimator of Facco et al., from the ratio of the second to the first neighbour
  * distance, and the maximum-likelihood estimator of Levina and Bickel at each neighbourhood size k, averaged over points
- * as MacKay and Ghahramani proposed (the inverse estimates averaged, then inverted). The engine's `'mleCorrected'` divides
- * each inverse estimate by k - 2; MacKay and Ghahramani's average, unbiased for 1/d, divides by k - 1, so its curve is
- * rescaled by (k - 1) / (k - 2) (see OMAI_ENGINE_GAPS.md, omai-0.1.14 integration: :repr). The third is global: the
- * number of principal components (the engine's `pca`) needed for 95% of the variance. `dimensionStudy` runs in the
- * site's stage worker.
+ * as MacKay and Ghahramani proposed (the engine's `'mleCorrected'`: the inverse estimates, each a mean of k - 1 log
+ * ratios, averaged and then inverted). The third is global: the number of principal components (the engine's `pca`)
+ * needed for 95% of the variance. `dimensionStudy` runs in the site's stage worker.
  */
 import { pca } from 'omai-engine/decomposition'
 import { swissRollEmbedding } from 'omai-engine/datasets'
@@ -103,8 +101,7 @@ export function estimateDimension(x: readonly (readonly number[])[]): Estimates 
 
   // Levina-Bickel at each k, the inverse estimates averaged over points and inverted (MacKay and Ghahramani).
   const ks = Array.from({ length: MAX_K - 2 }, (_, i) => i + 3)
-  const curve = intrinsicDimension(x as number[][], { method: 'mleCorrected', k: ks }).curve?.dimension ?? []
-  const mle = curve.map((v, i) => (v * (ks[i] - 1)) / (ks[i] - 2))
+  const mle = intrinsicDimension(x as number[][], { method: 'mleCorrected', k: ks }).curve?.dimension ?? []
 
   const fit = pca.with({ nComponents: null }).fit({ x: x as number[][] })
   const ratio = fit.params.explainedVarianceRatio

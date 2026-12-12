@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtri } from 'omai-engine/numerics/special'
@@ -28,14 +36,6 @@ const PAST = Array.from({ length: SHOWN }, (_, i) => i - SHOWN + 1)
 const AHEAD = Array.from({ length: H }, (_, i) => i + 1)
 const FUTURE_X = Array.from({ length: H + 1 }, (_, i) => i)
 
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
-
 /** Two curves drawn as one, broken by NaN, so they share one legend entry. */
 const pair = (x: number[], a: number[], b: number[]) => ({ x: [...x, Number.NaN, ...x], y: [...a, Number.NaN, ...b] })
 
@@ -54,7 +54,13 @@ function quantile(sorted: number[], p: number) {
 
 export function IntervalFan() {
   const tk = useTokens()
-  const { values, set } = useParams({ phi: 0.8, noise: 'gaussian' as Noise, level: '0.95' as Level, drawn: 20, seed: 2 })
+  const { values, set } = useParams({
+    phi: 0.8,
+    noise: 'gaussian' as Noise,
+    level: '0.95' as Level,
+    drawn: 20,
+    seed: 2,
+  })
   const state = values
   const coverage = Number(state.level)
 
@@ -152,7 +158,13 @@ export function IntervalFan() {
       },
       { name: 'observed', x: PAST, y: result.history, colour: tk.fg, width: 2 },
       { name: 'point forecast', x: AHEAD, y: result.mean, colour: tk.tab0, width: 2 },
-      { name: 'analytic Gaussian interval', ...pair(AHEAD, result.aLo, result.aHi), colour: tk.tab1, width: 2, dash: 'dashed' },
+      {
+        name: 'analytic Gaussian interval',
+        ...pair(AHEAD, result.aLo, result.aHi),
+        colour: tk.tab1,
+        width: 2,
+        dash: 'dashed',
+      },
       { name: 'bootstrap interval', ...pair(AHEAD, result.bLo, result.bHi), colour: tk.tab2, width: 2 },
     ]
   }, [result, futures, many, tk])
@@ -162,7 +174,14 @@ export function IntervalFan() {
   const yRange = useHeldRange(
     niceRange(
       padRange(
-        extentOf([...result.history, ...result.aLo, ...result.aHi, ...result.bLo, ...result.bHi, ...futures.y.filter(Number.isFinite)]) ?? [-1, 1],
+        extentOf([
+          ...result.history,
+          ...result.aLo,
+          ...result.aHi,
+          ...result.bLo,
+          ...result.bHi,
+          ...futures.y.filter(Number.isFinite),
+        ]) ?? [-1, 1],
         0.04,
       ),
     ),
@@ -195,8 +214,24 @@ export function IntervalFan() {
           />
           <Choice label="shocks" value={state.noise} options={NOISES} onChange={(v) => set({ noise: v })} />
           <Choice label="nominal coverage" value={state.level} options={LEVELS} onChange={(v) => set({ level: v })} />
-          <NumberField label="paths" value={state.drawn} onChange={(v) => set({ drawn: v })} min={1} max={50} step={1} integer />
-          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
+          <NumberField
+            label="paths"
+            value={state.drawn}
+            onChange={(v) => set({ drawn: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={[

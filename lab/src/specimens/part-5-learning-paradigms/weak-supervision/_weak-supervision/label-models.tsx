@@ -29,9 +29,9 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 const f3 = (v: number | undefined) =>

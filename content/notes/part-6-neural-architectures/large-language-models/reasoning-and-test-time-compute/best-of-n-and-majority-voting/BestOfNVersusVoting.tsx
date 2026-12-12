@@ -3,20 +3,23 @@ import { cartesian, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import {
-  bestOfNCurve,
-  coverage,
-  majorityVoteAccuracy,
-  scoreDensities,
-  scoreGrid,
-  type ScoreModel,
-} from '../_shared/test-time-curves'
+import { passAtKExact } from 'omai-engine/metrics'
+import { bestOfNCurve, majorityVoteAccuracy } from 'omai-engine/stats'
+import { item, toFlat, type Value } from 'omai-engine/tensor'
+import { scoreDensities, scoreGrid, type ScoreModel } from '../_shared/test-time-curves'
 
 const N_MAX = 1024
 const VOTE_MAX = 256
 /** About four sample counts per doubling, from 1 to N_MAX. */
 const NS = [...new Set(Array.from({ length: 41 }, (_, i) => Math.round(2 ** (i / 4))))]
 const VOTE_NS = NS.filter((n) => n <= VOTE_MAX)
+const numbers = (v: Value): number[] => Array.from(toFlat(v), Number)
+
+/** Best-of-N accuracy and the mean score of the pick for each N, as arrays. */
+function bestOf(model: ScoreModel, ns: readonly number[]) {
+  const curve = bestOfNCurve(model, [...ns])
+  return { accuracy: numbers(curve.accuracy), score: numbers(curve.score) }
+}
 
 /**
  * Best-of-N under a reward model whose scores on wrong answers have a heavier upper tail than on correct ones, beside
@@ -30,10 +33,10 @@ export function BestOfNVersusVoting() {
   const n = Math.max(1, Math.min(N_MAX, Math.round(values.n)))
   const model: ScoreModel = useMemo(() => ({ p, separation, wrongSpread: spread }), [p, separation, spread])
 
-  const best = useMemo(() => bestOfNCurve(model, NS), [model])
+  const best = useMemo(() => bestOf(model, NS), [model])
   const vote = useMemo(() => VOTE_NS.map((k) => majorityVoteAccuracy(k, p, m)), [p, m])
-  const cover = useMemo(() => NS.map((k) => coverage(p, k)), [p])
-  const atN = useMemo(() => bestOfNCurve(model, [n]), [model, n])
+  const cover = useMemo(() => NS.map((k) => item(passAtKExact(p, k))), [p])
+  const atN = useMemo(() => bestOf(model, [n]), [model, n])
   const voteAtN = useMemo(() => (n <= VOTE_MAX ? majorityVoteAccuracy(n, p, m) : NaN), [n, p, m])
   const peak = useMemo(() => {
     let k = 0

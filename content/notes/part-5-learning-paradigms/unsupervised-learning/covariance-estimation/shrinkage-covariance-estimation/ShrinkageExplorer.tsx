@@ -9,12 +9,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
 import { covarianceEstimator, quadraticInverseShrinkage } from 'omai-engine/covariance'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/charts'
 import { ar1Covariance, eigenvalues, gaussianRows, scaledFrobenius, type Matrix } from '../_shared/covariance'
 
 const P = 40

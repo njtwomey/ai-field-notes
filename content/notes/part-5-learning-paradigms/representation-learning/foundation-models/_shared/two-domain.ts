@@ -11,8 +11,8 @@
  * directions that the source tasks taught. The best linear probe on the features B0 x has accuracy 1 - theta / pi on
  * Gaussian inputs, where theta is the angle between w and its projection on the row space of B0.
  *
- * Four routes adapt the encoder to n labelled target examples, each with SGD (momentum 0.9) for the same number of
- * full-batch steps: the linear probe (a Linear(4, 1) head trained on the frozen features x B0^T), fine-tuning (encoder
+ * Four routes adapt the encoder to n labelled target examples (omai `adaptPretrained`), each with SGD (momentum 0.9)
+ * for the same number of full-batch steps: the linear probe (a Linear(4, 1) head trained on the frozen features x B0^T), fine-tuning (encoder
  * from B0, a fresh head, everything trained), probing then fine-tuning (as fine-tuning, with the probe's head) and
  * training from scratch (a fresh encoder and head). The weight-space ensemble of WiSE-FT averages the parameters of the
  * probe model and of the model fine-tuned from it.
@@ -20,7 +20,7 @@
 import { xy } from 'omai-engine/data'
 import { binaryCrossEntropyWithLogits } from 'omai-engine/losses'
 import { accuracyScore, expectedCalibrationError } from 'omai-engine/metrics'
-import { fit, Linear, orthogonal, type Params, Sequential } from 'omai-engine/nn'
+import { adaptPretrained, fit, Linear, orthogonal, type Params, Sequential } from 'omai-engine/nn'
 import { lstsq } from 'omai-engine/numerics/linalg'
 import { adamw, incrementalUpdate, sgd } from 'omai-engine/optim'
 import { foldIn, type Key, keyFromPath, normal } from 'omai-engine/random'
@@ -136,37 +136,29 @@ function network(encoder: Matrix | null, head: Params | null, key: Key): Sequent
 
 const optimiser = (rate: number) => sgd({ learningRate: rate, momentum: 0.9 })
 
-/** The linear probe: a head trained on the frozen features x B0^T. Returns the head's parameters. */
-function probeHead(encoder: Matrix, x: Matrix, y: readonly number[], o: AdaptOptions): Params {
-  const features = x.map((r) => encoder.map((row) => dot(row, r)))
-  const head = new Linear(FEATURES, 1, { key: foldIn(o.key, 1) })
-  fit(
-    head,
-    xy(
-      features,
-      y.map((v) => [v]),
-    ),
-    { loss, optimizer: optimiser(o.learningRate), epochs: o.steps },
-  )
-  return head.params
-}
-
-/** Adapt the pretrained encoder by one route; the probe comes back as the network with the frozen encoder. */
-export function adapt(route: Route, encoder: Matrix, x: Matrix, y: readonly number[], o: AdaptOptions): Sequential {
-  if (route === 'probe') return network(encoder, probeHead(encoder, x, y, o), o.key)
-  const start =
-    route === 'scratch'
-      ? network(null, null, foldIn(o.key, 2))
-      : network(encoder, route === 'probe-then-fine-tune' ? probeHead(encoder, x, y, o) : null, o.key)
-  fit(
-    start,
+/**
+ * Adapt the pretrained encoder by one route (omai `adaptPretrained`). The fresh head is keyed by `o.key` on every route,
+ * so the routes that start from a fresh head start from the same one.
+ */
+export function adapt(route: Route, encoder: Matrix, x: Matrix, y: readonly number[], o: AdaptOptions) {
+  const pretrained = new Linear(INPUT_DIM, FEATURES, { bias: false, key: foldIn(o.key, 0) })
+  return adaptPretrained(
+    pretrained,
     xy(
       x,
       y.map((v) => [v]),
     ),
-    { loss, optimizer: optimiser(o.learningRate), epochs: o.steps },
+    {
+      route,
+      pretrained: { weight: tensor(encoder) },
+      head: () => new Linear(FEATURES, 1, { key: foldIn(o.key, 1) }),
+      loss,
+      optimizer: optimiser,
+      learningRate: o.learningRate,
+      epochs: o.steps,
+      key: o.key,
+    },
   )
-  return start
 }
 
 /** Accuracy and expected calibration error (top-label, 10 bins) of a network on labelled inputs. */
@@ -237,7 +229,7 @@ export function labelSweep(input: LabelSweepInput, progress: (fraction: number) 
       const y = labelsOf(x, w)
       const o: AdaptOptions = { learningRate: input.learningRate, steps: input.steps, key: foldIn(root, 100 + r) }
       for (const route of ROUTES) {
-        const a = score(adapt(route, encoder, x, y, o), test, testY).accuracy
+        const a = score(adapt(route, encoder, x, y, o).model, test, testY).accuracy
         sums[route][i] = (sums[route][i] ?? 0) + a / REPEATS
       }
       progress((r * LABEL_GRID.length + i + 1) / total)
@@ -317,19 +309,11 @@ export function shiftStudy(input: ShiftStudyInput, progress: (fraction: number) 
   const x = project(gaussian(foldIn(root, 1), input.labels), inside)
   const y = labelsOf(x, w)
   const o: AdaptOptions = { learningRate: input.learningRate, steps: input.steps, key: foldIn(root, 2) }
-  const probe = adapt('probe', encoder, x, y, o)
+  const probe = adapt('probe', encoder, x, y, o).model
   progress(0.2)
-  const tuned = adapt('fine-tune', encoder, x, y, o)
+  const tuned = adapt('fine-tune', encoder, x, y, o).model
   progress(0.5)
-  const lpft = network(encoder, probe.params['1'] as Params, o.key)
-  fit(
-    lpft,
-    xy(
-      x,
-      y.map((v) => [v]),
-    ),
-    { loss, optimizer: optimiser(o.learningRate), epochs: o.steps },
-  )
+  const lpft = adapt('probe-then-fine-tune', encoder, x, y, o).model
   progress(0.8)
   const models: Record<ShiftRoute, Sequential> = {
     probe,

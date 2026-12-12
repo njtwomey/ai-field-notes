@@ -138,13 +138,13 @@ function byGenerality(space: AttributeSpace) {
 }
 
 /**
- * The members of the version space between the boundaries of a step, most general first, and the empty hypothesis while S = {∅} (omai's
- * enumeration leaves it out) last, after the others from the most general.
+ * The members of the version space between the boundaries of a step, most general first, and the empty hypothesis
+ * (a member while S = {∅}) last.
  */
 export function members(space: AttributeSpace, s: CandidateEliminationStep): Hypothesis[] {
-  const inner = versionSpaceMembers({ specific: s.S, general: s.G, domains: space.values, collapsed: s.collapsed })
-  const empty = s.S.filter(isEmpty).slice(0, 1)
-  return [...[...inner].sort(byGenerality(space)), ...empty]
+  const all = versionSpaceMembers({ specific: s.S, general: s.G, domains: space.values, collapsed: s.collapsed })
+  const order = byGenerality(space)
+  return [...all].sort((a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || order(a, b))
 }
 
 /** How the version space labels an instance: every member says positive, every one says negative, or they disagree. */
@@ -159,6 +159,5 @@ export function vote(
     { specific: s.S, general: s.G, domains: space.values, collapsed: s.collapsed },
     valuesOf(space, x),
   )
-  const negative = v.negative + (s.S.some(isEmpty) ? 1 : 0)
-  return v.positive === size ? 'positive' : negative === size ? 'negative' : 'disagree'
+  return v.positive === size ? 'positive' : v.negative === size ? 'negative' : 'disagree'
 }

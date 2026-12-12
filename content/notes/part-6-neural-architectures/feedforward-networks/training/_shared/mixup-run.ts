@@ -3,17 +3,16 @@
  * (`moons`, whose truth carries the exact class posterior), a small training set and a large test set; the same
  * multilayer perceptron (`mlp`) trained twice by `fit` with full-batch Adam, once on the cross-entropy of the plain
  * examples (empirical risk minimisation) and once on mixup batches. A mixup batch draws one λ ~ Beta(α, α) per example
- * (`beta`) and a partner by a permutation of the batch (`permutation`), and trains on λx + (1 − λ)x' with the target
- * λy + (1 − λ)y' (`oneHot`, `crossEntropy` with probability targets). The engine's `withMixup` mixes images only;
- * the stand-in `mixupBatch` here mixes rows of a feature matrix (sketched in OMAI_ENGINE_GAPS.md under training-1).
+ * and a partner by a permutation of the batch, and trains on λx + (1 − λ)x' with the target
+ * λy + (1 − λ)y' (`mixupBatch`, `crossEntropy` with probability targets).
  */
-import { generate, xy } from 'omai-engine/data'
+import { generate, mixupBatch, xy } from 'omai-engine/data'
 import { moons } from 'omai-engine/datasets'
 import { crossEntropy } from 'omai-engine/losses'
 import { fit, mlp } from 'omai-engine/nn'
 import { adam } from 'omai-engine/optim'
-import { beta, foldIn, keyFromPath, permutation, type Key } from 'omai-engine/random'
-import { add, mul, oneHot, reshape, softmax, sub, take, tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { foldIn, keyFromPath } from 'omai-engine/random'
+import { softmax, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 export interface MixupInput {
   /** Beta(α, α) concentration of the mixing weight. */
@@ -54,20 +53,6 @@ export const GRID_X = Array.from({ length: 49 }, (_, i) => -1.6 + (4.2 * i) / 48
 export const GRID_Y = Array.from({ length: 33 }, (_, i) => -1.1 + (2.8 * i) / 32)
 const N_TEST = 2000
 const N_PAIRS = 14
-
-/**
- * One mixup batch of a feature matrix x [n, d] and integer labels y [n]: each row is mixed with the row a permutation
- * assigns it, with weight λ ~ Beta(α, α), and the one-hot targets are mixed with the same weights.
- */
-export function mixupBatch(key: Key, x: Value, y: Value, classes: number, alpha: number) {
-  const n = x.shape[0] ?? 0
-  const lambda = reshape(beta(foldIn(key, 0), [n], alpha, alpha), [n, 1])
-  const partner = permutation(foldIn(key, 1), n)
-  const xs = add(mul(lambda, x), mul(sub(1, lambda), take(x, partner, 0)))
-  const hot = oneHot(y, classes)
-  const ys = add(mul(lambda, hot), mul(sub(1, lambda), take(hot, partner, 0)))
-  return { x: xs, y: ys, lambda, partner }
-}
 
 export function mixupStudy(input: MixupInput, progress: (f: number) => void = () => {}): MixupStudy {
   const root = keyFromPath(0, 4200, input.seed)

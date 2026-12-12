@@ -12,11 +12,12 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { decades, useHeldRange } from './heldAxes'
+import { decades } from './heldAxes'
 import {
   BETA,
   CORE_OPTIMISERS,

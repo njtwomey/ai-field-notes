@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, heatmap, type Layer, points, polygons } from 'omai-render/charts'
+import { cartesian, heatmap, type Layer, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -46,20 +46,7 @@ const snap = (v: number) => Number((Math.round(v / 0.01) * 0.01).toFixed(2))
  */
 function barLayer(xs: readonly number[], ys: readonly number[], name: string, colour: string): Layer | null {
   if (xs.length === 0) return null
-  return polygons(
-    xs.map((x, i) => ({
-      name,
-      colour,
-      opacity: 0.85,
-      edges: false,
-      points: [
-        [x - 0.4, 0],
-        [x + 0.4, 0],
-        [x + 0.4, ys[i]],
-        [x - 0.4, ys[i]],
-      ] as [number, number][],
-    })),
-  )
+  return columns([{ x: xs, height: ys, width: 0.8, name, colour }])
 }
 
 type Kernel = { L: number[][]; lambda: number[]; V: number[][] }

@@ -16,9 +16,9 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { cepstralFrame, voicedSound, yinFrame } from '../_shared/compute'
 import { fmt, noise, range } from './common'
 

@@ -1,58 +1,13 @@
 /**
  * The bit-flipping task of Andrychowicz et al. (2017) and a hindsight experience replay study on it. The state is n
  * bits, the goal another n bits drawn at reset, each action flips one bit, the reward is -1 per step until the bits
- * equal the goal (reward 0, end of episode), and an episode is cut off after n steps. The agent is omai
- * `goalConditionedQ` (Q-learning on a linear value of the state and the goal, relabelling each finished episode with
- * `relabelEpisode`) with features that pair each action's bit with the same bit of the goal.
- *
- * `bitFlipping` stands in for an omai environment that is missing (OMAI_ENGINE_GAPS.md,
- * hierarchical-and-goal-conditioned-1).
+ * equal the goal (reward 0, end of episode), and an episode is cut off after n steps (omai `makeBitFlipping`). The
+ * agent is omai `goalConditionedQ` (Q-learning on a linear value of the state and the goal, relabelling each finished
+ * episode with `relabelEpisode`) with features that pair each action's bit with the same bit of the goal.
  */
 import { type ActionFeatureMap, goalConditionedQ, type HerStrategy } from 'omai-engine/agents'
-import { type Key, uniform } from 'omai-engine/random'
-import { type Env, type TimeLimitState, timeLimit, trainAgent } from 'omai-engine/rl'
-import { scene } from 'omai-engine/scene'
-import { box, discrete } from 'omai-engine/space'
-
-export type BitState = { readonly bits: readonly number[]; readonly goal: readonly number[] }
-
-/**
- * Bit flipping with n bits: the observation is the bits followed by the goal, so the default goal layout of omai's
- * `relabelEpisode` (first half achieved, second half desired) applies. A goal equal to the start is redrawn by
- * flipping its first bit, so no episode starts solved.
- */
-export function bitFlipping(n: number): Env<TimeLimitState<BitState>, readonly number[], number> {
-  const observe = (s: BitState): readonly number[] => [...s.bits, ...s.goal]
-  const env: Env<BitState, readonly number[], number> = {
-    spec: { id: 'BitFlipping-v0', description: `flip ${n} bits to match a goal`, maxEpisodeSteps: n },
-    observationSpace: box(0, 1, [2 * n], { label: 'bits then goal' }),
-    actionSpace: discrete(n, { label: 'the bit to flip' }),
-    reset: (k: Key) => {
-      const u = uniform(k, [2 * n]).data
-      const bits = Array.from({ length: n }, (_, i) => ((u[i] ?? 0) < 0.5 ? 1 : 0))
-      let goal: number[] = Array.from({ length: n }, (_, i) => ((u[n + i] ?? 0) < 0.5 ? 1 : 0))
-      if (goal.every((g, i) => g === bits[i])) goal = goal.map((g, i) => (i === 0 ? 1 - g : g))
-      const state: BitState = { bits, goal }
-      return { state, observation: observe(state), info: {} }
-    },
-    step: (s, a) => {
-      const bits = s.bits.map((b, i) => (i === a ? 1 - b : b))
-      const state: BitState = { bits, goal: s.goal }
-      const success = bits.every((b, i) => b === s.goal[i])
-      return {
-        state,
-        observation: observe(state),
-        reward: success ? 0 : -1,
-        terminated: success,
-        truncated: false,
-        info: { success: success ? 1 : 0 },
-      }
-    },
-    render: () => scene(1, 1, []),
-    observe,
-  }
-  return timeLimit(env, n)
-}
+import { makeBitFlipping } from 'omai-engine/environments'
+import { trainAgent } from 'omai-engine/rl'
 
 /**
  * Features of (bits, goal, action): one indicator out of four per action, for the pair (bit a, goal bit a). The value
@@ -87,7 +42,7 @@ export type HerStudy = {
 
 /** Every relabelling strategy, `runs` training runs each. */
 export function herStudy(input: HerInput, progress: (fraction: number) => void = () => {}): HerStudy {
-  const env = bitFlipping(input.n)
+  const env = makeBitFlipping({ n: input.n })
   const features = bitFeatures(input.n)
   const success = {} as Record<HerShown, number[]>
   const weights = {} as Record<HerShown, number[]>

@@ -1,7 +1,16 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, Controls, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, fitRange } from 'omai-render/figure'
+import {
+  Choice,
+  Controls,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { matchedFilter } from 'omai-engine/signal'
@@ -58,9 +67,9 @@ export function PulseDetection() {
 
   const outT = useMemo(() => T.slice(0, r.y.length), [r])
   // Every axis only grows.
-  const xRange = useHeldRange(T)
-  const inRange = useHeldRange(r.x)
-  const outRange = useHeldRange([...r.y, Math.sqrt(r.energy)])
+  const xRange = useHeldRange(fitRange(T, [0, 1], 0.04))
+  const inRange = useHeldRange(fitRange(r.x, [0, 1], 0.04))
+  const outRange = useHeldRange(fitRange([...r.y, Math.sqrt(r.energy)], [0, 1], 0.04))
 
   const buildInput = useCallback(
     (fig: Figure) =>
@@ -116,13 +125,4 @@ export function PulseDetection() {
       </div>
     </FigureFrame>
   )
-}
-
-/** An axis range that only grows: the union of every data range seen so far, made nice. */
-function useHeldRange(values: readonly number[]): Range {
-  const fit = niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [0, 1], 0.04))
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }

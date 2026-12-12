@@ -19,6 +19,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
@@ -26,7 +27,7 @@ import { irtResponses } from 'omai-engine/datasets'
 import { fitIrt, irtProbability, irtTestInformation, type IrtItem } from 'omai-engine/pgm'
 import { keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import {
   ELO,
   agreement,
@@ -54,7 +55,7 @@ const column = (a: Float64Array, players: number, p: number) =>
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
   )
@@ -66,7 +67,14 @@ type LeagueValues = typeof LEAGUE
 function LeagueRow({ v, set }: { v: LeagueValues; set: (patch: Partial<LeagueValues>) => void }) {
   return (
     <Row label="1 · league">
-      <NumberField label="players" value={v.players} onChange={(players) => set({ players })} min={2} max={10} integer />
+      <NumberField
+        label="players"
+        value={v.players}
+        onChange={(players) => set({ players })}
+        min={2}
+        max={10}
+        integer
+      />
       <NumberField
         label="games"
         value={v.games}
@@ -101,7 +109,16 @@ function LeagueRow({ v, set }: { v: LeagueValues; set: (patch: Partial<LeagueVal
 
 /** A vertical marker on the game axis that moves the player. */
 function GameMarker({ at, onMove, colour }: { at: number; onMove: (g: number) => void; colour: string }) {
-  return <DraggableLine axis="x" value={at} onChange={(v) => onMove(Math.round(v))} step={1} label={`game ${at}`} colour={colour} />
+  return (
+    <DraggableLine
+      axis="x"
+      value={at}
+      onChange={(v) => onMove(Math.round(v))}
+      step={1}
+      label={`game ${at}`}
+      colour={colour}
+    />
+  )
 }
 
 // ── 1 · Ratings chase the true skills ────────────────────────────────────────────────────────────────────────────────
@@ -150,9 +167,14 @@ export function RatingTrajectorySpecimen() {
       )
       const curves: Curve[] = [
         ...series.map((s, p): Curve => ({ name: `P${p + 1}`, x: xs, y: s.rating, colour: slot(t, p) })),
-        ...series.map(
-          (s, p): Curve => ({ name: `P${p + 1} true skill`, x: xs, y: s.truth, colour: slot(t, p), dash: 'dashed', width: 1 }),
-        ),
+        ...series.map((s, p): Curve => ({
+          name: `P${p + 1} true skill`,
+          x: xs,
+          y: s.truth,
+          colour: slot(t, p),
+          dash: 'dashed',
+          width: 1,
+        })),
       ]
       return cartesian([...(bands.length ? [band(bands)] : []), lines(curves)], {
         figure: fig,
@@ -216,7 +238,14 @@ export function RatingTrajectorySpecimen() {
           <Row label="2 · rating system">
             <Choice label="system" value={method} onChange={(m) => set({ method: m })} options={SYSTEMS} />
             {method === 'elo' && (
-              <NumberField label="K-factor" value={k} onChange={(x) => set({ k: x })} min={1} max={400} ladder={[8, 16, 24, 32, 64]} />
+              <NumberField
+                label="K-factor"
+                value={k}
+                onChange={(x) => set({ k: x })}
+                min={1}
+                max={400}
+                ladder={[8, 16, 24, 32, 64]}
+              />
             )}
             {method !== 'elo' && (
               <NumberField
@@ -230,7 +259,14 @@ export function RatingTrajectorySpecimen() {
               />
             )}
             {method === 'glicko2' && (
-              <NumberField label="τ (volatility change)" value={tau} onChange={(x) => set({ tau: x })} min={0.05} max={2} ladder={[0.3, 0.5, 1.2]} />
+              <NumberField
+                label="τ (volatility change)"
+                value={tau}
+                onChange={(x) => set({ tau: x })}
+                min={0.05}
+                max={2}
+                ladder={[0.3, 0.5, 1.2]}
+              />
             )}
           </Row>
           <div className="w-full">
@@ -286,7 +322,12 @@ export function RatingComparisonSpecimen() {
         [
           lines([
             { name: 'coin flip', x: [0, games], y: [Math.LN2, Math.LN2], colour: t.muted, dash: 'dashed', width: 1 },
-            ...curves.map((c, i): Curve => ({ name: COMPARED[i] ?? '', x: xs, y: Array.from(c.loss), colour: slot(t, i) })),
+            ...curves.map((c, i): Curve => ({
+              name: COMPARED[i] ?? '',
+              x: xs,
+              y: Array.from(c.loss),
+              colour: slot(t, i),
+            })),
           ]),
         ],
         {
@@ -301,7 +342,16 @@ export function RatingComparisonSpecimen() {
   const buildRank = useCallback(
     (fig: Figure) =>
       cartesian(
-        [lines(curves.map((c, i): Curve => ({ name: COMPARED[i] ?? '', x: xs0, y: Array.from(c.agreement), colour: slot(t, i) })))],
+        [
+          lines(
+            curves.map((c, i): Curve => ({
+              name: COMPARED[i] ?? '',
+              x: xs0,
+              y: Array.from(c.agreement),
+              colour: slot(t, i),
+            })),
+          ),
+        ],
         {
           figure: fig,
           title: 'agreement with the true order',
@@ -313,7 +363,10 @@ export function RatingComparisonSpecimen() {
   )
   const readouts: ReadoutItem[] = COMPARED.map((name, i) => ({
     label: name,
-    value: g > 0 ? `${fmt(curves[i]?.loss[g - 1] ?? Number.NaN)} nats, ρ ${fmt(curves[i]?.agreement[g] ?? Number.NaN, 2)}` : '—',
+    value:
+      g > 0
+        ? `${fmt(curves[i]?.loss[g - 1] ?? Number.NaN)} nats, ρ ${fmt(curves[i]?.agreement[g] ?? Number.NaN, 2)}`
+        : '—',
   }))
   return (
     <FigureFrame
@@ -326,7 +379,14 @@ export function RatingComparisonSpecimen() {
         <div className="flex w-full flex-col gap-3">
           <LeagueRow v={v} set={set} />
           <Row label="2 · systems">
-            <NumberField label="Elo K" value={k} onChange={(x) => set({ k: x })} min={1} max={400} ladder={[8, 16, 24, 32, 64]} />
+            <NumberField
+              label="Elo K"
+              value={k}
+              onChange={(x) => set({ k: x })}
+              min={1}
+              max={400}
+              ladder={[8, 16, 24, 32, 64]}
+            />
             <NumberField
               label="Glicko period (games)"
               value={period}
@@ -413,7 +473,9 @@ export function ItemResponseSpecimen() {
   const expected = fit.items.reduce((s, it) => s + irtProbability(it, theta), 0)
   const infoRange = useHeldRange([0, Math.max(...information) * 1.05], `${items}/${model}/${seed}`)
   const setTheta = (x: number) => set({ theta: Math.max(-4, Math.min(4, Math.round(x / 0.05) * 0.05)) })
-  const marker = <DraggableLine axis="x" value={theta} onChange={setTheta} min={-4} max={4} step={0.05} label="θ" colour={t.fg} />
+  const marker = (
+    <DraggableLine axis="x" value={theta} onChange={setTheta} min={-4} max={4} step={0.05} label="θ" colour={t.fg} />
+  )
   const buildCurves = useCallback(
     (fig: Figure) =>
       cartesian([lines(curves.map((c, i): Curve => ({ name: `item ${i + 1}`, x: GRID, y: c, colour: slot(t, i) })))], {

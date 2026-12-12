@@ -6,7 +6,7 @@
  * working model by the Laplace approximation to its marginal likelihood. The cycles start, as Rigby and
  * Stasinopoulos's RS algorithm does, from the family's starting values (`init: 'start'`): the intercepts at the
  * family's constants and the smooths at zero. The Box–Cox Cole–Green family is omai's `gamlssExtended('bccg')` (μ on
- * the identity link), which starts at its log-normal limit (ν nudged off 0, see `BCCG_NU_START`). Every cycle is kept with its global deviance, EDF per
+ * the identity link), which starts at its log-normal limit ν = 0. Every cycle is kept with its global deviance, EDF per
  * parameter, GAIC(2), parameter curves and centile curves, and the shares of the data outside the fitted 3rd and 97th
  * centiles.
  */
@@ -28,23 +28,9 @@ import { growthChart } from './growth-chart'
 
 export type GrowthFamily = 'normal' | 'student-t' | 'box-cox-cole-green'
 
-/**
- * ν's start for BCCG: omai's start is the log-normal limit ν = 0, where its ν derivatives are zero (the ν = 0 branch
- * of the density is taken as constant in ν), so the cycles would never move ν. A start of 0.001 keeps the log-normal
- * limit in every other respect.
- */
-const BCCG_NU_START = 1e-3
-
 function familyOf(name: GrowthFamily): families.ExtendedFamily {
-  if (name !== 'box-cox-cole-green') return families.gamlssExtended(name === 'normal' ? 'normal' : 'studentT')
-  const bccg = families.gamlssExtended('bccg')
-  return {
-    ...bccg,
-    start: (y, w) => {
-      const [mu, logSigma] = bccg.start(y, w)
-      return [mu, logSigma, BCCG_NU_START]
-    },
-  }
+  if (name === 'box-cox-cole-green') return families.gamlssExtended('bccg')
+  return families.gamlssExtended(name === 'normal' ? 'normal' : 'studentT')
 }
 
 /** What the page asks for: the settings, the cycle cap, the ages of the curves and the centile levels. */

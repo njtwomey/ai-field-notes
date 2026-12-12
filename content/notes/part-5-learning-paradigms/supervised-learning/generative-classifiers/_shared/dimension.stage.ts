@@ -44,7 +44,8 @@ export function dimensionStudy(input: DimensionInput, progress: (fraction: numbe
   const names = ['lda', 'ldaShrunk', 'qda', 'qdaShrunk'] as const
   input.dims.forEach((d, di) => {
     const means = [new Array<number>(d).fill(0), Array.from({ length: d }, (_, i) => (i < 2 ? 1.2 : 0))]
-    const covariances = input.shared ? [ar1(d), ar1(d)] : [ar1(d), changed(d)]
+    // A shared covariance passed once, [d, d], gets the exact Bayes error; a [2, d, d] pair gets a Monte Carlo one.
+    const covariances = input.shared ? ar1(d) : [ar1(d), changed(d)]
     const sums = { lda: 0, ldaShrunk: 0, qda: 0, qdaShrunk: 0 }
     let bayes = 0
     for (let r = 0; r < input.reps; r++) {
@@ -59,7 +60,7 @@ export function dimensionStudy(input: DimensionInput, progress: (fraction: numbe
         for (let i = 0; i < yt.length; i++) if (p[i] !== yt[i]) wrong++
         sums[name] += wrong / yt.length / input.reps
       }
-      // The Bayes error is a property of the model, not the sample: read it once per dimension.
+      // The Bayes error belongs to the model, not the sample: read it (computed on first read) once per dimension.
       if (r === 0) bayes = test.truth.bayesError ?? 0
       progress((di * input.reps + r + 1) / (input.dims.length * input.reps))
     }

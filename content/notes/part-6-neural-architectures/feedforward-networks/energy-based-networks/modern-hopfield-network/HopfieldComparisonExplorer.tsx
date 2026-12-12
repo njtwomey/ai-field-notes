@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo } from 'react'
-import { cartesian, heatmap, histogram, lines } from 'omai-render/charts'
+import { cartesian, heatmap, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   ControlPanel,
@@ -26,7 +26,6 @@ import {
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { div, fromStorage, item, matmul, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { barBins } from '../../../_shared/axis-helpers'
 import { capacityCurve } from './capacity'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
@@ -144,7 +143,12 @@ export function HopfieldComparisonExplorer() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'cue · classical · modern', limits: [-0.5, pictures.x.length - 0.5], show: false, splitLine: false },
+        x: {
+          label: 'cue · classical · modern',
+          limits: [-0.5, pictures.x.length - 0.5],
+          show: false,
+          splitLine: false,
+        },
         y: { limits: [-0.5, pictures.y.length - 0.5], show: false, splitLine: false },
       }),
     [surface, pictures],
@@ -155,26 +159,26 @@ export function HopfieldComparisonExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(digits, {
-            ...barBins(
-              digits.map((i) => i - 0.2),
-              Array.from(ov),
-              0.175,
-            ),
-            name: 'classical overlap',
-            colour: tk.tab0,
-            opacity: 1,
-          }),
-          histogram(digits, {
-            ...barBins(
-              digits.map((i) => i + 0.2),
-              Array.from(recall.modern.weights),
-              0.175,
-            ),
-            name: 'modern attention weight',
-            colour: tk.tab1,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: digits.map((i) => i - 0.2),
+              height: Array.from(ov),
+              width: 0.35,
+              name: 'classical overlap',
+              colour: tk.tab0,
+              opacity: 1,
+            },
+          ]),
+          columns([
+            {
+              x: digits.map((i) => i + 0.2),
+              height: Array.from(recall.modern.weights),
+              width: 0.35,
+              name: 'modern attention weight',
+              colour: tk.tab1,
+              opacity: 1,
+            },
+          ]),
         ],
         {
           figure: fig,
@@ -203,7 +207,14 @@ export function HopfieldComparisonExplorer() {
               colour: tk.tab1,
               markers: true,
             },
-            { name: '0.138 N', x: [0.138 * 70, 0.138 * 70], y: [0, 1], colour: tk.fg, width: 1, dash: 'dashed' as const },
+            {
+              name: '0.138 N',
+              x: [0.138 * 70, 0.138 * 70],
+              y: [0, 1],
+              colour: tk.fg,
+              width: 1,
+              dash: 'dashed' as const,
+            },
           ]),
         ],
         {

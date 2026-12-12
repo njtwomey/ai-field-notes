@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -11,6 +11,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { qFromV, valueIterationAlgorithm } from 'omai-engine/rl'
@@ -21,15 +22,6 @@ import { greedyActions, omaiMdp, withTerminalValues } from '../_shared/planning'
 import { MAZE_OPTIONS, MAZES, mazeTask, type MazeName } from './mazes'
 
 const MAX_SWEEPS = 300
-
-/** A y range that only grows while `key` stays the same, and starts again when it changes. */
-function useHeldRange(fit: Range, key: string): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const base = held.key === key ? held.range : fit
-  const next = unionRange([base, fit]) ?? fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /**
  * The same mazes solved by planning: value iteration on the known model (omai `valueIterationAlgorithm` on the maze's

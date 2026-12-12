@@ -27,7 +27,7 @@ import { keyFromPath, normal, uniform } from 'omai-engine/random'
 import { add, mul, toArray, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { cartesian, lines, points, vectorField, type PointSet } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import { fitRange, type Figure, type Range } from 'omai-render/figure'
 import {
   Choice,
   ControlPanel,
@@ -43,13 +43,13 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { interpolateColours, sequentialRamp } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 type Rows = number[][]
-const fitRange = (v: readonly number[]): Range => niceRange(padRange(extentOf(v) ?? [0, 1], 0.05))
 
 // ── PCA on 2-D data ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -85,7 +85,11 @@ export function PcaSpecimen() {
         [
           points([{ name: 'points', x: data.map((r) => r[0]), y: data.map((r) => r[1]), colour: t.muted, size: 5 }]),
           ...tips.map((tip, j) =>
-            vectorField([{ from: [mean[0], mean[1]], to: tip, magnitude: 1 }], { colour: slot(t, j + 2), width: 2, head: 10 }),
+            vectorField([{ from: [mean[0], mean[1]], to: tip, magnitude: 1 }], {
+              colour: slot(t, j + 2),
+              width: 2,
+              head: 10,
+            }),
           ),
           points(
             tips.map((tip, j) => ({
@@ -116,7 +120,14 @@ export function PcaSpecimen() {
       purpose="The principal axes are the eigenvectors of the sample covariance, found from the SVD of the centred data; projecting onto the first keeps the most variance a single direction can."
       controls={
         <ControlPanel title="the data" columns={2}>
-          <NumberField label="orientation (rad)" value={angle} onChange={(v) => set({ angle: v })} min={-1.5} max={1.5} step={0.01} />
+          <NumberField
+            label="orientation (rad)"
+            value={angle}
+            onChange={(v) => set({ angle: v })}
+            min={-1.5}
+            max={1.5}
+            step={0.01}
+          />
           <NumberField
             label="minor / major spread"
             value={ratio}
@@ -128,7 +139,10 @@ export function PcaSpecimen() {
         </ControlPanel>
       }
       readouts={[
-        { label: 'explained variance ratio', value: full.params.explainedVarianceRatio.map((v) => v.toFixed(3)).join(', ') },
+        {
+          label: 'explained variance ratio',
+          value: full.params.explainedVarianceRatio.map((v) => v.toFixed(3)).join(', '),
+        },
         { label: 'PC1 score of the query', value: formatValue(score) },
         { label: 'reconstruction error', value: formatValue(Math.hypot(query[0] - back[0], query[1] - back[1])) },
       ]}
@@ -179,7 +193,8 @@ const METHODS = {
   },
   kpca: {
     label: 'kernel PCA (RBF, ℓ = 4)',
-    run: (x: Rows) => toArray(kernelPca(gram(rbfKernel({ lengthScale: 4 }), x), { nComponents: 2 }).projections) as Rows,
+    run: (x: Rows) =>
+      toArray(kernelPca(gram(rbfKernel({ lengthScale: 4 }), x), { nComponents: 2 }).projections) as Rows,
   },
   isomap: { label: 'Isomap (k = 8)', run: (x: Rows) => isomap({ nNeighbors: 8 }).fit({ x }).params.embedding },
   eigenmaps: {
@@ -196,16 +211,6 @@ type MethodName = keyof typeof METHODS
 const METHOD_OPTIONS = (Object.keys(METHODS) as MethodName[]).map((value) => ({ value, label: METHODS[value].label }))
 /** Colour bands along the roll: the points are drawn in this many sets, each one colour of the sequential ramp. */
 const BANDS = 16
-
-/** A range fixed when `key` changes and kept while it stays the same (aifn `hold: 'initial'` with a key). */
-function useRangeAtKey(fit: Range, key: string): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  if (held.key !== key) {
-    setHeld({ key, range: fit })
-    return fit
-  }
-  return held.range
-}
 
 export function ManifoldSpecimen() {
   const mode = useColourMode()
@@ -232,8 +237,8 @@ export function ManifoldSpecimen() {
       }
     }).filter((s) => s.x.length > 0)
   }, [data, embedded, mode])
-  const xRange = useRangeAtKey(fitRange(embedded.x), method)
-  const yRange = useRangeAtKey(fitRange(embedded.y), method)
+  const xRange = useHeldRange(fitRange(embedded.x, [0, 1]), method, 'initial')
+  const yRange = useHeldRange(fitRange(embedded.y, [0, 1]), method, 'initial')
   const build = useCallback(
     (fig: Figure) =>
       cartesian([points(bands)], {
@@ -295,7 +300,12 @@ function glyphDigits(perClass: number, flip: number, noise: number, classes = 8)
 type Layouts = { index: number[]; steps: Rows[]; cost: number[]; label: string }
 
 /** Every 10th of 1000 exact t-SNE iterations, or every 2nd of 200 UMAP epochs, as a sliced generator. */
-function* layouts(x: Rows, method: NeighbourMethod, perplexity: number, neighbours: number): Generator<number, Layouts> {
+function* layouts(
+  x: Rows,
+  method: NeighbourMethod,
+  perplexity: number,
+  neighbours: number,
+): Generator<number, Layouts> {
   const index: number[] = []
   const steps: Rows[] = []
   const cost: number[] = []
@@ -383,7 +393,7 @@ export function NeighbourEmbeddingSpecimen() {
     const pad = 0.05 * (hi - lo || 1)
     return [lo - pad, hi + pad]
   }, [run])
-  const stepRange = useMemo((): Range => fitRange(e ? e.flat() : [-1, 1]), [e])
+  const stepRange = useMemo((): Range => fitRange(e ? e.flat() : [-1, 1], [0, 1]), [e])
   const key = `${method}:${perplexity}:${neighbours}`
   const grown = useHeldRange(stepRange, key)
   const limits = frame === 'run' ? runRange : frame === 'grow' ? grown : stepRange
@@ -451,7 +461,9 @@ export function NeighbourEmbeddingSpecimen() {
           <Player
             controller={pb}
             stamp={(f) =>
-              running ? `computing… ${Math.round(100 * job.progress)}%` : `${stepName} ${run?.index[Math.min(f, count - 1)] ?? 0}`
+              running
+                ? `computing… ${Math.round(100 * job.progress)}%`
+                : `${stepName} ${run?.index[Math.min(f, count - 1)] ?? 0}`
             }
           />
         </div>

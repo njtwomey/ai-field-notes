@@ -1,13 +1,12 @@
 /**
  * The tendency-and-stability study: three Gaussian blobs whose centres move apart, from one blob (separation 0) to
- * three well-separated ones. For each separation, the Hopkins statistic (`_shared/tendency`) and omai's k-means
+ * three well-separated ones. For each separation, omai's Hopkins statistic and its k-means
  * stability index (Ben-Hur, Elisseeff and Guyon 2002) for k = 2 to 6.
  */
-import { stabilityIndex } from 'omai-engine/cluster'
+import { hopkinsStatistic, stabilityIndex } from 'omai-engine/cluster'
 import { makeBlobs } from 'omai-engine/datasets'
-import { Generator, keyFromPath } from 'omai-engine/random'
-import { item, toArray, toFlat } from 'omai-engine/tensor'
-import { hopkins } from '../_shared/tendency'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
 
 /** Separations s on the grid of the study: the side of the centres' triangle, in blob standard deviations. */
 export const SEPARATIONS = Array.from({ length: 17 }, (_, i) => i / 2)
@@ -54,8 +53,9 @@ export function sweep({ n, seed }: TendencyInput, progress: (f: number) => void 
   const stability: number[][] = []
   for (const [i, s] of SEPARATIONS.entries()) {
     const { x } = separatedBlobs(n, s, seed)
-    const g = new Generator(keyFromPath(0, seed, 1))
-    hs.push(hopkins(x, Math.max(5, Math.round(n / 10)), 10, () => item(g.uniform([]))))
+    hs.push(
+      hopkinsStatistic(x, { m: Math.max(5, Math.round(n / 10)), reps: 10, key: keyFromPath(0, seed, 1) }).statistic,
+    )
     stability.push(stabilityIndex(x, KS, keyFromPath(0, seed, 2), { pairs: PAIRS }).stability)
     progress((i + 1) / SEPARATIONS.length)
   }

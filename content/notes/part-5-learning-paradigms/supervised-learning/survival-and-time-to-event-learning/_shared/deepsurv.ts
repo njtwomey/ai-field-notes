@@ -1,17 +1,27 @@
 /**
  * A DeepSurv-style network (Katzman et al. 2018) trained with omai-engine: a multilayer perceptron (`mlp`) maps the
- * features to a risk score, and `fit` minimises the negative Cox partial log-likelihood of the scores (`coxLoss` of
- * `cox-loss.ts`) by full-batch Adam with weight decay. Breslow's baseline on the trained scores turns them into
+ * features to a risk score, and `fit` minimises the negative Cox partial log-likelihood of the scores (omai's `coxLoss`,
+ * Breslow ties) by full-batch Adam with weight decay. Breslow's baseline on the trained scores turns them into
  * survival curves. A linear Cox model (omai's `coxPh`) is fitted to the same data for comparison.
  */
 import { xy } from 'omai-engine/data'
 import { fit, mlp, type Params } from 'omai-engine/nn'
 import { adam } from 'omai-engine/optim'
 import { keyFromPath } from 'omai-engine/random'
-import { coxData, coxPh, coxPredictSurvival } from 'omai-engine/survival'
+import {
+  baselineHazardAt,
+  breslowBaseline,
+  coxData,
+  coxLoss,
+  coxLossPlan,
+  coxPh,
+  coxPredictSurvival,
+} from 'omai-engine/survival'
 import { add, mul, reshape, square, sum, tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { simulateCohort, trueSurvival } from './cohorts'
-import { breslowBaseline, coxLoss, coxLossPlan, stepAt } from './cox-loss'
+
+/** Tied times are handled as in Breslow's estimator, as the linear Cox model below. */
+const BRESLOW = { ties: 'breslow' } as const
 
 /** Input of {@link trainDeepSurv}. */
 export interface DeepSurvInput {
@@ -61,11 +71,11 @@ export function trainDeepSurv(input: DeepSurvInput, progress: (fraction: number)
     objective: (params: Params) => {
       calls++
       if (calls % 10 === 0) progress(Math.min(1, calls / input.epochs))
-      return coxLoss(scores(params, xTrain, input.n), planTrain)
+      return coxLoss(scores(params, xTrain, input.n), planTrain, BRESLOW)
     },
     readouts: {
-      train: { every: 1, read: (params: Params) => coxLoss(scores(params, xTrain, input.n), planTrain) },
-      test: { every: 1, read: (params: Params) => coxLoss(scores(params, xTest, input.n), planTest) },
+      train: { every: 1, read: (params: Params) => coxLoss(scores(params, xTrain, input.n), planTrain, BRESLOW) },
+      test: { every: 1, read: (params: Params) => coxLoss(scores(params, xTest, input.n), planTest, BRESLOW) },
     },
     penalty: (params: Params) => {
       let total: Value = tensor(0)
@@ -84,7 +94,7 @@ export function trainDeepSurv(input: DeepSurvInput, progress: (fraction: number)
   const baseline = breslowBaseline(etaTrain, train.time, train.event)
   const cox = coxPh(coxData(train.time, train.event, train.x), { ties: 'breslow' })
   const grid = Array.from({ length: 61 }, (_, k) => k * 0.25)
-  const h0 = stepAt({ time: baseline.time, value: baseline.cumulativeHazard }, grid)
+  const h0 = grid.map((t) => baselineHazardAt({ baseline }, t))
   const profileScores = toFlat(scores(net.params, tensor(PROFILES), PROFILES.length))
   const curves = PROFILES.map((x, k) => ({
     truth: trueSurvival('interaction', x, grid),

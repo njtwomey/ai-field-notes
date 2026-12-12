@@ -1,11 +1,19 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { scaleInvariantSdr, signalNoiseRatio } from 'omai-engine/metrics'
 import { lstsq } from 'omai-engine/numerics/linalg'
 import { Generator } from 'omai-engine/random'
 import { dot, item, linspace, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const N = 400
@@ -43,13 +51,6 @@ function scores(g: number, a: number, b: number) {
   return { est, alpha, target, snr, sisdr, sir, sar }
 }
 
-/** A range that only grows while the figure is open (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 const fitOf = (values: readonly number[]): Range => niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
 
 /** SNR changes with the estimate's gain; SI-SDR does not, because it first rescales the reference to fit. */

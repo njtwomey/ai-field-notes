@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, polygons, referenceLines, type Polygon } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursClassifier, requireVerb } from 'omai-engine/learn'
 import { bootstrap632, bootstrap632Algorithm, crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -9,7 +9,6 @@ import { zeroOneLoss } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { fromStorage } from 'omai-engine/tensor'
 import { runAlgorithm } from 'omai-engine/trace'
-import { ReadoutGroups, useSettled } from '../_shared/figure'
 
 const TEST = 4000
 const FOLDS = 10
@@ -151,6 +150,16 @@ export function BootstrapEstimators() {
   )
   return (
     <FigureFrame
+      readouts={[
+        ...ESTIMATES.map((label, i) => ({ label, value: formatNumber(r.estimates[i]) })).map((r) => ({
+          ...r,
+          group: 'estimates',
+        })),
+        { label: 'true error', value: formatNumber(r.truth), group: 'estimates' },
+        { label: 'no-information rate γ', value: formatNumber(r.noInformation), group: '.632+ ingredients' },
+        { label: 'relative overfitting R', value: formatNumber(r.relativeOverfitting), group: '.632+ ingredients' },
+        { label: '.632+ weight w', value: formatNumber(r.weight), group: '.632+ ingredients' },
+      ]}
       width="fill"
       height="auto"
       title="Bootstrap estimates of prediction error"
@@ -213,25 +222,6 @@ export function BootstrapEstimators() {
           <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={360 / 300} build={buildEstimates} />
           <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={360 / 300} build={buildCounts} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'estimates',
-              items: [
-                ...ESTIMATES.map((label, i) => ({ label, value: formatNumber(r.estimates[i]) })),
-                { label: 'true error', value: formatNumber(r.truth) },
-              ],
-            },
-            {
-              title: '.632+ ingredients',
-              items: [
-                { label: 'no-information rate γ', value: formatNumber(r.noInformation) },
-                { label: 'relative overfitting R', value: formatNumber(r.relativeOverfitting) },
-                { label: '.632+ weight w', value: formatNumber(r.weight) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

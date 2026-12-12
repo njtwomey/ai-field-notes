@@ -1,11 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { crossValidate, kFold, splitIndices } from 'omai-engine/learn/model-selection'
 import { keyFromPath } from 'omai-engine/random'
 import { mean, std } from 'omai-engine/stats'
-import { fmt, useHeldRange, useSettled } from '../_shared/figure'
+import { fmt } from '../_shared/figure'
 import { FoldGrid } from '../_shared/FoldGrid'
 import { freshSineSample, ridgePolynomial, sineSample, testMse } from '../_shared/problems'
 

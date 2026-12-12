@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { TABLES, type Alpha } from './tables'
 import { ndtr, ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const Z_MAX = 6
 const ALPHAS: { value: Alpha; label: string }[] = [
@@ -99,7 +107,7 @@ export function SequentialComparison() {
     [r, t],
   )
 
-  const rateY = useHeldRange(fitRange([...RULES.flatMap((rule) => r.spent[rule.key]), r.a], { zero: true }))
+  const rateY = useHeldRange(zeroRange([...RULES.flatMap((rule) => r.spent[rule.key]), r.a]))
   const buildRate = useCallback(
     (fig: Figure) =>
       cartesian(

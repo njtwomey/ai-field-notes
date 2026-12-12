@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
+import { fitRange, type Figure } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -10,6 +10,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -39,15 +40,6 @@ const P = basisSize(KNOTS)
 
 /** Greville abscissa of B-spline k: the mean of its interior knots, where it peaks for equally spaced knots. */
 const greville = (t: number[], k: number, q = 3) => t.slice(k + 1, k + q + 1).reduce((a, b) => a + b, 0) / q
-
-/** A y range that only grows, so the axis holds the union of every range shown. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
-const fitRange = (ys: number[]): Range => niceRange(padRange(extentOf(ys) ?? [-1, 1], 0.04))
 
 /** Several curves on the grid as one NaN-broken curve, so they share one legend entry. */
 const joined = (ys: number[][]) => ({
@@ -83,7 +75,7 @@ export function PenaltyMatrix() {
   const row = S[k - 1]
   const rank = p - m
   const rowSum = row.reduce((a, b) => a + b, 0)
-  const derivRange = useHeldRange(fitRange(derivs.flat()))
+  const derivRange = useHeldRange(fitRange(derivs.flat(), [-1, 1], 0.04))
   const surface = useMemo(
     () =>
       heatmap(
@@ -242,7 +234,7 @@ export function PenaltyShrinkage() {
   const limitCurve = times(gridB, limit)
   const fitCurve = times(gridB, beta)
   const derivCurve = times(gridD, beta)
-  const derivRange = useHeldRange(fitRange(derivCurve))
+  const derivRange = useHeldRange(fitRange(derivCurve, [-1, 1], 0.04))
 
   const buildFit = useCallback(
     (fig: Figure) =>

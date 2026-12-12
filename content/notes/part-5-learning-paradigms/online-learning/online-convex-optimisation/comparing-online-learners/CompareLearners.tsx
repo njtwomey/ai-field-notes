@@ -9,10 +9,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { learnerColour, regretChart, regretRange, useHeldRange, useLastResult } from '../_shared/figure'
+import { learnerColour, regretChart, regretRange, useLastResult } from '../_shared/figure'
 import type { CompareInput, CompareSweep, CompareTraces } from './compare.stage'
 
 /**

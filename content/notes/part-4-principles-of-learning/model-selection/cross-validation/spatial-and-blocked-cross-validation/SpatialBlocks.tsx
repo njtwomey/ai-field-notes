@@ -14,7 +14,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { ReadoutGroups, useLastResult } from '../_shared/figure'
+import { useLastResult } from '../_shared/figure'
 import type { SpatialStudy, SpatialStudyInput } from './spatial-study.stage'
 
 /** Training points in the unit square and test points per square (as in spatial-study.stage.ts). */
@@ -179,6 +179,23 @@ export function SpatialBlocks() {
   const status = job.phase === 'running' ? ` (computing, ${Math.round(100 * job.progress)}%)` : ''
   return (
     <FigureFrame
+      readouts={[
+        { label: 'random 5-fold CV', value: value(result?.random), group: `estimates${status}` },
+        {
+          label: `blocked CV, ${blocks}×${blocks} blocks`,
+          value: value(result?.blocked[BLOCKS.indexOf(blocks)]),
+          group: `estimates${status}`,
+        },
+        {
+          label: `buffered LOO, r = ${radius}`,
+          value: value(result?.buffered[RADII.indexOf(radius)]),
+          group: `estimates${status}`,
+        },
+        { label: 'NNDM leave-one-out', value: value(result?.nndm), group: 'matched to the new region' },
+        { label: 'kNNDM 5-fold', value: value(result?.knndm), group: 'matched to the new region' },
+        { label: 'error in the same square', value: value(result?.same), group: 'truth' },
+        { label: 'error in the new region', value: value(result?.fresh), group: 'truth' },
+      ]}
       width="fill"
       height="auto"
       title="Random folds against spatial blocks and buffers"
@@ -251,35 +268,6 @@ export function SpatialBlocks() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `estimates${status}`,
-              items: [
-                { label: 'random 5-fold CV', value: value(result?.random) },
-                {
-                  label: `blocked CV, ${blocks}×${blocks} blocks`,
-                  value: value(result?.blocked[BLOCKS.indexOf(blocks)]),
-                },
-                { label: `buffered LOO, r = ${radius}`, value: value(result?.buffered[RADII.indexOf(radius)]) },
-              ],
-            },
-            {
-              title: 'matched to the new region',
-              items: [
-                { label: 'NNDM leave-one-out', value: value(result?.nndm) },
-                { label: 'kNNDM 5-fold', value: value(result?.knndm) },
-              ],
-            },
-            {
-              title: 'truth',
-              items: [
-                { label: 'error in the same square', value: value(result?.same) },
-                { label: 'error in the new region', value: value(result?.fresh) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

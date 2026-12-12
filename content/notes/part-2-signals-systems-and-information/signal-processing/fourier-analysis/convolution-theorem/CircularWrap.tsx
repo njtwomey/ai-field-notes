@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, points } from 'omai-render/charts'
+import { cartesian, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -10,9 +10,6 @@ const X = [1, 1, 1, 1, 1, 1]
 const H = [1, 0.75, 0.5, 0.25]
 const LINEAR = toFlat(convolve(X, H))
 const LINEAR_N = LINEAR.map((_, i) => i)
-/** Bars of width 0.8 centred on whole numbers: one bin around each, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
-
 /** Circular convolution of length N: indices wrap modulo N, so the tail of the linear result folds onto the start. */
 const circular = (n: number) => {
   const out = new Array(n).fill(0)
@@ -34,13 +31,9 @@ export function CircularWrap() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(LINEAR_N, {
-            bins: barBins(LINEAR_N),
-            weights: LINEAR,
-            name: 'linear convolution',
-            colour: tk.tab0,
-            opacity: 1,
-          }),
+          columns([
+            { x: LINEAR_N, height: LINEAR, width: 0.8, name: 'linear convolution', colour: tk.tab0, opacity: 1 },
+          ]),
           points([{ name: `circular, N = ${values.n}`, x: circ.map((_, i) => i), y: circ, colour: tk.fg, size: 9 }]),
         ],
         { figure: fig, x: { label: 'n', limits: [-0.5, 11.5] }, y: { label: 'value', limits: [0, 5] } },

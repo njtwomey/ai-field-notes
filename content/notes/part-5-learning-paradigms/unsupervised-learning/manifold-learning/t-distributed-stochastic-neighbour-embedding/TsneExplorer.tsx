@@ -1,14 +1,23 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { pca } from 'omai-engine/decomposition'
 import { tsne, tsneAlgorithm, tsneSetup } from 'omai-engine/manifold'
 import { keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { fitRange, groupedPoints, useHeldRange } from '../../_shared/charts'
+import { groupedPoints } from '../../_shared/charts'
 import { CLUSTER_NAMES, clusters } from './data'
 
 const ITERATIONS = 500

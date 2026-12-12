@@ -52,19 +52,10 @@ export const PRESETS: Record<GameId, Preset> = {
   },
 }
 
-/** A repeated matrix game whose players observe nothing (the stage game has one state), as a parallel environment. */
+/** A repeated matrix game whose players observe nothing (engine `matrixGame` with `observation: 'none'`). */
 export function statelessMatrixGame(a: readonly (readonly number[])[], b: readonly (readonly number[])[]) {
   const payoffs: Bimatrix = a.map((row, i) => row.map((v, j): [number, number] => [v, b[i]?.[j] ?? 0]))
-  const inner = matrixGame.create({ payoffs })
-  const zero = { player_0: 0, player_1: 0 }
-  const one = discrete(1)
-  const env: typeof inner = {
-    ...inner,
-    observationSpaces: { player_0: one, player_1: one },
-    reset: (k) => ({ ...inner.reset(k), observations: zero }),
-    step: (s, actions, k) => ({ ...inner.step(s, actions, k), observations: zero }),
-  }
-  return env as ParallelEnv<unknown, number, number>
+  return matrixGame.create({ payoffs, observation: 'none' }) as ParallelEnv<unknown, number, number>
 }
 
 /** Input of {@link independentQTrace}. */

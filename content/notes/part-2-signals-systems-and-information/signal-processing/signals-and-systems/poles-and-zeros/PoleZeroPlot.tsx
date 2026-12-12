@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { lfilter } from 'omai-engine/signal'
 import { freqz } from 'omai-engine/systems'
@@ -20,14 +20,6 @@ const db = (m: number) => Math.max(-80, 20 * Math.log10(Math.max(m, 1e-300)))
 const KEEP = inBox([-LIMIT, LIMIT], [0, LIMIT])
 /** Second-order polynomial with roots c and its conjugate, in powers of z⁻¹: 1 − 2 Re(c) z⁻¹ + |c|² z⁻². */
 const pair = ([x, y]: Point) => [1, -2 * x, x * x + y * y]
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * A second-order system with one conjugate pair of poles and one of zeros. Drag the poles and zeros in the z-plane;

@@ -13,7 +13,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { grid2, hartCondensing, moonsData, oneNnLabels, rowOrder, wilsonEdit, type Vec2 } from '../_shared/neighbours'
+import { grid2, hartWalk, moonsData, oneNnLabels, rowOrder, wilsonEdit, type Vec2 } from '../_shared/neighbours'
 
 const X_RANGE: Vec2 = [-1.5, 2.5]
 const Y_RANGE: Vec2 = [-1, 1.5]
@@ -40,7 +40,7 @@ export function CondensingWalk() {
     const all = train.y.map((_, i) => i)
     const used = edit ? wilsonEdit(train, 3) : all
     const sub = { x: used.map((i) => train.x[i]), y: used.map((i) => train.y[i]) }
-    const { steps } = hartCondensing(sub, rowOrder(used.length, seed))
+    const { steps } = hartWalk(sub, rowOrder(used.length, seed))
     // Steps and additions in the rows of the full training set.
     const trace = steps.map((s) => ({ row: used[s.row], added: s.added, pass: s.pass }))
     const additions = trace.filter((s) => s.added).map((s) => s.row)

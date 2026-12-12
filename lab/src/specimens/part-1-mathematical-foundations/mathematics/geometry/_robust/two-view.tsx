@@ -25,9 +25,9 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 
 const fmt = (v: number) => formatNumber(v)
 const MAX_SAMPLES = 400

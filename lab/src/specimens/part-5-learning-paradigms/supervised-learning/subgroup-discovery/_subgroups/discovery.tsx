@@ -30,7 +30,6 @@ import {
   LanguageControls,
   plantedItems,
   ProgressPlot,
-  ReadoutGroups,
   RefinePanel,
   ResultsTable,
   SearchControls,
@@ -188,6 +187,18 @@ export function SubgroupDiscoveryFigure() {
         : `step ${t}: refined ${expanded.length === 1 && expanded[0] ? formatDescription(expanded[0].node) : `${expanded.length} descriptions`}; ${generated.length} refinements, ${discarded.length} pruned${strategy === 'beam' ? `, ${generated.filter((g) => g.born === 'dropped').length} dropped from the beam` : ''}; best ${f3(state?.best ?? Number.NaN)}, k-th best ${f3(state?.threshold ?? Number.NaN)}.`
   return (
     <FigureFrame
+      readouts={[
+        { label: 'evaluated', value: state?.evaluated ?? 0, group: 'search' },
+        { label: 'expanded', value: state?.expansions ?? 0, group: 'search' },
+        { label: 'pruned', value: state?.pruned ?? 0, group: 'search' },
+        { label: 'best', value: f3(state?.best ?? Number.NaN), group: 'search' },
+        { label: 'k-th best', value: f3(state?.threshold ?? Number.NaN), group: 'search' },
+        { label: 'steps', value: last, group: 'search' },
+        ...(problem.planted.length
+          ? plantedItems(lang, measure, problem.planted, state?.results ?? [])
+          : [{ label: 'planted', value: 'none (real data)' }]
+        ).map((r) => ({ ...r, group: 'planted' })),
+      ]}
       width="fill"
       height="auto"
       title="Subgroup discovery: finding where the target is unusual"
@@ -277,27 +288,6 @@ export function SubgroupDiscoveryFigure() {
         ) : (
           <Empty>Pin a subgroup from the ranked list to refine it by hand.</Empty>
         )}
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'search',
-              items: [
-                { label: 'evaluated', value: state?.evaluated ?? 0 },
-                { label: 'expanded', value: state?.expansions ?? 0 },
-                { label: 'pruned', value: state?.pruned ?? 0 },
-                { label: 'best', value: f3(state?.best ?? Number.NaN) },
-                { label: 'k-th best', value: f3(state?.threshold ?? Number.NaN) },
-                { label: 'steps', value: last },
-              ],
-            },
-            {
-              title: 'planted',
-              items: problem.planted.length
-                ? plantedItems(lang, measure, problem.planted, state?.results ?? [])
-                : [{ label: 'planted', value: 'none (real data)' }],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

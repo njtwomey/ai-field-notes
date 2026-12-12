@@ -12,6 +12,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { regulariseCovariance } from 'omai-engine/covariance'
 import { ledoitWolf } from 'omai-engine/stats'
 import { toArray } from 'omai-engine/tensor'
 import {
@@ -19,7 +20,6 @@ import {
   gaussianRows,
   sampleCovariance,
   spectralDistance,
-  thresholdCovariance,
   type Matrix,
   type SparsifyRule,
 } from '../_shared/covariance'
@@ -32,6 +32,10 @@ const BANDED: Matrix = Array.from({ length: P }, (_, i) =>
 /** The same matrix with the variables in the order 0, 7, 14, …: as sparse, but no longer banded. */
 const ORDER = Array.from({ length: P }, (_, i) => (i * 7) % P)
 const SHUFFLED: Matrix = ORDER.map((i) => ORDER.map((j) => BANDED[i][j]))
+
+/** A sample covariance thresholded, banded or tapered (engine `regulariseCovariance`), as rows. */
+const regularise = (s: Matrix, rule: SparsifyRule, level: number): Matrix =>
+  toArray(regulariseCovariance(s, { rule, level })) as Matrix
 
 const TRUTHS = [
   { value: 'banded', label: 'banded (variables in order)' },
@@ -81,10 +85,10 @@ export function ThresholdBand() {
   }, [seed, n, sigma])
   const grid = byBand ? BANDWIDTHS : THRESHOLDS
   const curve = useMemo(
-    () => grid.map((l) => spectralDistance(thresholdCovariance(sample.s, rule, l), sigma)),
+    () => grid.map((l) => spectralDistance(regularise(sample.s, rule, l), sigma)),
     [grid, sample, rule, sigma],
   )
-  const estimate = useMemo(() => thresholdCovariance(sample.s, rule, level), [sample, rule, level])
+  const estimate = useMemo(() => regularise(sample.s, rule, level), [sample, rule, level])
   const error = spectralDistance(estimate, sigma)
   const smallest = eigenvalues(estimate)[P - 1]
   const best = curve.indexOf(Math.min(...curve))

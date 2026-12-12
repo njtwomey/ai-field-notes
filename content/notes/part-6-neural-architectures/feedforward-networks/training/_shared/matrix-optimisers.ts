@@ -3,14 +3,23 @@
  * against ones that treat it as a list of numbers (SGD with momentum, Adam). The loss is
  * L(W) = ½‖A(W − W*)B‖²_F for an n × n parameter W, with A and B fixed matrices whose singular values fall
  * geometrically from 1 to κ^(−1/4), so the Hessian B Bᵀ ⊗ AᵀA has condition number κ and is exactly a Kronecker
- * product: the structure Shampoo assumes. Every optimiser is an engine `GradientTransformation` (Muon is the stand-in in
- * `muon.ts`), with a cosine decay of its step size over the run.
+ * product: the structure Shampoo assumes. Every optimiser is an engine `GradientTransformation`, with a cosine decay of
+ * its step size over the run.
  */
-import { adam, applyUpdates, cosineDecay, sgd, shampoo, type GradientTransformation } from 'omai-engine/optim'
+import {
+  adam,
+  applyUpdates,
+  cosineDecay,
+  muon,
+  newtonSchulzCubic,
+  newtonSchulzQuintic,
+  sgd,
+  shampoo,
+  type GradientTransformation,
+} from 'omai-engine/optim'
 import { svd } from 'omai-engine/numerics/linalg'
 import { keyFromPath, normal } from 'omai-engine/random'
 import { item, matmul, mul, sub, sum, square, tensor, transpose, zeros, type Value } from 'omai-engine/tensor'
-import { muon, QUINTIC, CUBIC } from './muon'
 
 export type MatrixOptimiserId = 'momentum' | 'adam' | 'shampoo' | 'muon'
 
@@ -77,7 +86,11 @@ function optimiser(
     case 'shampoo':
       return shampoo({ learningRate: rate, momentum: 0.9, eps: 1e-6 })
     case 'muon':
-      return muon({ learningRate: rate, nsSteps, coefficients: cubic ? CUBIC : QUINTIC }) as GradientTransformation
+      return muon({
+        learningRate: rate,
+        nsSteps,
+        coefficients: cubic ? newtonSchulzCubic : newtonSchulzQuintic,
+      }) as GradientTransformation
   }
 }
 

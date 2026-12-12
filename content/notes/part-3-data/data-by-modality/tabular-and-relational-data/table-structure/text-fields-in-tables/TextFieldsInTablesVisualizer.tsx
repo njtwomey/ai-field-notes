@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -10,16 +10,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'latency_frontier', label: 'Inference Latency vs Semantic Capacity Trade-off (Reimers 2019)' },
   { value: 'hashing_collision', label: 'Hashed N-Grams: Hash Space Bits vs Collision Rate (Weinberger 2009)' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function TextFieldsInTablesVisualizer() {
   const tk = useTokens()
@@ -202,17 +192,16 @@ export function TextFieldsInTablesVisualizer() {
         { label: 'Pipeline Scope', value: results.stat1 },
         { label: 'Capacity Metric', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'dimensionality_dilution'
               ? 'Split Exposure'
               : visualizerMode === 'latency_frontier'
                 ? 'Architecture'
                 : 'Collision',
-            visualizerMode === 'latency_frontier' ? tk.tab0 : tk.tab3,
-          ),
+          colour: visualizerMode === 'latency_frontier' ? tk.tab0 : tk.tab3,
           value: results.stat3,
         },
-        { label: dotted('Design Guidance', tk.tab7), value: results.warning },
+        { label: 'Design Guidance', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { discretiseDiagonal, linearRecurrence, selectiveScan } from 'omai-engine/nn'
 import { Generator } from 'omai-engine/random'
 import { item, mul, toFlat } from 'omai-engine/tensor'
-import { barBins, fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 
 const L = 40
 const STEPS = Array.from({ length: L }, (_, t) => t + 1)
@@ -80,18 +88,19 @@ export function SelectiveCopy() {
   const noiseY = tokens.x.filter((_, i) => !tokens.isMarked[i])
 
   const tokRange = useHeldRange(fitRange([0, ...tokens.x]), `${seed}`)
-  const hRange = useHeldRange(
-    fitRange([...tokens.target, ...traces.selective, ...traces.invariant]),
-    `${seed}-${rule}`,
-  )
+  const hRange = useHeldRange(fitRange([...tokens.target, ...traces.selective, ...traces.invariant]), `${seed}-${rule}`)
 
   const buildTokens = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          histogram(noiseX, { ...barBins(noiseX, noiseY), name: 'noise token', colour: tk.muted, opacity: 0.7 }),
+          columns([{ x: noiseX, height: noiseY, width: 0.8, name: 'noise token', colour: tk.muted, opacity: 0.7 }]),
           ...(markedX.length > 0
-            ? [histogram(markedX, { ...barBins(markedX, markedY), name: 'marked token', colour: tk.tab2, opacity: 1 })]
+            ? [
+                columns([
+                  { x: markedX, height: markedY, width: 0.8, name: 'marked token', colour: tk.tab2, opacity: 1 },
+                ]),
+              ]
             : []),
         ],
         {

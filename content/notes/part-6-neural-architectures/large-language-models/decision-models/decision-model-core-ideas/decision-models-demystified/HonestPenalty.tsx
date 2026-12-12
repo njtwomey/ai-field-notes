@@ -10,10 +10,10 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brierScoreLoss, logLoss } from 'omai-engine/metrics'
-import { useHeldRange } from '../../../../_shared/axis-helpers'
 
 const P = Array.from({ length: 197 }, (_, i) => 0.01 + i * 0.005)
 

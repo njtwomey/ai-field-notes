@@ -4,41 +4,24 @@
  * `comparing-few-shot-learning-methods`.
  *
  * A task is a sine wave y = A sin(x − φ) with amplitude A uniform on [0.1, 5] and phase φ uniform on [0, π], observed at
- * x uniform on [−5, 5] (engine `curve`, no noise). The model is the engine `mlp` [1, 40, 40, 1] with ReLU units, the
+ * x uniform on [−5, 5] (engine `sineTasks`, no noise). The model is the engine `mlp` [1, 40, 40, 1] with ReLU units, the
  * network of Finn et al. Adaptation is plain gradient descent on the mean squared error of the support points (engine
- * `sgd`, `grad`, `applyUpdates`).
+ * `adapt`).
  *
- * Meta-training methods, all over the same stream of tasks:
+ * Meta-training methods, all over the same stream of tasks (engine `metaLearnAlgorithm` with `fewShotTasks`):
  * - `maml`: the query loss after `innerSteps` differentiable inner steps, differentiated through them (nested
  *   `grad`, so the Hessian-vector products are exact), outer Adam;
  * - `fomaml`: the query gradient at the adapted weights, applied to the initialisation, outer Adam;
  * - `reptile`: θ ← θ + ε (mean adapted weights − θ), with ε annealed linearly to zero (Nichol et al., 2018);
- * - `pretrain`: Adam on the pooled support and query points of the tasks (joint training, no inner loop).
- *
- * These stand in for the engine's missing meta-learning runs (OMAI_ENGINE_GAPS.md, multi-task-and-meta-learning-1).
+ * - `pretrain`: Adam on the pooled support and query points of the tasks (joint training, no inner loop), composed here.
  */
 import { grad } from 'omai-engine/autodiff'
-import { curve } from 'omai-engine/datasets'
-import { mlp, type Params, ReLU } from 'omai-engine/nn'
-import { adam, applyUpdates, sgd } from 'omai-engine/optim'
-import { foldIn, Generator, type Key, keyFromPath } from 'omai-engine/random'
-import {
-  add,
-  div,
-  item,
-  linspace,
-  mean,
-  mul,
-  reshape,
-  sin,
-  square,
-  sub,
-  tensor,
-  toArray,
-  toFlat,
-  treeMap,
-  type Value,
-} from 'omai-engine/tensor'
+import { type FewShotTask, fewShotTasks, type SineTask, sineTasks } from 'omai-engine/datasets'
+import { adapt, metaLearnAlgorithm, mlp, type Params, ReLU } from 'omai-engine/nn'
+import { adam, applyUpdates } from 'omai-engine/optim'
+import { foldIn, type Key, keyFromPath } from 'omai-engine/random'
+import { add, div, linspace, mean, reshape, square, sub, tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 
 /** Widths of the network: one input, two hidden layers of 40 ReLU units, one output. */
 export const WIDTHS = [1, 40, 40, 1] as const
@@ -56,11 +39,11 @@ export const METHOD_LABELS: Record<Method, string> = {
   pretrain: 'pretrained on pooled tasks',
 }
 
-/** One sine task. */
-export interface SineTask {
-  readonly amplitude: number
-  readonly phase: number
-}
+/** One sine task: y = amplitude sin(x − phase). */
+export type { SineTask }
+
+/** The task distribution of Finn et al.: amplitude on [0.1, 5], phase on [0, π], inputs on [−5, 5]. */
+const SINES = sineTasks()
 
 /** Points of one task as plain arrays. */
 export interface Points {
@@ -81,39 +64,21 @@ export const column = (v: readonly number[]): Value => reshape(tensor([...v]), [
 /** Mean squared error of the network on the points. */
 export const mse = (p: Params, x: Value, y: Value): Value => mean(square(sub(net.apply(p, x), y)))
 
-/** Draw a task: A uniform on [0.1, 5], φ uniform on [0, π]. */
-export function sampleTask(key: Key): SineTask {
-  const r = new Generator(key)
-  return { amplitude: 0.1 + 4.9 * item(r.uniform([])), phase: Math.PI * item(r.uniform([])) }
-}
+/** Draw a task. */
+export const sampleTask = (key: Key): SineTask => SINES.sample(key)
 
-/** n points of a task at x uniform on [−5, 5] (engine `curve`, no noise). */
+/** n points of a task at x uniform on [−5, 5] (no noise). */
 export function taskPoints(task: SineTask, key: Key, n: number): Points {
-  const d = curve(key, {
-    fn: (x) => mul(task.amplitude, sin(sub(x, task.phase))),
-    range: [-5, 5],
-    n,
-    noise: 0,
-  }).data
+  const d = SINES.points(task, key, n)
   return { x: Array.from(toFlat(d.x)), y: Array.from(toFlat(d.y)) }
 }
 
 /** The task's function on the grid. */
-export const truth = (task: SineTask): number[] => X_GRID.map((x) => task.amplitude * Math.sin(x - task.phase))
+export const truth = (task: SineTask): number[] => Array.from(toFlat(SINES.truth(task, tensor(X_GRID))))
 
-/** `steps` gradient steps of size `rate` on the mean squared error of (x, y); differentiable in p. */
-export function adaptParams(p: Params, x: Value, y: Value, steps: number, rate = INNER_RATE): Params {
-  const opt = sgd({ learningRate: rate })
-  let state = opt.init(p)
-  let q = p
-  for (let s = 0; s < steps; s++) {
-    const g = grad((r: Params) => mse(r, x, y))(q)
-    const u = opt.update(g, state, q)
-    state = u.state
-    q = applyUpdates(q, u.updates) as Params
-  }
-  return q
-}
+/** `steps` gradient steps of size `rate` on the mean squared error of (x, y) (engine `adapt`); differentiable in p. */
+export const adaptParams = (p: Params, x: Value, y: Value, steps: number, rate = INNER_RATE): Params =>
+  adapt(net, p, { x, y }, { steps, rate })
 
 /** Predictions of the network on the grid. */
 export const predictGrid = (p: Params): number[] => Array.from(toFlat(net.apply(p, column(X_GRID))))
@@ -193,78 +158,77 @@ export function meanAdaptedError(p: Params, tasks: { task: SineTask; support: Po
 
 /** Meta-train an initialisation of the network by one method. */
 export function metaTrain(o: MetaOptions, progress?: (fraction: number) => void): MetaResult {
-  let p = initialParams(o.seed)
-  const reptile = o.method === 'reptile'
-  const opt = reptile ? sgd({ learningRate: 1 }) : adam({ learningRate: o.outerRate })
-  let state = opt.init(p)
   const every = o.evaluateEvery ?? 0
   const evalTasks = every > 0 ? heldOutTasks(o.evaluationTasks ?? 10, o.k) : []
   const at: number[] = []
   const heldOut: number[] = []
-  const evaluate = (it: number) => {
+  const evaluate = (it: number, p: Params) => {
     at.push(it)
     heldOut.push(meanAdaptedError(p, evalTasks, o.innerSteps))
   }
-  if (every > 0) evaluate(0)
+  const sample = fewShotTasks(SINES, { shots: o.k, queries: o.k })
+  const key = keyFromPath(o.seed, 2)
+  const steps =
+    o.method === 'pretrain'
+      ? pretrainSteps(o, sample, key)
+      : iterate(
+          metaLearnAlgorithm({
+            model: net,
+            params: initialParams(o.seed),
+            sampleTask: sample,
+            method: o.method,
+            innerSteps: o.innerSteps,
+            innerRate: INNER_RATE,
+            iterations: o.iterations,
+            metaBatch: o.metaBatch,
+            ...(o.method === 'reptile'
+              ? { epsilon: (i: number) => o.outerRate * (1 - i / o.iterations) }
+              : { outerOptimiser: adam({ learningRate: o.outerRate }) }),
+          }),
+          { maxSteps: o.iterations, key },
+        )
+  let params = initialParams(o.seed)
+  for (const { t, state } of steps) {
+    params = state.params
+    if (every > 0 && t % every === 0) evaluate(t, params)
+    if (progress && t > 0 && t % 50 === 0) progress(t / o.iterations)
+  }
+  return { params, at, heldOut }
+}
+
+/**
+ * Pooled pretraining: Adam on the mean squared error of the support and query points of each iteration's tasks, as
+ * steps of the same shape as the engine's meta-learning trace (step 0 is the initialisation).
+ */
+function* pretrainSteps(
+  o: MetaOptions,
+  sample: (key: Key) => FewShotTask<SineTask>,
+  key: Key,
+): IterableIterator<{ t: number; state: { params: Params } }> {
+  let p = initialParams(o.seed)
+  const opt = adam({ learningRate: o.outerRate })
+  let state = opt.init(p)
+  yield { t: 0, state: { params: p } }
   for (let it = 0; it < o.iterations; it++) {
-    const batch = Array.from({ length: o.metaBatch }, (_, b) => {
-      const key = keyFromPath(o.seed, 2, it, b)
-      const pts = taskPoints(sampleTask(key), foldIn(key, 1), 2 * o.k)
-      return {
-        sx: column(pts.x.slice(0, o.k)),
-        sy: column(pts.y.slice(0, o.k)),
-        qx: column(pts.x.slice(o.k)),
-        qy: column(pts.y.slice(o.k)),
-      }
-    })
-    let g: Params
-    if (o.method === 'maml') {
-      g = grad((q: Params) =>
-        div(
-          batch.map((t) => mse(adaptParams(q, t.sx, t.sy, o.innerSteps), t.qx, t.qy)).reduce((a, b) => add(a, b)),
-          o.metaBatch,
-        ),
-      )(p)
-    } else if (o.method === 'fomaml') {
-      const gs = batch.map((t) => grad((r: Params) => mse(r, t.qx, t.qy))(adaptParams(p, t.sx, t.sy, o.innerSteps)))
-      g = averageTrees(gs)
-    } else if (o.method === 'reptile') {
-      const eps = o.outerRate * (1 - it / o.iterations)
-      // The Reptile direction θ − φ̄, scaled by ε, used as the gradient of a unit-rate SGD step.
-      const adapted = batch.map((t) => adaptParams(p, t.sx, t.sy, o.innerSteps))
-      g = scaleTree(subTrees(p, averageTrees(adapted)), eps)
-    } else {
-      g = grad((q: Params) =>
-        div(
-          batch.map((t) => add(mse(q, t.sx, t.sy), mse(q, t.qx, t.qy))).reduce((a, b) => add(a, b)),
-          2 * o.metaBatch,
-        ),
-      )(p)
-    }
+    const tasks = Array.from({ length: o.metaBatch }, (_, b) => sample(foldIn(foldIn(key, it), b)))
+    const g = grad((q: Params) =>
+      div(
+        tasks
+          .map((t) => add(mse(q, t.support.x, t.support.y), mse(q, t.query.x, t.query.y)))
+          .reduce((a, b) => add(a, b)),
+        2 * o.metaBatch,
+      ),
+    )(p)
     const u = opt.update(g, state, p)
     state = u.state
     p = applyUpdates(p, u.updates) as Params
-    if (every > 0 && (it + 1) % every === 0) evaluate(it + 1)
-    if (progress && (it + 1) % 50 === 0) progress((it + 1) / o.iterations)
+    yield { t: it + 1, state: { params: p } }
   }
-  return { params: p, at, heldOut }
 }
 
 type Tree = Params | Value | readonly Tree[] | { readonly [k: string]: Tree }
 
 const isLeaf = (t: unknown): t is Value => typeof t === 'object' && t !== null && 'shape' in t
-
-const averageTrees = (ts: readonly Params[]): Params =>
-  treeMap(
-    (...ls) =>
-      div(
-        ls.reduce((a, b) => add(a, b)),
-        ls.length,
-      ),
-    ...(ts as [Params, ...Params[]]),
-  )
-const subTrees = (a: Params, b: Params): Params => treeMap((x, y) => sub(x, y), a, b)
-const scaleTree = (a: Params, s: number): Params => treeMap((x) => mul(s, x), a)
 
 /** Parameters as nested plain arrays, to cross the worker boundary. */
 export const toPlain = (p: Params): unknown => mapPlain(p as Tree)

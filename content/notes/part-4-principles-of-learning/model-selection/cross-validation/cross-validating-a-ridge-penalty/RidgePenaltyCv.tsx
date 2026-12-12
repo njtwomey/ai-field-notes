@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, referenceLines } from 'omai-render/charts'
+import { cartesian, lines, referenceLines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { defineEstimator, requireVerb, rowsOf, type LearnData } from 'omai-engine/learn'
 import { gridSearchCV, kFold, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
@@ -10,7 +10,6 @@ import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { mean, std } from 'omai-engine/stats'
 import { fromStorage, type TensorLike } from 'omai-engine/tensor'
-import { segmentCurve, useSettled } from '../_shared/figure'
 
 const D = 20
 const NOISE_SD = 2
@@ -115,7 +114,7 @@ export function RidgePenaltyCv() {
   const view = useMemo(() => {
     const at = (l: number) => LAMBDAS.indexOf(l)
     const truthBest = LAMBDAS[argmin(r.truth)]
-    const bars = segmentCurve(LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]], to: [l, r.cv[i] + r.se[i]] })))
+    const bars = LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]] as const, to: [l, r.cv[i] + r.se[i]] as const }))
     return { at, truthBest, bars }
   }, [r])
   const opacity = stale ? 0.4 : 1
@@ -123,8 +122,8 @@ export function RidgePenaltyCv() {
     (fig: Figure) =>
       cartesian(
         [
+          segments(view.bars, { name: '±1 SE', colour: t.tab0, opacity }),
           lines([
-            { name: '±1 SE', ...view.bars, colour: t.tab0, opacity },
             { name: `${settled.folds}-fold CV`, x: LAMBDAS, y: r.cv, colour: t.tab0, markers: true, opacity },
             { name: 'leave-one-out', x: LAMBDAS, y: r.loo, colour: t.tab1, opacity },
             { name: 'GCV', x: LAMBDAS, y: r.gcv, colour: t.tab2, dash: 'dashed', opacity },

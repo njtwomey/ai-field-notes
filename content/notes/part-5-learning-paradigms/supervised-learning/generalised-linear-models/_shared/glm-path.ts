@@ -1,16 +1,13 @@
 /**
  * Regularised GLM paths for the regularised-generalised-linear-models note: elastic-net logistic and Poisson
- * regressions on a grid of penalties, warm-started along the grid, each solved by the engine's penalised GLM core
- * (`fitLinear`: IRLS with coordinate descent inside for an L1 part, as glmnet), with K-fold cross-validated deviance
- * from the engine's `kFold` splitter and `curveOf` (best and one-standard-error penalties). `glmPath` stands in for
- * the missing engine function of that name (OMAI_ENGINE_GAPS.md).
+ * regressions on a grid of penalties with K-fold cross-validated deviance, from the engine's `cvGlmPath` (warm-started
+ * IRLS with coordinate descent inside for an L1 part, as glmnet; best and one-standard-error penalties).
  */
 
 import { families } from 'omai-engine/dists'
-import { kFold } from 'omai-engine/learn/model-selection'
-import { alphaMax, curveOf, designOf, fitLinear, linearModelDefaults, logGrid } from 'omai-engine/linear'
+import { alphaMax, cvGlmPath, designOf, fitLinear, linearModelDefaults, logGrid } from 'omai-engine/linear'
 import { keyFromPath, normal, split, uniform } from 'omai-engine/random'
-import { item, toFlat } from 'omai-engine/tensor'
+import { toFlat } from 'omai-engine/tensor'
 
 const flat = (v: Parameters<typeof toFlat>[0]): number[] => Array.from(toFlat(v))
 
@@ -47,27 +44,6 @@ export function pathData(family: PathFamily, n: number, rho: number, seed: numbe
   return { x, y: flat(families.poisson().distribution(eta.map(Math.exp)).sample(ky)) }
 }
 
-/** Coefficients along a decreasing penalty grid, each fit warm-started at the previous one. */
-export function glmPath(
-  x: number[][],
-  y: readonly number[],
-  family: PathFamily,
-  l1Ratio: number,
-  alphas: readonly number[],
-): { coefs: number[][]; intercepts: number[] } {
-  const coefs: number[][] = []
-  const intercepts: number[] = []
-  let start: { coef: number[]; intercept: number } | undefined
-  for (const alpha of alphas) {
-    const h = linearModelDefaults({ family, alpha, l1Ratio, maxIter: 200, tol: 1e-6 })
-    const fit = fitLinear({ x, y: y as number[] }, h, start ? { start } : {}, 'glmPath')
-    start = { coef: Array.from(fit.solution.coef), intercept: fit.solution.intercept }
-    coefs.push(start.coef)
-    intercepts.push(start.intercept)
-  }
-  return { coefs, intercepts }
-}
-
 /** Inputs of {@link regularisedStudy}. */
 export type PathInput = { family: PathFamily; n: number; rho: number; l1Ratio: number; folds: number; seed: number }
 
@@ -97,36 +73,21 @@ export function regularisedStudy(input: PathInput, progress: (f: number) => void
   // for the canonical-link GLM as for least squares; the grid runs three decades down from it.
   const top = alphaMax(designOf({ x, y }, 'regularisedStudy'), l1Ratio, true) * 1.0001
   const alphas = logGrid(top, 1e-3, GRID)
-  const full = glmPath(x, y, family, l1Ratio, alphas)
-  progress(1 / (folds + 2))
-  const fam = family === 'binomial' ? families.binomial() : families.poisson()
-  const splits = kFold(folds, { shuffle: true }).split({ n }, keyFromPath(42, seed))
-  const scores: number[][] = alphas.map(() => [])
-  splits.forEach((fold, f) => {
-    const pick = <T>(v: readonly T[], idx: Int32Array) => Array.from(idx, (i) => v[i] as T)
-    const xTrain = pick(x, fold.train)
-    const yTrain = pick(y, fold.train)
-    const xTest = pick(x, fold.test)
-    const yTest = pick(y, fold.test)
-    const path = glmPath(xTrain, yTrain, family, l1Ratio, alphas)
-    path.coefs.forEach((c, i) => {
-      const eta = xTest.map((r) => r.reduce((s, v, j) => s + v * (c[j] ?? 0), path.intercepts[i] ?? 0))
-      const mu = family === 'binomial' ? eta.map((h) => 1 / (1 + Math.exp(-h))) : eta.map(Math.exp)
-      scores[i]?.push(item(fam.deviance(yTest, mu)) / yTest.length)
-    })
-    progress((f + 2) / (folds + 2))
-  })
-  const curve = curveOf('alpha', alphas, scores, false, { penalty: true, scoreName: 'held-out deviance' })
+  // Columns are already on unit scale, so the penalty is applied to them as they are.
+  const cv = cvGlmPath(
+    { x, y },
+    { family, l1Ratio, alphas, standardise: false, folds, key: keyFromPath(42, seed), maxIter: 200, tol: 1e-6 },
+  )
   const mle = fitLinear({ x, y }, linearModelDefaults({ family, alpha: 0 }), {}, 'glmPath')
   progress(1)
   return {
     alphas,
     logAlphas: alphas.map(Math.log10),
-    coefs: full.coefs,
-    cvMean: [...curve.meanScores],
-    cvSe: [...curve.standardErrors],
-    best: curve.best ?? alphas[GRID - 1] ?? 0,
-    oneSe: curve.oneStandardError ?? curve.best ?? 0,
+    coefs: alphas.map((_, i) => cv.path.coefs.map((c) => c[i] ?? 0)),
+    cvMean: [...cv.cvMean],
+    cvSe: [...cv.cvSe],
+    best: cv.best,
+    oneSe: cv.oneSe,
     mle: Array.from(mle.solution.coef),
   }
 }

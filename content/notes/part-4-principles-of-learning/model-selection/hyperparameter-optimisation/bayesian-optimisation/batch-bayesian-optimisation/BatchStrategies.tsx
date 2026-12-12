@@ -10,13 +10,14 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { argmax, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { bayesianOptimisationAlgorithm, type BatchStrategy } from 'omai-engine/tune'
 import { FORRESTER_BOX, FORRESTER_KERNEL, forresterCurve, forresterObjective } from '../../_shared/forrester'
-import { useHeldRange } from '../_shared/held'
 import { localPenalisation } from '../_shared/localPenalisation'
 
 /** The objective: Forrester, Sóbester and Keane's function on [0, 1], minimum −6.0207 at 0.7572 (from omai). */
@@ -127,7 +128,7 @@ export function BatchStrategies() {
   const draw = strategy === 'thompson' ? score.map((v) => -v) : null
   const label = SCORE_LABEL[strategy]
   const floor = Math.min(0, ...score)
-  const aRange = useHeldRange([floor, ...score], key)
+  const aRange = useHeldRange(fitRange([floor, ...score], [0, 1], 0.05), key)
 
   const buildPosterior = useCallback(
     (fig: Figure) =>

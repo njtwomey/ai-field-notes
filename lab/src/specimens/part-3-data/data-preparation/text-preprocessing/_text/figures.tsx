@@ -28,7 +28,7 @@ import {
   WORD_PUNCT_PATTERN,
 } from 'omai-engine/text'
 import { iterate } from 'omai-engine/trace'
-import { cartesian, histogram, lines, matrix, points, polygons } from 'omai-render/charts'
+import { cartesian, lines, matrix, points, polygons, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -562,12 +562,9 @@ const NORM: { value: NormScheme; label: string }[] = [
 /** A tokens-as-is analyzer: documents are their terms joined by spaces (terms never contain one). */
 const asTerms = (doc: string): string[] => doc.split(' ').filter((x) => x.length > 0)
 
-/** Bars at integer positions 0..n-1, as a histogram layer with one bin per bar. */
+/** Bars 0.7 wide at integer positions 0..n-1. */
 const barLayer = (ys: readonly number[], name: string, colour: string) =>
-  histogram(
-    ys.map((_, k) => k),
-    { bins: ys.flatMap((_, k) => [k - 0.35, k + 0.35]), weights: [...ys], name, colour, opacity: 1 },
-  )
+  columns([{ x: ys.map((_, k) => k), height: ys, width: 0.7, name, colour, opacity: 1 }])
 
 function WeightingFigure({ processed }: { processed: Processed }) {
   const t = useTokens()

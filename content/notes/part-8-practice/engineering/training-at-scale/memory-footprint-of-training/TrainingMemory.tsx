@@ -9,9 +9,10 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { plotAspect, slotColour, useHeldRange } from '../../../_shared/figure-helpers'
+import { slotColour } from '../../../_shared/figure-helpers'
 
 const GB = 1e9
 const MAX_S = 16384
@@ -130,7 +131,7 @@ export function TrainingMemory() {
       caption="Model state is fixed by the parameter count. Stored activations grow linearly in sequence length s from the 34sbh term and quadratically from the 5as²b attention term. Selective recomputation drops the quadratic term; full recomputation keeps only each layer's input. Tensor parallelism with sequence parallelism divides everything by t. Drag the vertical line to read the values at a length."
     >
       <ResponsiveChart
-        aspect={plotAspect(320)}
+        aspect={720 / 320}
         narrowAspect={1.5}
         build={build}
         overlay={

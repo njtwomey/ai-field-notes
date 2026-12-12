@@ -3,7 +3,7 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { gaussianMean, horseshoeMean, laplaceMean, normalMeansErrors, spikeSlab } from '../_shared/shrinkage'
+import { normalMeansErrors, posteriorMeans } from '../_shared/shrinkage'
 
 const Y_MAX = 8
 const GRID = Array.from({ length: 161 }, (_, k) => (Y_MAX * k) / 160)
@@ -33,26 +33,17 @@ export function ShrinkageProfiles() {
     }),
     [values.tau, values.laplace, values.horseshoe, values.inclusion, values.slab],
   )
-  const curves = useMemo(() => {
-    const ss = spikeSlab(GRID, settings.inclusion, settings.slab)
-    return {
-      gaussian: gaussianMean(GRID, settings.tau),
-      laplace: laplaceMean(GRID, settings.laplace),
-      horseshoe: horseshoeMean(GRID, settings.horseshoe),
-      spikeSlab: ss.mean,
-      probability: ss.probability,
-    }
-  }, [settings])
+  const curves = useMemo(() => posteriorMeans(GRID, settings), [settings])
   const errors = useMemo(() => normalMeansErrors(settings, values.size), [settings, values.size])
   const y0 = values.observed
   const at = useMemo(() => {
-    const ss = spikeSlab([y0], settings.inclusion, settings.slab)
+    const m = posteriorMeans([y0], settings)
     return {
-      gaussian: gaussianMean([y0], settings.tau)[0],
-      laplace: laplaceMean([y0], settings.laplace)[0],
-      horseshoe: horseshoeMean([y0], settings.horseshoe)[0],
-      spikeSlab: ss.mean[0],
-      probability: ss.probability[0],
+      gaussian: m.gaussian[0] ?? 0,
+      laplace: m.laplace[0] ?? 0,
+      horseshoe: m.horseshoe[0] ?? 0,
+      spikeSlab: m.spikeSlab[0] ?? 0,
+      probability: m.probability[0] ?? 0,
     }
   }, [y0, settings])
 

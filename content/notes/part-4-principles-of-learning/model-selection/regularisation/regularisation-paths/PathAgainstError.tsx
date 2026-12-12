@@ -9,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
@@ -29,7 +30,6 @@ import {
   zeros,
   type Value,
 } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 
 /** True coefficients: three large, three small, six null. */
 const WEIGHTS = [3, -2, 1.5, 0.5, -0.5, 0.5, 0, 0, 0, 0, 0, 0]

@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -9,6 +9,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { passiveAggressiveAlgorithm } from 'omai-engine/linear'
@@ -102,14 +103,6 @@ const line = (th: number[]): { x: number[]; y: number[] } =>
   Math.abs(th[1]) < 1e-9 ? { x: [], y: [] } : { x: [-1, 1], y: [-1, 1].map((x) => -(th[0] * x + th[2]) / th[1]) }
 
 const snapT = (v: number) => Math.min(T, Math.max(0, Math.round(v / 10) * 10))
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 export function OtlStream() {
   const tk = useTokens()

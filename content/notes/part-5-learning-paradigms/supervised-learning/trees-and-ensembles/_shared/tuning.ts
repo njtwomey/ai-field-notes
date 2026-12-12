@@ -46,7 +46,7 @@ export function tuningCurves(input: TuningInput, progress: (f: number) => void =
       train,
       { key: keyFromPath(input.seed, 14, k) },
     )
-    const curve = (rows: { x: number[][]; y: number[] }) => stagedRaw(model.params, rows.x).map((f) => mse(f, rows.y))
+    const curve = (rows: { x: number[][]; y: number[] }) => stagedRaw(model, rows.x).map((f) => mse(f, rows.y))
     const v = curve(valid)
     const best = v.indexOf(Math.min(...v))
     let stop = v.length - 1

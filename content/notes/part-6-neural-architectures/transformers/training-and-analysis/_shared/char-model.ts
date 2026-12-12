@@ -137,7 +137,6 @@ export function trainCharModel(run: CharRun, progress: (fraction: number) => voi
     return z > 0 ? add(ce, mul(mean(square(logsumexp(logits, -1))), z)) : ce
   }
   const curves = { steps: [] as number[], loss: [] as number[], logZ: [] as number[], attentionLogit: [] as number[] }
-  let diverged: number | undefined
   const read = (params: Params, step: number) => {
     const logits = lm.apply(params, heldX).output
     curves.steps.push(step)
@@ -148,7 +147,7 @@ export function trainCharModel(run: CharRun, progress: (fraction: number) => voi
   const steps = Math.max(1, Math.round(run.steps))
   const every = Math.max(1, Math.round(run.every))
   // `fit` is typed for modules from tensors to tensors; the language model maps token ids to a `StackOutput`.
-  fit(lm as unknown as Module, xy(train.x, train.y), {
+  const result = fit(lm as unknown as Module, xy(train.x, train.y), {
     objective,
     optimizer: adamw({ learningRate: run.learningRate, b1: 0.9, b2: 0.95, weightDecay: run.weightDecay }),
     epochs: Math.ceil((steps * BATCH) / TRAIN_WINDOWS),
@@ -159,11 +158,8 @@ export function trainCharModel(run: CharRun, progress: (fraction: number) => voi
       {
         name: 'readouts',
         onBatchEnd: (ctx) => {
-          if (!Number.isFinite(ctx.loss)) {
-            diverged = ctx.step
-            ctx.stop('the loss is not finite')
-            return
-          }
+          // fit ends the run as `diverged` at a step whose loss is not finite; that step is not read.
+          if (!Number.isFinite(ctx.loss)) return
           if (ctx.step % every === 0 || ctx.step === steps) {
             read(ctx.params, ctx.step)
             progress(ctx.step / steps)
@@ -173,5 +169,5 @@ export function trainCharModel(run: CharRun, progress: (fraction: number) => voi
       },
     ],
   })
-  return diverged === undefined ? curves : { ...curves, diverged }
+  return result.status === 'diverged' ? { ...curves, diverged: result.steps } : curves
 }

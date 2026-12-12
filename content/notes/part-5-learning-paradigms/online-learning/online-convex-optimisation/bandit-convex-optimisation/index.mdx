@@ -117,10 +117,10 @@ With $\delta = 0.01$ the estimates are $8.41$ and $-9.61$: the mean is still $-0
 Shrinking $\delta$ tenfold made the noise ten times larger, because the observed values stay near $f(0) = 0.09$ while
 the divisor $\delta$ shrinks. That $1/\delta$ growth of the noise is the estimation cost in the trade-off above.
 
-The figure runs bandit gradient descent on the absolute losses $f_t(w) = \abs{w - z_t}$, with targets $z_t$ drawn around
+The figure runs bandit gradient descent on the quadratic losses $f_t(w) = (w - z_t)^2$, with targets $z_t$ drawn around
 a centre, and plots the regret averaged over $20$ runs. With $\delta = 0.1$, $\eta = 0.003$ and $T = 2000$, the bandit
-learner has regret $31$, against $3.6$ for full-information OGD on the same losses. The sweep over $\delta$ is U-shaped:
-the regret is $155$ at $\delta = 0.01$, near its minimum of $28$ for $\delta$ between $0.06$ and $0.09$, and $1279$ at
+learner has regret $32$, against $3.6$ for full-information OGD on the same losses. The sweep over $\delta$ is U-shaped:
+the regret is $172$ at $\delta = 0.01$, near its minimum of $28$ for $\delta$ between $0.06$ and $0.09$, and $1282$ at
 $\delta = 0.79$.
 
 <OnePointBandit />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
   basisPursuitDenoising,
   coherenceSparsityBound,
@@ -11,7 +11,7 @@ import {
 import { item, matmul, norm, sub, toFlat } from 'omai-engine/tensor'
 import { cartesian, histogram, type Layer, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cosineSignal, dictionary, I, M, makeTruth, split, type DictId } from './mixture'
 
@@ -64,16 +64,6 @@ function code(D: number[][], y: number[], method: Method, s: number, steps: numb
 function solve(D: number[][], y: number[], method: Method, s: number, steps: number, lambda: number) {
   const x = code(D, y, method, s, steps, lambda)
   return { x, residualNorm: item(norm(sub(y, matmul(D, x)))) }
-}
-
-/** The value once it has stopped changing for `ms`: heavy work that read it waits for a slider to settle. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 export function SolverComparison() {

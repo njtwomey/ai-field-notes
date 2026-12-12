@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, THIN, useHeldRange } from '../../_shared/figure-helpers'
+import { THIN, zeroRange } from '../../_shared/figure-helpers'
 
 const N = 2000
 const STREAMS = 200
@@ -121,7 +129,7 @@ export function ConfidenceSequence() {
     [r, drawn, t],
   )
 
-  const missY = useHeldRange(fitRange([...r.missCi, ...r.missCs, r.a], { zero: true }))
+  const missY = useHeldRange(zeroRange([...r.missCi, ...r.missCs, r.a]))
   const buildMiss = useCallback(
     (fig: Figure) =>
       cartesian(

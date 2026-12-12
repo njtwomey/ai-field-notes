@@ -21,9 +21,9 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { amplitudeSpectrum, db, fmt, range, rows, stems } from './common'
 
 const TAU = 2 * Math.PI

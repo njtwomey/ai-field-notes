@@ -25,7 +25,7 @@ import {
   stl,
 } from 'omai-engine/timeseries'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { band, cartesian, lines, points, polygons, type Polygon } from 'omai-render/charts'
+import { band, cartesian, columns, lines, points, polygons } from 'omai-render/charts'
 import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
@@ -42,9 +42,9 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { EM_ITERATIONS, EM_TRUTH, type EmFitInput, type EmFitResult, emModel } from './em-fit'
 
 const steps = (n: number, start = 1) => Array.from({ length: n }, (_, i) => i + start)
@@ -58,21 +58,6 @@ function ellipse(mean: readonly number[], cov: number[][], k = 2) {
   const y = p.filter((_, i) => i % 2 === 1)
   return { x: [...x, x[0] ?? Number.NaN], y: [...y, y[0] ?? Number.NaN] }
 }
-
-/** Bars of width w at numeric positions (aifn Bars), as rectangles from 0. */
-const barShapes = (xs: readonly number[], ys: readonly number[], w: number, name: string, colour: string): Polygon[] =>
-  xs.map((x, i) => ({
-    name,
-    colour,
-    opacity: 0.85,
-    edges: false,
-    points: [
-      [x - w / 2, 0],
-      [x + w / 2, 0],
-      [x + w / 2, ys[i] ?? 0],
-      [x - w / 2, ys[i] ?? 0],
-    ],
-  }))
 
 /** x ↦ A x on a single state, the form omai's simulator takes for the dynamics and the observation. */
 const linear = (A: TensorLike) => (x: Value) => reshape(matmul(A, reshape(x, [-1, 1])), [-1])
@@ -430,7 +415,9 @@ export function ArmaSpecimen() {
     (fig: Figure) =>
       cartesian(
         [
-          ...(frame ? [polygons(barShapes(LAG_X, frame.acf, 0.5, 'sample ACF', tk.tab0))] : []),
+          ...(frame
+            ? [columns([{ x: LAG_X, height: frame.acf, width: 0.5, name: 'sample ACF', colour: tk.tab0 }])]
+            : []),
           lines([
             ...(theory && stationary ? [{ name: 'theoretical ACF', x: LAG_X, y: rho, colour: tk.tab2 }] : []),
             ...(frame
@@ -861,7 +848,7 @@ export function GarchSpecimen() {
       cartesian(
         frame
           ? [
-              polygons(barShapes(GARCH_LAG_X, frame.acf, 0.5, 'ACF of r', tk.tab0)),
+              columns([{ x: GARCH_LAG_X, height: frame.acf, width: 0.5, name: 'ACF of r', colour: tk.tab0 }]),
               lines([
                 { name: 'ACF of r²', x: GARCH_LAG_X, y: frame.acf2, colour: tk.tab1, markers: true },
                 {
@@ -1127,7 +1114,7 @@ export function StlSpecimen() {
   )
   const buildResid = useCallback(
     (fig: Figure) =>
-      cartesian([polygons(barShapes(STL_X, [...d.resid], 0.6, 'remainder', tk.tab2))], {
+      cartesian([columns([{ x: STL_X, height: [...d.resid], width: 0.6, name: 'remainder', colour: tk.tab2 }])], {
         figure: fig,
         x: { label: 't', limits: [-0.5, STL_N - 0.5] },
         y: { label: 'remainder', limits: residRange },

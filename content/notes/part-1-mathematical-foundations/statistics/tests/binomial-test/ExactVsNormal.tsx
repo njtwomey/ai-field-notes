@@ -1,14 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { binomial, normal } from 'omai-engine/dists'
 import { ndtr } from 'omai-engine/numerics/special'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-
-/** Bars at whole counts: one bin of width 0.8 around each count, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /** An upper axis limit that grows with the data and never shrinks. */
 function useHeldTop(peak: number): number {
@@ -66,20 +63,28 @@ export function ExactVsNormal() {
         [
           ...(result.rest.length > 0
             ? [
-                histogram(result.rest, {
-                  bins: barBins(result.rest),
-                  weights: result.restP,
-                  name: 'less extreme than s',
-                  colour: tokens.muted,
-                }),
+                columns([
+                  {
+                    x: result.rest,
+                    height: result.restP,
+                    width: 0.8,
+                    name: 'less extreme than s',
+                    colour: tokens.muted,
+                    opacity: 0.75,
+                  },
+                ]),
               ]
             : []),
-          histogram(result.extreme, {
-            bins: barBins(result.extreme),
-            weights: result.extremeP,
-            name: 'at least as extreme as s',
-            colour: tokens.tab0,
-          }),
+          columns([
+            {
+              x: result.extreme,
+              height: result.extremeP,
+              width: 0.8,
+              name: 'at least as extreme as s',
+              colour: tokens.tab0,
+              opacity: 0.75,
+            },
+          ]),
           lines([{ name: 'normal approximation', x: result.xs, y: result.approx, colour: tokens.tab1 }]),
         ],
         {

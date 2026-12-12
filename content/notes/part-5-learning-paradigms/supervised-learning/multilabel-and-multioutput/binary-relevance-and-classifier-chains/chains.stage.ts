@@ -2,15 +2,15 @@
  * Binary relevance against classifier chains in every label order, in the stage worker. Three labels come from
  * `andLabels` (label 3 is the AND of labels 1 and 2 with probability `dependence`); each method uses omai's
  * `multinomial` logistic regression as the binary base: `binaryRelevance`, `classifierChain` with each of the six
- * orders, and the ensemble of the six chains (mean of their probabilities, cut at 0.5). Subset accuracy and Hamming
+ * orders, and `ensembleOfChains` over the six (mean of their probabilities, cut at 0.5). Subset accuracy and Hamming
  * loss (omai `subsetAccuracy`, `hammingLoss`) are measured on 2000 held-out rows at each dependence on a grid.
  */
-import { binaryRelevance } from 'omai-engine/learn'
+import { binaryRelevance, ensembleOfChains } from 'omai-engine/learn'
 import { multinomial } from 'omai-engine/linear'
 import { hammingLoss, subsetAccuracy } from 'omai-engine/metrics'
 import { toArray } from 'omai-engine/tensor'
 import { andLabels } from '../_shared/multilabel-data'
-import { decide, ensembleOfChains, permutations } from '../_shared/reductions'
+import { decide, permutations } from '../_shared/reductions'
 
 export interface ChainInput {
   readonly n: number
@@ -59,9 +59,9 @@ export function chainStudy(input: ChainInput, progress: (fraction: number) => vo
       methods[k].hamming.push(hammingLoss(test.y, pred).estimate.value)
     }
     score(0, toArray(binaryRelevance(base()).fit(train).predict(test.x)) as number[][])
-    const ensemble = ensembleOfChains(base, orders, train)
-    ensemble.chains.forEach((c, k) => score(k + 1, toArray(c.predict(test.x)) as number[][]))
-    score(orders.length + 1, decide(ensemble.scores(test.x)))
+    const ensemble = ensembleOfChains(base(), { orders }).fit(train)
+    ensemble.predictProbaChains(test.x).forEach((p, k) => score(k + 1, decide(toArray(p) as number[][])))
+    score(orders.length + 1, toArray(ensemble.predict(test.x)) as number[][])
     progress((step + 1) / DEPENDENCE.length)
   })
   return { input, dependence: DEPENDENCE, methods }

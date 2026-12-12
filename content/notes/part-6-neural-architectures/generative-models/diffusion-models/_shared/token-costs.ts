@@ -1,12 +1,10 @@
 /**
- * Token counts and multiply-add counts for the diffusion-transformer and video-diffusion figures. Pure arithmetic.
- *
- * `transformerMultiplyAdds` stands in for the spec-based transformer cost model the engine lacks (`layerLinearCost`
- * and `attentionCost` in OMAI_ENGINE_GAPS.md, NF-1): per layer and per token, the four attention projections cost
- * 4 d² multiply-adds and a feed-forward block of ratio 4 costs 8 d², and the attention scores and weighted sum cost
- * 2 N d for N tokens. The DiT paper counts multiply-adds the same way, so 118.6 "Gflops" for DiT-XL/2 means
- * 118.6 × 10⁹ multiply-adds.
+ * Token counts and multiply-add counts for the diffusion-transformer and video-diffusion figures, from the engine's
+ * `layerLinearCost` and `attentionCost`: per layer and per token, the four attention projections cost 4 d² multiply-adds
+ * and a feed-forward block of ratio 4 costs 8 d², and the attention scores and weighted sum cost 2 N d for N tokens. The
+ * DiT paper counts multiply-adds the same way, so 118.6 "Gflops" for DiT-XL/2 means 118.6 × 10⁹ multiply-adds.
  */
+import { attentionCost, layerLinearCost } from 'omai-engine/nn'
 
 /** A transformer's width and depth. */
 export interface TransformerShape {
@@ -30,10 +28,9 @@ export function transformerMultiplyAdds(
   shape: TransformerShape,
   tokens: number,
 ): { linear: number; attention: number } {
-  const d = shape.width
   return {
-    linear: shape.depth * 12 * tokens * d * d,
-    attention: shape.depth * 2 * tokens * tokens * d,
+    linear: shape.depth * layerLinearCost(tokens, shape.width),
+    attention: shape.depth * attentionCost('full', tokens, { width: shape.width }).multiplyAdds,
   }
 }
 
@@ -84,7 +81,7 @@ export function videoTokens(v: VideoSetup) {
     latentWidth,
     perFrame,
     tokens,
-    fullPairs: tokens * tokens,
-    factorisedPairs: latentFrames * perFrame * perFrame + perFrame * latentFrames * latentFrames,
+    fullPairs: attentionCost('full', tokens).pairs,
+    factorisedPairs: attentionCost('factorised', tokens, { frames: latentFrames, perFrame }).pairs,
   }
 }

@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { fitStudent, teacher, type Divergence } from '../_shared/distillation'
 
 const VOCABULARY = 16
@@ -48,8 +47,8 @@ export function ForwardReverseStudent() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(LEFT, { ...barBins(LEFT, p, 0.19), name: 'teacher p', colour: t.muted, opacity: 1 }),
-          histogram(RIGHT, { ...barBins(RIGHT, fit.q, 0.19), name: 'student q', colour, opacity: 1 }),
+          columns([{ x: LEFT, height: p, width: 0.38, name: 'teacher p', colour: t.muted, opacity: 1 }]),
+          columns([{ x: RIGHT, height: fit.q, width: 0.38, name: 'student q', colour, opacity: 1 }]),
         ],
         {
           figure: fig,

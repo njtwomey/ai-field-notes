@@ -4,16 +4,16 @@
  * random tokens from six symbols; the target at position i is the pair (token i - 1, token i - 2), coded as one of 36
  * classes. A head that copies the previous token and a head that copies the one before can serve it through the
  * unembedding alone, since the score of a pair is the sum of a score for each part. The readouts are each head's
- * weights and value norms (`headReadouts`) and the loss with each head knocked out (`knockOut`).
+ * weights and value norms (the engine's `headReadouts`) and the loss with each head knocked out (`knockOut`).
  */
 import { xy } from 'omai-engine/data'
-import { residualModel, type SiteHook } from 'omai-engine/explain'
+import { headReadouts, residualModel, type SiteHook } from 'omai-engine/explain'
 import { crossEntropy } from 'omai-engine/losses'
 import { blocks, type FitObjective, fit, type Module } from 'omai-engine/nn'
 import { adam } from 'omai-engine/optim'
 import { keyFromPath, randint } from 'omai-engine/random'
 import { tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
-import { headReadouts, knockOut } from './circuits'
+import { knockOut } from './circuits'
 
 /** Input symbols, positions per sequence and the width of the model. */
 export const SYMBOLS = 6
@@ -95,12 +95,12 @@ export function trainHeads(
   const lossWith = (hook?: SiteHook): number =>
     toFlat(crossEntropy(model.run(test, hook).logits, testTargets, { ignoreIndex: -1 }))[0] ?? Number.NaN
   const tokens = test[Math.abs(Math.round(input.prompt)) % HELD_OUT] ?? test[0] ?? []
-  const [readout] = headReadouts(lm, model, tokens)
+  const readout = headReadouts(model, tokens)
   return {
     input,
     tokens,
-    weights: readout?.weights ?? [],
-    valueNorms: readout?.valueNorms ?? [],
+    weights: (toArray(readout.weights) as number[][][][])[0] ?? [],
+    valueNorms: (toArray(readout.valueNorms) as number[][][])[0] ?? [],
     loss: lossWith(),
     ablated: [0, 1].map((h) => lossWith(knockOut(0, h))),
     curve,

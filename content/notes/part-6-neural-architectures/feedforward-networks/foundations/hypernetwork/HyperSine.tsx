@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -10,6 +10,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { mlp, Tanh } from 'omai-engine/nn'
@@ -19,16 +20,6 @@ import { contentStage } from '@/workers/stage'
 import { generated, hyperNetwork, paramsFrom, targetLayout } from '../_shared/hypernetwork'
 import type { HyperInput, HyperRun } from './hyper.stage'
 import { AMPLITUDE, CONCAT, condition, HIDDEN, PHASE, TARGET, X_RANGE } from './sine-tasks'
-
-/** The value once it has stopped changing for ms milliseconds, so training follows a field when it settles. */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /** The last finished result, kept on screen while the next run trains. */
 function useLastResult<R>(result: R | undefined): R | undefined {
@@ -51,7 +42,7 @@ export function HyperSine() {
   const { values, set } = useParams({ tasks: 64, points: 20, steps: 500, rate: 0.01, seed: 0 })
   const { values: task, set: setTask } = useParams({ a: 1.5, phase: 1 })
   const latest = useMemo<HyperInput>(() => ({ ...values }), [values])
-  const settled = useSettled(latest)
+  const settled = useSettled(latest, 250)
   const stages = useMemo(
     () => [
       contentStage<undefined, HyperRun>({

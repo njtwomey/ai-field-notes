@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { keyFromPath } from 'omai-engine/random'
 import { acf, garchSimulate } from 'omai-engine/timeseries'
-import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 
 const T = 1000
 const BURN_IN = 200
@@ -74,7 +74,7 @@ export function GarchSimulator() {
       ),
     [sim, band, top, t],
   )
-  const acfTop = useHeldRange(fitRange([...sim.acfR, ...sim.acfR2, -0.2]))
+  const acfTop = useHeldRange(fitRange([...sim.acfR, ...sim.acfR2, -0.2], [0, 1], 0.04))
   const buildAcf = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -150,8 +150,8 @@ export function GarchSimulator() {
       caption="Returns r_t = σ_t ε_t with σ_t² = ω + α r_{t−1}² + β σ_{t−1}² and Gaussian ε_t. ω is set to 1 − α − β so that the unconditional variance is 1 in every setting. The persistence α + β sets how long a burst of volatility lasts; α sets how sharply σ_t reacts to one large return. The lower panel shows the sample autocorrelation of the returns (near zero) and of the squared returns (positive and slowly decaying). At α = 0 the variance is constant and both autocorrelations vanish."
     >
       <div className="space-y-4">
-        <ResponsiveChart aspect={plotAspect(240)} narrowAspect={1.8} build={buildReturns} />
-        <ResponsiveChart aspect={plotAspect(200)} narrowAspect={2} build={buildAcf} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildReturns} />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildAcf} />
       </div>
     </FigureFrame>
   )

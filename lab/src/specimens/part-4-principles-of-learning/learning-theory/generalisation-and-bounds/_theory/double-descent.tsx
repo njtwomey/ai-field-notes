@@ -19,9 +19,10 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import type { DoubleDescentInput, DoubleDescentResult, FeatureKind } from './double-descent-study'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
@@ -49,16 +50,6 @@ const decades = (values: readonly number[]): Range => {
   return [10 ** Math.floor(Math.log10(Math.max(LOW, lo))), 10 ** Math.ceil(Math.log10(hi))]
 }
 
-/** The value, once it has stopped changing for `ms`: the study runs when a control settles. */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /** Keep the last finished value while a new one runs. */
 function useLastResult<R>(result: R | undefined, initial: R): R {
   const [held, setHeld] = useState(initial)
@@ -82,7 +73,7 @@ export function DoubleDescentSpecimen() {
     () => ({ n, dimension, noise, kind, ridge, repeats, seed }),
     [n, dimension, noise, kind, ridge, repeats, seed],
   )
-  const at0 = useSettled(inputs)
+  const at0 = useSettled(inputs, 300)
   const stages = useMemo(
     () => [
       workerStage<unknown, DoubleDescentResult>({

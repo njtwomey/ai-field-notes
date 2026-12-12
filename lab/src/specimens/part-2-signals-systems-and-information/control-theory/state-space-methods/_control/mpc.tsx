@@ -9,7 +9,7 @@
 import { control } from 'omai-engine/dynamics'
 import { qpInteriorPoint, quadprog } from 'omai-engine/optim'
 import { eye, matmul, toArray, toFlat, type Value } from 'omai-engine/tensor'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
@@ -24,9 +24,10 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 
 const fmt = (v: number) => formatNumber(v)
 const DT = 0.1
@@ -45,16 +46,6 @@ const plant = (x: readonly number[], u: readonly number[]) => {
   const [p = 0, v = 0] = x
   const f = u[0] ?? 0
   return [p + DT * v + 0.5 * DT * DT * f, v + DT * f]
-}
-
-/** A value that follows another after it has stopped changing for `ms` (the MPC run follows a drag once it rests). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /**
@@ -225,7 +216,7 @@ export function MpcSpecimen() {
     () => ({ horizon, uMax, vMax: vBound ? vMax : null, R, x0: [p0, v0] as [number, number], rho }),
     [horizon, uMax, vBound, vMax, R, p0, v0, rho],
   )
-  const settled = useSettled(inputs)
+  const settled = useSettled(inputs, 250)
   const mpc = useMemo(
     () => mpcRun(settled.horizon, settled.uMax, settled.vMax, settled.R, settled.x0, settled.rho),
     [settled],

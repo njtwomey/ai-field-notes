@@ -9,11 +9,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
-import { slotColour, useHeldRange } from '../../../_shared/charts'
+import { slotColour } from '../../../_shared/charts'
 
 const WORDS = ['valve', 'tube', 'circuit', 'transistor', 'chip', 'software', 'network', 'data'] as const
 type Word = (typeof WORDS)[number]

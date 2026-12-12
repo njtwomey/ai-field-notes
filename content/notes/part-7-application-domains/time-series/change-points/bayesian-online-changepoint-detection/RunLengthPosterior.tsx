@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { cartesian, heatmap, type Layer, lines, points } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, niceRange } from 'omai-render/figure'
 import {
   Backdrop,
   DraggableLine,
@@ -13,6 +13,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -102,14 +103,6 @@ const FLOOR = -6
 function PickTime({ onPick }: { onPick: (x: number) => void }) {
   const { dataOf } = useOverlay()
   return <Backdrop onPointerDown={(e) => onPick(dataOf(e)[0])} cursor="pointer" />
-}
-
-/** An axis range that only grows, and starts again when `key` changes. */
-function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
 }
 
 /** Vertical rules at each x from lo to hi, as one curve broken by NaN. */

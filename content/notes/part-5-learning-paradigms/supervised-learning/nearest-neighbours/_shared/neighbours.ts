@@ -2,18 +2,14 @@
  * Figure code for the nearest-neighbour notes, composed from omai-engine calls: two-moons and noisy-sine data from
  * omai-engine/datasets, k-nearest-neighbour classifiers and regressors from omai-engine/learn (uniform or
  * inverse-distance weights, any metric of omai-engine/distances), Wilson editing from omai-engine/learn/preprocessing,
- * and the query logs of omai-engine's k-d and ball trees.
- *
- * `hartCondensing` stands in for a missing engine function (OMAI_ENGINE_GAPS.md, nearest-neighbours-1): the engine's
- * `condensedNearestNeighbour` is imbalanced-learn's one-sided form (the minority class is kept whole) and returns
- * only the kept rows, while the figure needs Hart's symmetric rule step by step.
+ * Hart's condensing from omai-engine/learn/preprocessing, and the query logs of omai-engine's k-d and ball trees.
  */
 import { generate } from 'omai-engine/data'
 import { gaussianClasses, moons, sineCurve } from 'omai-engine/datasets'
 import type { DistanceName } from 'omai-engine/distances'
 import { pairwiseDistances } from 'omai-engine/distances'
 import { kNeighboursClassifier, kNeighboursRegressor, neighbourIndex, type NeighbourWeighting } from 'omai-engine/learn'
-import { editedNearestNeighbours, standardScaler } from 'omai-engine/learn/preprocessing'
+import { editedNearestNeighbours, hartCondensing, type HartStep, standardScaler } from 'omai-engine/learn/preprocessing'
 import { ballTree, kdTree } from 'omai-engine/numerics/spatial'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { tensor, toArray, toFlat } from 'omai-engine/tensor'
@@ -132,39 +128,25 @@ export function neighboursOf(x: number[], q: number, k: number): number[] {
 
 // ---------------------------------------------------------------- condensing and editing
 
-/** One step of Hart's condensing: the row examined, whether it joined the store, and the pass. */
-export interface CondenseStep {
-  readonly row: number
-  readonly added: boolean
-  readonly pass: number
-}
-
 /**
- * Hart's condensed nearest neighbour (1968), the symmetric rule: the store starts with the first row of the order;
- * passes run through the rows in that order, and a row the 1-nearest-neighbour rule on the store misclassifies joins
- * the store; passes repeat until one adds nothing (or `maxPasses` are done). Neighbours come from omai-engine's
- * `neighbourIndex`. Stands in for a traced Hart condensing in the engine (see the module comment).
+ * The walk of Hart's condensed nearest neighbour (1968) through the rows in `order` (omai-engine `hartCondensing`,
+ * one neighbour): the store starts with the first row, a row the 1-nearest-neighbour rule on the store misclassifies
+ * joins it, and passes repeat until one adds nothing (or `maxPasses` are done). The engine also records a step each
+ * time a later pass passes over a stored row; the walk drops those, so each step examines a row outside the store.
  */
-export function hartCondensing(data: Labelled, order: readonly number[], maxPasses = 20) {
-  const store: number[] = [order[0]]
-  const steps: CondenseStep[] = [{ row: order[0], added: true, pass: 1 }]
-  const inStore = new Set(store)
-  for (let pass = 1; pass <= maxPasses; pass++) {
-    let added = 0
-    for (const row of order) {
-      if (inStore.has(row)) continue
-      const hit = neighbourIndex(store.map((i) => data.x[i])).nearest([data.x[row]], 1)[0].indices[0]
-      const wrong = data.y[store[hit]] !== data.y[row]
-      if (wrong) {
-        store.push(row)
-        inStore.add(row)
-        added++
-      }
-      steps.push({ row, added: wrong, pass })
-    }
-    if (added === 0) break
-  }
-  return { store, steps }
+export function hartWalk(
+  data: Labelled,
+  order: readonly number[],
+  maxPasses = 20,
+): { store: number[]; steps: HartStep[] } {
+  const run = hartCondensing(data, { order, maxPasses })
+  const stored = new Set<number>()
+  const steps = run.steps.filter((s) => {
+    if (stored.has(s.row)) return false
+    if (s.added) stored.add(s.row)
+    return true
+  })
+  return { store: run.store, steps }
 }
 
 /** A seeded order of the rows (omai-engine `Generator.permutation`). */

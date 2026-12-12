@@ -12,7 +12,7 @@ import {
   useParams,
   useTokens,
 } from 'omai-render/react'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { MAX_GROWTH, growthRate, initialPair, measuredRate, pairRhs, separation } from './springs'
 
 // Units: Ω = 1, so one orbit takes 2π; lengths in units of the initial separation δ.
@@ -141,6 +141,19 @@ export function SpringInstability() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'dispersion relation s / Ω', value: theory.toFixed(4), group: 'growth rate' },
+        { label: 'measured from the run', value: run.rate.toFixed(4), group: 'growth rate' },
+        {
+          label: 'growth factor per orbit, e^{2πs/Ω}',
+          value: Math.exp(2 * Math.PI * theory).toPrecision(3),
+          group: 'growth rate',
+        },
+        { label: 'Ωt', value: run.time[at].toFixed(2), group: 'now' },
+        { label: 'separation / δ', value: run.sep[at].toPrecision(3), group: 'now' },
+        { label: 'δℓ inner mass / (R₀Ωδ)', value: inner.toPrecision(3), group: 'now' },
+        { label: 'δℓ outer mass / (R₀Ωδ)', value: outer.toPrecision(3), group: 'now' },
+      ]}
       title="Two masses on a spring in orbit"
       purpose="In a Keplerian disc a weak spring between two masses on neighbouring orbits drives them apart exponentially: the spring moves angular momentum from the inner mass to the outer one."
       width="fill"
@@ -202,27 +215,6 @@ export function SpringInstability() {
             />
           </div>
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'growth rate',
-              items: [
-                { label: 'dispersion relation s / Ω', value: theory.toFixed(4) },
-                { label: 'measured from the run', value: run.rate.toFixed(4) },
-                { label: 'growth factor per orbit, e^{2πs/Ω}', value: Math.exp(2 * Math.PI * theory).toPrecision(3) },
-              ],
-            },
-            {
-              title: 'now',
-              items: [
-                { label: 'Ωt', value: run.time[at].toFixed(2) },
-                { label: 'separation / δ', value: run.sep[at].toPrecision(3) },
-                { label: 'δℓ inner mass / (R₀Ωδ)', value: inner.toPrecision(3) },
-                { label: 'δℓ outer mass / (R₀Ωδ)', value: outer.toPrecision(3) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

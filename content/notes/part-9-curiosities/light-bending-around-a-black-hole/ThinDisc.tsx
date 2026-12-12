@@ -4,7 +4,6 @@ import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
-import { ReadoutGroups } from '../_shared/figure'
 import { B_CRIT, DISC_INNER, DISC_OUTER, discImage, rayTable } from './blackHole'
 
 /** The image spans [−HALF, HALF] in impact-parameter units. */
@@ -74,6 +73,22 @@ export function ThinDisc() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'smallest g (receding side)',
+          value: Number.isFinite(v.gMin) ? formatNumber(v.gMin) : '–',
+          group: 'frequency shift g = 1/(1 + z) on the disc',
+        },
+        {
+          label: 'largest g (approaching side)',
+          value: Number.isFinite(v.gMax) ? formatNumber(v.gMax) : '–',
+          group: 'frequency shift g = 1/(1 + z) on the disc',
+        },
+        { label: 'on the primary image', value: String(v.primary), group: 'pixels' },
+        { label: 'on the secondary image', value: String(v.secondary), group: 'pixels' },
+        { label: 'table of u(φ), built once', value: `${table.ms.toFixed(0)} ms`, group: 'cost' },
+        { label: 'this image', value: `${image.ms.toFixed(0)} ms`, group: 'cost' },
+      ]}
       title="A black hole with a thin disc"
       width="fill"
       height="auto"
@@ -129,31 +144,6 @@ export function ThinDisc() {
         <div className="mx-auto w-full max-w-xl">
           <ResponsiveChart square build={build} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'frequency shift g = 1/(1 + z) on the disc',
-              items: [
-                { label: 'smallest g (receding side)', value: Number.isFinite(v.gMin) ? formatNumber(v.gMin) : '–' },
-                { label: 'largest g (approaching side)', value: Number.isFinite(v.gMax) ? formatNumber(v.gMax) : '–' },
-              ],
-            },
-            {
-              title: 'pixels',
-              items: [
-                { label: 'on the primary image', value: String(v.primary) },
-                { label: 'on the secondary image', value: String(v.secondary) },
-              ],
-            },
-            {
-              title: 'cost',
-              items: [
-                { label: 'table of u(φ), built once', value: `${table.ms.toFixed(0)} ms` },
-                { label: 'this image', value: `${image.ms.toFixed(0)} ms` },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

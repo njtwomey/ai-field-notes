@@ -1,19 +1,19 @@
 /**
- * A synthetic zero-shot problem for `zero-shot-learning` (AttributeTransfer), composed from engine calls; it stands in
- * for a missing engine attribute classifier (OMAI_ENGINE_GAPS.md, multi-task-and-meta-learning-1).
+ * A synthetic zero-shot problem for `zero-shot-learning` (AttributeTransfer), composed from engine calls.
  *
  * Seven classes are described by three binary attributes (striped, hooved, aquatic). Five are seen in training; zebra
  * (striped, hooved) and clownfish (striped, aquatic) are not. An input x ∈ R^8 is M a + u_c + σ ε: a fixed mixing M of
  * the attribute vector a, a fixed class-specific offset u_c (what the attributes do not describe) and noise.
  *
  * Direct attribute prediction (Lampert et al.): one logistic regression per attribute on the seen classes (engine
- * `linearModel`, binomial), then each class scores Σ_k log p(a_k = a_ck | x). Generalised zero-shot prediction takes
- * the arg max over all seven classes after subtracting a calibration constant γ from the seen classes' scores
- * (calibrated stacking, Chao et al., 2016).
+ * `attributeClassifier` over `linearModel`, binomial), then each class scores Σ_k log p(a_k = a_ck | x). Generalised
+ * zero-shot prediction takes the arg max over all seven classes after subtracting a calibration constant γ from the
+ * seen classes' scores (engine `calibratedStacking`, Chao et al., 2016), scored by engine `generalisedZeroShot`.
  */
+import { attributeClassifier, calibratedStacking, generalisedZeroShot } from 'omai-engine/learn'
 import { linearModel } from 'omai-engine/linear'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import { toArray } from 'omai-engine/tensor'
+import { argmax, take, toArray, toFlat } from 'omai-engine/tensor'
 
 export const ATTRIBUTES = ['striped', 'hooved', 'aquatic'] as const
 
@@ -78,21 +78,16 @@ export function attributeData(o: { perClass: number; noise: number; offset: numb
   return { trainX, trainClass, testX, testClass }
 }
 
+const SEEN = CLASSES.flatMap((cls, c) => (cls.seen ? [c] : []))
+const UNSEEN = CLASSES.flatMap((cls, c) => (cls.seen ? [] : [c]))
+
 /** Per test row, the log-score Σ_k log p(a_k = a_ck | x) of every class, from attribute classifiers fitted on the seen rows. */
 export function attributeScores(data: AttributeData): number[][] {
-  const probs = ATTRIBUTES.map((_, k) => {
-    const y = data.trainClass.map((c) => CLASSES[c]?.attributes[k] ?? 0)
-    const fit = linearModel({ family: 'binomial', alpha: 1e-2 }).fit({ x: data.trainX, y })
-    return Array.from(toArray(fit.predict(data.testX)) as number[]).map((p) => Math.min(1 - 1e-6, Math.max(1e-6, p)))
-  })
-  return data.testX.map((_, i) =>
-    CLASSES.map((cls) =>
-      cls.attributes.reduce((s, a, k) => {
-        const p = probs[k]?.[i] ?? 0.5
-        return s + Math.log(a === 1 ? p : 1 - p)
-      }, 0),
-    ),
-  )
+  const fitted = attributeClassifier({
+    attributes: CLASSES.map((c) => [...c.attributes]),
+    estimator: linearModel({ family: 'binomial', alpha: 1e-2 }),
+  }).fit({ x: data.trainX, y: data.trainClass })
+  return toArray(fitted.scores(data.testX)) as number[][]
 }
 
 /** Mean per-class accuracy over seen and over unseen test rows, and their harmonic mean, at calibration γ. */
@@ -102,29 +97,9 @@ export function generalisedAccuracy(
   gamma: number,
   candidates: 'all' | 'unseen' = 'all',
 ): { seen: number; unseen: number; harmonic: number; perClass: number[] } {
-  const correct = CLASSES.map(() => 0)
-  const count = CLASSES.map(() => 0)
-  scores.forEach((s, i) => {
-    let best = -1
-    let bestScore = -Infinity
-    CLASSES.forEach((cls, c) => {
-      if (candidates === 'unseen' && cls.seen) return
-      const v = (s[c] ?? -Infinity) - (cls.seen ? gamma : 0)
-      if (v > bestScore) {
-        bestScore = v
-        best = c
-      }
-    })
-    const truth = testClass[i] ?? 0
-    count[truth] = (count[truth] ?? 0) + 1
-    if (best === truth) correct[truth] = (correct[truth] ?? 0) + 1
-  })
-  const perClass = correct.map((k, c) => k / Math.max(1, count[c] ?? 0))
-  const avg = (seen: boolean) => {
-    const cs = CLASSES.map((cls, c) => (cls.seen === seen ? c : -1)).filter((c) => c >= 0)
-    return cs.reduce((s, c) => s + (perClass[c] ?? 0), 0) / cs.length
-  }
-  const seen = avg(true)
-  const unseen = avg(false)
-  return { seen, unseen, harmonic: seen + unseen > 0 ? (2 * seen * unseen) / (seen + unseen) : 0, perClass }
+  const calibrated = calibratedStacking(scores, SEEN, gamma)
+  const predicted = candidates === 'all' ? argmax(calibrated, 1) : take(UNSEEN, argmax(take(calibrated, UNSEEN, 1), 1))
+  const r = generalisedZeroShot(predicted, testClass, SEEN, CLASSES.length)
+  const perClass = Array.from(toFlat(r.perClass)).map((v) => (Number.isNaN(v) ? 0 : v))
+  return { seen: r.seen, unseen: r.unseen, harmonic: r.harmonic, perClass }
 }

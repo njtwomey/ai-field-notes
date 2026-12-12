@@ -20,8 +20,9 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import {
   CORPUS_TOPICS,
@@ -44,16 +45,6 @@ const DEFAULTS = {
   beta: 0.05,
   steps: 60,
   seed: 1,
-}
-
-/** The value, once it has stopped changing for `ms`: fitting starts when a control settles. */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** The checkpoint whose step is nearest `step`. */
@@ -87,7 +78,7 @@ export function TopicModelComparison() {
     }),
     [v.method, v.topics, v.steps, v.alpha, v.beta, v.sentences, v.perDocument, v.seed],
   )
-  const settled = useSettled(input)
+  const settled = useSettled(input, 300)
   const stages = useMemo(
     () => [
       workerStage<unknown, TopicRun>({

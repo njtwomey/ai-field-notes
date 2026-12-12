@@ -9,12 +9,12 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
 import { bandwidthSilverman } from 'omai-engine/stats'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/charts'
 import { DOMAIN, ise, sample, trueDensityAt } from '../_shared/bimodal'
 import { kde, KERNEL_OPTIONS, type Kernel } from './kde'
 

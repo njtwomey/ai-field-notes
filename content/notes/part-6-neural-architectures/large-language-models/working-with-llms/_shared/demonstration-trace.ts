@@ -5,10 +5,10 @@
  * mention of x its induction head attends to the token after the first mention, which is y, and copies it. The trace
  * records, for every label y in the prompt, the probability the model gave it and where the induction head looked.
  */
+import { headReadouts } from 'omai-engine/explain'
 import { keyFromPath, permutation } from 'omai-engine/random'
-import { toFlat } from 'omai-engine/tensor'
+import { toArray, toFlat } from 'omai-engine/tensor'
 import {
-  attentionPatterns,
   BOS,
   knockOut,
   nextTokenProbabilities,
@@ -71,10 +71,12 @@ export function demonstrationTrace(seed: number, pairs: number, ablate: boolean)
     rounds.push(2)
   }
 
-  const { lm, model } = plantedInduction()
+  const { model } = plantedInduction()
   const hook = ablate ? knockOut(1, 0) : undefined
   const probabilities = nextTokenProbabilities(model, tokens, hook)
-  const induction = attentionPatterns(lm, model, tokens, hook)[1]?.[0] ?? []
+  // Layer 1, head 0 is the induction head; weights are `[layer, head, query, key]`.
+  const weights = toArray(headReadouts(model, tokens, { hook }).weights) as number[][][][]
+  const induction = weights[1]?.[0] ?? []
   const steps = rounds.map((round, j) => {
     const position = 2 + 2 * j
     const query = position - 1

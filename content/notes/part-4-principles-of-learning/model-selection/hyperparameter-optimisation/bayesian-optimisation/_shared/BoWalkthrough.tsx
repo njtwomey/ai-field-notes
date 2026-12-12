@@ -12,8 +12,10 @@ import {
   useParams,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { iterate } from 'omai-engine/trace'
 import { bayesianOptimisationAlgorithm, type BayesianOptimisationState, type LoopAcquisition } from 'omai-engine/tune'
 import {
@@ -23,7 +25,6 @@ import {
   forresterCurve,
   forresterObjective,
 } from '../../_shared/forrester'
-import { useHeldRange } from './held'
 
 /** The objective: Forrester, Sóbester and Keane's function on [0, 1], minimum −6.0207 at 0.7572. */
 const F_MIN = FORRESTER_MIN
@@ -118,8 +119,11 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
     return { evals, bestSoFar, cumulative, total }
   }, [run, at])
 
-  const aRange = useHeldRange([p.acqFloor, ...p.acq], runKey)
-  const pRange = useHeldRange(bottom === 'best' ? [F_MIN, ...progress.bestSoFar] : progress.cumulative, runKey)
+  const aRange = useHeldRange(fitRange([p.acqFloor, ...p.acq], [0, 1], 0.05), runKey)
+  const pRange = useHeldRange(
+    fitRange(bottom === 'best' ? [F_MIN, ...progress.bestSoFar] : progress.cumulative, [0, 1], 0.05),
+    runKey,
+  )
   const lamAxis = { label: 'hyperparameter λ', limits: [0, 1] as const }
 
   const buildSurrogate = useCallback(

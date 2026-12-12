@@ -4,10 +4,10 @@
  * median m. A trace that reaches R is right with probability SOLVE; a trace cut off by the cap B before R ends in a
  * guess, right with probability GUESS. After it has the answer the model keeps checking and would stop on its own at
  * κR (κ ≥ 1, the overthinking factor), so under a cap it spends min(κR, B) tokens. Closed forms from omai-engine's
- * `logNormal` (cdf, sf, mean); SOLVE and GUESS are those of the training toy in reasoning-training.ts.
+ * `logNormal` (cdf, sf) and `limitedMean`; SOLVE and GUESS are those of the training toy in reasoning-training.ts.
  */
-import { logNormal } from 'omai-engine/dists'
-import { item, toFlat, type Tensor } from 'omai-engine/tensor'
+import { limitedMean, logNormal } from 'omai-engine/dists'
+import { toFlat, type Tensor } from 'omai-engine/tensor'
 import { GUESS, SOLVE } from './reasoning-training'
 
 /** A class of problems: the median and log-scale spread of the thinking length R its problems need. */
@@ -25,18 +25,11 @@ export function cappedAccuracy(caps: readonly number[], d: Difficulty): number[]
 }
 
 /**
- * Mean thinking tokens spent under each cap B, E[min(κR, B)] = E[Y; Y ≤ B] + B Pr(Y > B) for the natural length
- * Y = κR. For a log-normal Y with log-mean μ and spread s, E[Y; Y ≤ B] = E[Y] Pr(Y' ≤ B) with Y' log-normal of log-mean
- * μ + s². Stands in for a missing engine `limitedMean` (OMAI_ENGINE_GAPS.md, reasoning-and-test-time-compute-2).
+ * Mean thinking tokens spent under each cap B, the limited mean E[min(κR, B)] of the natural length Y = κR (the engine's
+ * `limitedMean` of a log-normal).
  */
 export function cappedTokens(caps: readonly number[], d: Difficulty, factor: number): number[] {
-  const mu = Math.log(factor * d.median)
-  const s = d.spread
-  const natural = logNormal(mu, s)
-  const mean = item(natural.mean())
-  const below = flat(logNormal(mu + s * s, s).cdf([...caps]))
-  const over = flat(natural.sf([...caps]))
-  return caps.map((B, i) => mean * below[i] + B * over[i])
+  return flat(limitedMean(logNormal(Math.log(factor * d.median), d.spread), [...caps]))
 }
 
 /** The share of traces the cap cuts off, Pr(κR > B). */

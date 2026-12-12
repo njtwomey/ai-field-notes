@@ -66,19 +66,6 @@ export function useRunPlayback<S>(setup: S, count: number): PlaybackController {
   return pb
 }
 
-/**
- * The value as it was once it stopped changing for `ms` milliseconds: a study over a slider's value runs once the
- * slider rests, not on every frame of a drag. Memoise the object passed in, or it never settles.
- */
-export function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setSettled(value), ms)
-    return () => window.clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /** A drawn graph: node positions and undirected edges as index pairs. */
 export type Drawing = { pos: readonly (readonly [number, number])[]; edges: readonly (readonly [number, number])[] }
 

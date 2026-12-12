@@ -4,7 +4,7 @@ import { boundaryF1, maskIou } from 'omai-engine/metrics'
 import { avgPool } from 'omai-engine/nn'
 import { convTranspose } from 'omai-engine/numerics/convolution'
 import { fromStorage, toFlat, type Tensor } from 'omai-engine/tensor'
-import { cartesian, contours, heatmap, lines } from 'omai-render/charts'
+import { cartesian, contours, heatmap, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -33,22 +33,22 @@ const MASK = (() => {
 const flipY = (row: number) => N - 1 - row
 const ROW_LABEL = (v: number) => formatNumber(N - 1 - v)
 
-/** Segments `[from, to]` in (column, row) as one NaN-broken curve in chart coordinates. */
-const segmentCurve = (segs: readonly (readonly [number, number, number, number])[]) => ({
-  x: segs.flatMap(([c0, , c1]) => [c0, c1, Number.NaN]),
-  y: segs.flatMap(([, r0, , r1]) => [flipY(r0), flipY(r1), Number.NaN]),
+/** The segment from (c0, r0) to (c1, r1), given in (column, row), in chart coordinates. */
+const seg = (c0: number, r0: number, c1: number, r1: number): Segment => ({
+  from: [c0, flipY(r0)],
+  to: [c1, flipY(r1)],
 })
 
 /** Pixel edges where the true mask changes, drawn as the true outline. */
 const OUTLINE = (() => {
-  const segs: [number, number, number, number][] = []
+  const segs: Segment[] = []
   for (let r = 0; r < N; r++)
     for (let c = 0; c < N; c++) {
       const v = MASK[r * N + c]
-      if (c + 1 < N && MASK[r * N + c + 1] !== v) segs.push([c + 0.5, r - 0.5, c + 0.5, r + 0.5])
-      if (r + 1 < N && MASK[(r + 1) * N + c] !== v) segs.push([c - 0.5, r + 0.5, c + 0.5, r + 0.5])
+      if (c + 1 < N && MASK[r * N + c + 1] !== v) segs.push(seg(c + 0.5, r - 0.5, c + 0.5, r + 0.5))
+      if (r + 1 < N && MASK[(r + 1) * N + c] !== v) segs.push(seg(c - 0.5, r + 0.5, c + 0.5, r + 0.5))
     }
-  return segmentCurve(segs)
+  return segs
 })()
 
 const ROWS = (flat: ArrayLike<number>) =>
@@ -96,11 +96,11 @@ export function OutputStrideBoundary() {
   const r = useMemo(() => {
     const score = scoreAtStride(state.stride, state.upsampling)
     const pred = score.map((v) => (v >= 0.5 ? 1 : 0))
-    const grid: [number, number, number, number][] = []
+    const grid: Segment[] = []
     if (state.stride >= 4)
       for (let e = state.stride; e < N; e += state.stride) {
-        grid.push([e - 0.5, -0.5, e - 0.5, N - 0.5])
-        grid.push([-0.5, e - 0.5, N - 0.5, e - 0.5])
+        grid.push(seg(e - 0.5, -0.5, e - 0.5, N - 0.5))
+        grid.push(seg(-0.5, e - 0.5, N - 0.5, e - 0.5))
       }
     const poleRow = 64 * N
     const poleKept = pred.slice(poleRow + 94, poleRow + 98).some((v) => v === 1)
@@ -108,7 +108,7 @@ export function OutputStrideBoundary() {
     const z = ROWS(score).reverse()
     return {
       z,
-      grid: segmentCurve(grid),
+      grid,
       iou: maskIou(pred, MASK).estimate.value,
       f1: boundaryF1(ROWS(pred), ROWS(MASK)).estimate.value,
       poleKept,
@@ -134,8 +134,8 @@ export function OutputStrideBoundary() {
         [
           surface,
           contours(r.z, { x: AXIS, y: AXIS, levels: [0.5], colour: t.fg, labels: false, width: 1 }),
-          ...(state.stride >= 4 ? [lines([{ name: 'coarse cells', ...r.grid, colour: t.muted, width: 1 }])] : []),
-          lines([{ name: 'true outline', ...OUTLINE, colour: t.fg, width: 1.5 }]),
+          ...(state.stride >= 4 ? [segments(r.grid, { name: 'coarse cells', colour: t.muted, width: 1 })] : []),
+          segments(OUTLINE, { name: 'true outline', colour: t.fg, width: 1.5 }),
         ],
         {
           figure: fig,

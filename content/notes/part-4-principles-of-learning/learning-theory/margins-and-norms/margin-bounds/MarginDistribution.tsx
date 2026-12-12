@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { gaussianClasses } from 'omai-engine/datasets'
 import { keyFromPath } from 'omai-engine/random'
 import { ecdf } from 'omai-engine/stats'
@@ -6,7 +6,15 @@ import { linearSvc } from 'omai-engine/svm'
 import { toArray, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const TEST = 4000
@@ -55,16 +63,6 @@ function line(u: [number, number], c: number) {
     x: [c * u[0] - L * u[1], c * u[0] + L * u[1]],
     y: [c * u[1] + L * u[0], c * u[1] - L * u[0]],
   }
-}
-
-/** The value, once it has stopped changing for `ms`: the fit runs when a control settles, not on every drag frame. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** The fit, the margins and their distributions for one setting. */

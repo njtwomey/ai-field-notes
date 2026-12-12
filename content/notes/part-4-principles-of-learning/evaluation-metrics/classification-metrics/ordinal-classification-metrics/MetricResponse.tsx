@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -10,6 +10,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -30,13 +31,6 @@ const DISTANCES = [1, 2, 3, 4]
 const show = (v: number) => (Number.isFinite(v) ? formatNumber(v) : 'undefined')
 const clampD = (v: number) => Math.min(4, Math.max(1, Math.round(v)))
 
-/** A range that only grows while the figure is open (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 const fitOf = (values: readonly number[]): Range => niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
 
 /**

@@ -30,9 +30,10 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { interpolateColours, sequentialRamp } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import {
   CURVE_CASES,

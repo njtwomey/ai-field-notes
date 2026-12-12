@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, columns, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -11,9 +11,6 @@ const MODES: { value: BagMode; label: string }[] = [
 ]
 const METRICS = ['precision', 'recall', 'accuracy']
 const LIMIT: [number, number] = [-3, 4.5]
-
-/** Paired bin edges for bars of width w centred at offset o from each metric's position. */
-const bars = (o: number, w: number) => METRICS.flatMap((_, k) => [k + o - w / 2, k + o + w / 2])
 
 export function DistantLabels() {
   const t = useTokens()
@@ -72,16 +69,16 @@ export function DistantLabels() {
       ]
       return cartesian(
         series.map((s) =>
-          histogram(
-            METRICS.map((_, k) => k + s.o),
+          columns([
             {
-              bins: bars(s.o, 0.26),
-              weights: [s.v.precision, s.v.recall, s.v.accuracy].map((v) => (Number.isFinite(v) ? v : 0)),
+              x: METRICS.map((_, k) => k + s.o),
+              height: [s.v.precision, s.v.recall, s.v.accuracy].map((v) => (Number.isFinite(v) ? v : 0)),
+              width: 0.26,
               name: s.name,
               colour: s.colour,
               opacity: 1,
             },
-          ),
+          ]),
         ),
         {
           figure: fig,

@@ -61,10 +61,12 @@ action with non-negative reward.
 every action, which is $\abs{\Acal}$ backups per state. An evaluation sweep of a fixed deterministic policy needs one
 backup per state. Extra evaluation sweeps therefore move value through the state space at $1/\abs{\Acal}$ of the cost of
 extra value-iteration sweeps. Too many of them waste work on a policy that the next improvement will change. The grid of
-the figure has four actions. With the default settings, value iteration ($m = 1$) reaches a stable policy and a change
-below $10^{-6}$ per sweep after 30 sweeps, or 120 backups per state. With $m = 5$ it takes 7 improvements and 35 sweeps,
-and the first sweep after each improvement comes with it: $7 \cdot 4 + 28 = 56$ backups per state. With $m = 20$ it
-takes 5 improvements and 100 sweeps, or 115 backups per state.
+the figure has four actions. The walk stops at the first improvement that changes no action after a sweep that moved
+no value by more than $10^{-6}$. The first sweep after each improvement comes with it, so each improvement costs 4
+backups per state and each further sweep costs 1. With the default settings, value iteration ($m = 1$) takes 31
+improvements and 30 sweeps, or $31 \cdot 4 = 124$ backups per state. With $m = 5$ it takes 8 improvements and 35 sweeps:
+$8 \cdot 4 + 28 = 60$ backups per state. With $m = 20$ it takes 5 improvements and 80 sweeps: $5 \cdot 4 + 76 = 96$
+backups per state.
 
 **Asynchronous and sampled forms.** GPI does not need sweeps. Asynchronous value iteration updates one state at a time,
 in any order, and still converges if every state keeps being updated <Cite id="bertsekas2017" />. Reinforcement-learning

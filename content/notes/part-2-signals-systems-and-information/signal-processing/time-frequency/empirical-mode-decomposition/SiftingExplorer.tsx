@@ -1,6 +1,6 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
   chain,
   Choice,
@@ -15,6 +15,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { emd, findExtrema, RILLING, rillingStats, sdCriterion, sift, type StopRule } from '../_shared/emd'
@@ -59,14 +60,6 @@ const RULE_OPTIONS: { value: RuleName; label: string }[] = [
 
 /** A tone handle: snapped to the old slider steps (0.001 in frequency, 0.01 in amplitude) and kept in their ranges. */
 const TONE = chain(onGrid(0.001, 0.01), inBox([0.005, 0.15], [0.1, 1.5]))
-
-/** A range that only grows: the union of every range it has been given. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** A curve whose samples are a plain array, so a chart can read its range. */
 type Line = Curve & { readonly y: readonly number[] }

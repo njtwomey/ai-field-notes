@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fiveByTwoCvFTest, fiveByTwoCvTTest, kFold, repeated } from 'omai-engine/learn/model-selection'
 import { stdtrit } from 'omai-engine/numerics/special'
@@ -12,16 +12,6 @@ import { differences, drawPair } from '../_shared/equalLearners'
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const LABELS = [1, 2, 3, 4, 5].flatMap((i) => [`${i}.1`, `${i}.2`])
 const INDEX = LABELS.map((_, c) => c)
-
-/** The value once it has stopped changing for `ms` milliseconds: heavy work runs once a control is released. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /**
  * Dietterich's 5×2cv t statistic for each of the ten fold differences in the numerator, on one simulated data set,

@@ -15,7 +15,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { fitRange } from '../../../_shared/axis-helpers'
+import { fitRange } from 'omai-render/figure'
 import {
   barrier,
   curvatureAlong,

@@ -41,6 +41,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -73,7 +74,6 @@ function record<S>(algorithm: Algorithm<S>, maxSteps: number, names: readonly st
 
 /** Positive values only (a log axis cannot show zeros or negatives). */
 const positive = (v: number) => (v > 0 && Number.isFinite(v) ? v : Number.NaN)
-
 
 /**
  * A recorded run as one walk-through: a player over the recorded steps (opening at step 0), an optional picture of the
@@ -543,16 +543,6 @@ const SEEK_N = 200000
 const R_LOGISTIC = 3.9
 const SEEK_ALG = logisticMap(R_LOGISTIC, 0.2)
 
-/** A value that follows another after it has stopped changing for `ms` (the window recentres after a drag). */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 export function SeekSpecimen() {
   const t = useTokens()
   const { values: v, set } = useParams({ i: 123456 })
@@ -577,7 +567,7 @@ export function SeekSpecimen() {
     return { fromCheckpoints, fromScratch, seekMs: t1 - t0, runMs: t2 - t1 }
   }, [i, stored])
   // A window of the logistic map around step i, from the checkpoints; it recentres once i stops moving.
-  const centre = useSettled(i)
+  const centre = useSettled(i, 300)
   const orbit = useMemo(() => {
     const from = Math.max(0, Math.min(centre - 60, SEEK_N - 120))
     const start = seek(SEEK_ALG, stored, from, { seed: 0 })

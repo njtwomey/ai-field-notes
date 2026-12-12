@@ -12,7 +12,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { conic, elements, integrateOrbit, polygonArea, upTo, type V2 } from './kepler'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '∞')
@@ -127,6 +127,27 @@ export function KeplerOrbit() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'energy ℰ = v²/2 − 1/r', value: fmt(el.energy), group: 'conserved quantities' },
+        { label: 'angular momentum h', value: fmt(el.angularMomentum), group: 'conserved quantities' },
+        { label: 'eccentricity e', value: fmt(el.eccentricity), group: 'conserved quantities' },
+        { label: 'orbit', value: KIND_LABEL[el.kind], group: 'conserved quantities' },
+        { label: 'semi-major axis a', value: el.energy < 0 ? fmt(el.semiMajorAxis) : '–', group: 'the orbit' },
+        { label: 'period T = 2π√(a³)', value: fmt(el.period), group: 'the orbit' },
+        { label: 'pericentre r_p', value: fmt(el.pericentre), group: 'the orbit' },
+        {
+          label: 'speed |v₀| (circular 1/√r₀, escape √(2/r₀))',
+          value: `${fmt(speed)} (${fmt(1 / Math.sqrt(r))}, ${fmt(Math.sqrt(2 / r))})`,
+          group: 'the orbit',
+        },
+        {
+          label: 'velocity Verlet steps (step size)',
+          value: `${orbit.steps} (${fmt(orbit.stepSize)})`,
+          group: 'integration',
+        },
+        { label: 'largest energy error', value: fmt(maxEnergyError), group: 'integration' },
+        { label: 'slice areas: spread / largest', value: fmt(areaSpread), group: 'integration' },
+      ]}
       title="Orbits from one start"
       width="fill"
       height="auto"
@@ -166,39 +187,6 @@ export function KeplerOrbit() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'conserved quantities',
-              items: [
-                { label: 'energy ℰ = v²/2 − 1/r', value: fmt(el.energy) },
-                { label: 'angular momentum h', value: fmt(el.angularMomentum) },
-                { label: 'eccentricity e', value: fmt(el.eccentricity) },
-                { label: 'orbit', value: KIND_LABEL[el.kind] },
-              ],
-            },
-            {
-              title: 'the orbit',
-              items: [
-                { label: 'semi-major axis a', value: el.energy < 0 ? fmt(el.semiMajorAxis) : '–' },
-                { label: 'period T = 2π√(a³)', value: fmt(el.period) },
-                { label: 'pericentre r_p', value: fmt(el.pericentre) },
-                {
-                  label: 'speed |v₀| (circular 1/√r₀, escape √(2/r₀))',
-                  value: `${fmt(speed)} (${fmt(1 / Math.sqrt(r))}, ${fmt(Math.sqrt(2 / r))})`,
-                },
-              ],
-            },
-            {
-              title: 'integration',
-              items: [
-                { label: 'velocity Verlet steps (step size)', value: `${orbit.steps} (${fmt(orbit.stepSize)})` },
-                { label: 'largest energy error', value: fmt(maxEnergyError) },
-                { label: 'slice areas: spread / largest', value: fmt(areaSpread) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

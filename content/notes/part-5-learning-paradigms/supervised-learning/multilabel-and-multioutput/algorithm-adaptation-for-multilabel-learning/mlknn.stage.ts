@@ -1,13 +1,12 @@
 /**
  * ML-kNN against binary relevance over k-nearest neighbours on four labels of very different frequency, in the stage
- * worker. ML-kNN (the `fitMlKnn` stand-in, built on omai `kNearest`) turns each label's neighbour count into a
+ * worker. ML-kNN (omai `mlKnn`) turns each label's neighbour count into a
  * posterior with Bayes' rule; binary relevance over omai `kNeighboursClassifier` takes a majority vote of the same
  * neighbours. Both are scored on 2000 held-out rows with omai's multilabel metrics.
  */
-import { binaryRelevance, kNeighboursClassifier } from 'omai-engine/learn'
+import { binaryRelevance, kNeighboursClassifier, mlKnn } from 'omai-engine/learn'
 import { f1Score, hammingLoss, subsetAccuracy } from 'omai-engine/metrics'
 import { toArray } from 'omai-engine/tensor'
-import { fitMlKnn, mlKnnPosterior } from '../_shared/ml-knn'
 import { frequencyLabels } from '../_shared/multilabel-data'
 
 export interface MlKnnInput {
@@ -50,7 +49,8 @@ export function mlKnnStudy(input: MlKnnInput, progress: (fraction: number) => vo
   const { k, smoothing, rare, n, seed } = input
   const train = frequencyLabels(seed, 1, n, rare)
   const test = frequencyLabels(seed, 2, N_TEST, rare)
-  const model = fitMlKnn(train, k, smoothing)
+  const fitted = mlKnn({ k, smoothing }).fit(train)
+  const model = fitted.params
   progress(0.3)
   const labels = train.y[0].length
   // The training counts behind the likelihoods: present[l][c] = (s + rows) / (s (k + 1) + total), so invert it.
@@ -80,8 +80,7 @@ export function mlKnnStudy(input: MlKnnInput, progress: (fraction: number) => vo
         ).estimate.value,
     ),
   })
-  const { posterior } = mlKnnPosterior(model, test.x)
-  const mlknn = score(posterior.map((r) => r.map((p) => (p >= 0.5 ? 1 : 0))))
+  const mlknn = score(toArray(fitted.predict(test.x)) as number[][])
   progress(0.7)
   const br = binaryRelevance(kNeighboursClassifier({ nNeighbors: k })).fit(train)
   const brknn = score(toArray(br.predict(test.x)) as number[][])

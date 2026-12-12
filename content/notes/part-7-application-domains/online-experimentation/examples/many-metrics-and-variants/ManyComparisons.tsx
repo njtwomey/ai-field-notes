@@ -1,12 +1,22 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtr } from 'omai-engine/numerics/special'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 type Correction = 'none' | 'bonferroni' | 'holm' | 'bh'
 type Alpha = '0.01' | '0.05' | '0.1'
@@ -99,8 +109,8 @@ export function ManyComparisons() {
     }
   }, [r.example, r.flags, m, k])
 
-  const detailX = useHeldRange(fitRange([0.5, m + 0.5]))
-  const detailY = useHeldRange(fitRange([...detail.logp, -Math.log10(a / n)], { zero: true }))
+  const detailX = useHeldRange(fitRange([0.5, m + 0.5], [0, 1], 0.04))
+  const detailY = useHeldRange(zeroRange([...detail.logp, -Math.log10(a / n)]))
   const buildDetail = useCallback(
     (fig: Figure) => {
       const sets: PointSet[] = []
@@ -135,7 +145,7 @@ export function ManyComparisons() {
   )
 
   const counts = useMemo(() => toFlat(linspace(1, MAX_COMPARISONS, MAX_COMPARISONS)), [])
-  const curveX = useHeldRange(fitRange([1, MAX_COMPARISONS, n]))
+  const curveX = useHeldRange(fitRange([1, MAX_COMPARISONS, n], [0, 1], 0.04))
   const buildCurve = useCallback(
     (fig: Figure) => {
       const sets: PointSet[] = [{ name: 'simulated, uncorrected', x: [n], y: [r.anyRaw], colour: t.tab1, size: 9 }]

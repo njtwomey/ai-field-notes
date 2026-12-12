@@ -1,21 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, type Layer, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { abJoin } from '../_shared/matrix-profile'
 import { sharedAndNovel } from '../_shared/synthetic'
 
 const N = 400
 const TIMES = Array.from({ length: N }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
 
@@ -74,7 +66,9 @@ export function AbJoinFigure() {
   )
   const buildA = useCallback(
     (fig: Figure) =>
-      series(fig, 'A', r.a, aRange, [lines([{ name: 'shared pattern', ...windows(r.a, [r.shared], m), colour: tk.tab1, width: 2 }])]),
+      series(fig, 'A', r.a, aRange, [
+        lines([{ name: 'shared pattern', ...windows(r.a, [r.shared], m), colour: tk.tab1, width: 2 }]),
+      ]),
     [series, r, aRange, m, tk],
   )
   const buildB = useCallback(
@@ -100,7 +94,11 @@ export function AbJoinFigure() {
             { name: 'novel (max of P_BA)', x: [r.novelFound], y: [r.ba[r.novelFound]], colour: tk.tab2, size: 9 },
           ]),
         ],
-        { figure: fig, x: { label: 'subsequence start', limits: [0, N - 1] }, y: { label: 'distance', limits: [0, dRange[1]] } },
+        {
+          figure: fig,
+          x: { label: 'subsequence start', limits: [0, N - 1] },
+          y: { label: 'distance', limits: [0, dRange[1]] },
+        },
       ),
     [r, tk, dRange],
   )
@@ -113,7 +111,15 @@ export function AbJoinFigure() {
       caption="Two series of smooth noise. Both contain the same bump-and-dip pattern at different places; only B also contains a sawtooth. Bottom: the two AB-join profiles. P_AB gives, for each length-m subsequence of A, the z-normalised distance to its nearest subsequence of B; P_BA is the reverse. The minimum of P_AB is the pattern the two series share, and its index points to the copy in B. The maximum of P_BA is the subsequence of B least like anything in A: the novel sawtooth. The two joins are not symmetric: P_AB never sees the sawtooth, because no subsequence of A needs it as a neighbour."
       controls={
         <>
-          <NumberField label="subsequence length m" value={m} onChange={(v) => set({ m: v })} min={16} max={64} step={4} integer />
+          <NumberField
+            label="subsequence length m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={16}
+            max={64}
+            step={4}
+            integer
+          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }

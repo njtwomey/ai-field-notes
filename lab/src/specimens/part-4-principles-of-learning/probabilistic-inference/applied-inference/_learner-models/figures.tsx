@@ -19,9 +19,11 @@ import {
   useParams,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
+  TrainControls,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import type { LearnerModelKind, LearnerModelResult } from './learner-models'
 import type { LearnerJob, LearnerRunResult, LearnerSweepResult, Learners, SweepPoint } from './learner-study'
 
@@ -48,18 +50,24 @@ const BASELINES: { value: Baseline; label: string }[] = [
 
 const createWorker = () => new Worker(new URL('./learner.worker.ts', import.meta.url), { type: 'module' })
 const padded = (values: number[]): Range => niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
-const button = 'rounded border border-current px-2 py-0.5 text-xs font-semibold disabled:opacity-50'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
   )
 }
 
-const LEARNERS: Learners & { maxSteps: number } = { students: 300, items: 60, attempts: 20, spread: 2, seed: 1, maxSteps: 1000 }
+const LEARNERS: Learners & { maxSteps: number } = {
+  students: 300,
+  items: 60,
+  attempts: 20,
+  spread: 2,
+  seed: 1,
+  maxSteps: 1000,
+}
 
 function LearnerRows({
   v,
@@ -127,33 +135,6 @@ function FitRow({ maxSteps, set }: { maxSteps: number; set: (patch: { maxSteps: 
   )
 }
 
-/** The Train button, a progress bar and a status line (aifn TrainControls). */
-function TrainBar({
-  running,
-  progress,
-  text,
-  onTrain,
-  colour,
-}: {
-  running: boolean
-  progress: number
-  text: string
-  onTrain: () => void
-  colour: string
-}) {
-  return (
-    <div className="flex items-center gap-3 text-xs">
-      <button type="button" className={button} disabled={running} onClick={onTrain}>
-        {running ? 'training…' : 'Train'}
-      </button>
-      <div className="h-1.5 w-48 rounded bg-current/10">
-        <div className="h-1.5 rounded" style={{ width: `${Math.round(100 * progress)}%`, background: colour }} />
-      </div>
-      <span className="opacity-70">{text}</span>
-    </div>
-  )
-}
-
 /** A worker job started by the Train button; the last finished result stays while a new one runs. */
 function useTrained<R>(name: string) {
   const [requested, setRequested] = useState<LearnerJob | null>(null)
@@ -211,7 +192,10 @@ function abilityChart(
 }
 
 /** Grouped bars of the ability bias in each group, one bar per model. */
-const biasBars = (t: ReturnType<typeof useTokens>, models: { model: LearnerModelKind; equity: LearnerModelResult['equity'] }[]) =>
+const biasBars = (
+  t: ReturnType<typeof useTokens>,
+  models: { model: LearnerModelKind; equity: LearnerModelResult['equity'] }[],
+) =>
   bars(
     GROUPS,
     ORDER.flatMap((m) => {
@@ -267,7 +251,10 @@ export function ZeroInflatedAbilitySpecimen() {
   const zeroX = useMemo(
     () =>
       zeros && run
-        ? Array.from(zeros.student, (p, j) => (run.truth.ability[p] ?? 0) - (run.truth.difficulty[zeros.item[j] ?? 0] ?? 0))
+        ? Array.from(
+            zeros.student,
+            (p, j) => (run.truth.ability[p] ?? 0) - (run.truth.difficulty[zeros.item[j] ?? 0] ?? 0),
+          )
         : [],
     [zeros, run],
   )
@@ -356,7 +343,15 @@ export function ZeroInflatedAbilitySpecimen() {
         <div className="flex w-full flex-col gap-3">
           <LearnerRows v={v} set={set} />
           <Row label="2 · zero-inflation rate on a fully unsuitable item">
-            <NumberField label="dyslexia r₁" value={v.dyslexia} onChange={(x) => set({ dyslexia: x })} min={0} max={0.95} step={0.05} slider />
+            <NumberField
+              label="dyslexia r₁"
+              value={v.dyslexia}
+              onChange={(x) => set({ dyslexia: x })}
+              min={0}
+              max={0.95}
+              step={0.05}
+              slider
+            />
             <NumberField
               label="dyscalculia r₂"
               value={v.dyscalculia}
@@ -366,7 +361,15 @@ export function ZeroInflatedAbilitySpecimen() {
               step={0.05}
               slider
             />
-            <NumberField label="SPD r₃" value={v.spd} onChange={(x) => set({ spd: x })} min={0} max={0.95} step={0.05} slider />
+            <NumberField
+              label="SPD r₃"
+              value={v.spd}
+              onChange={(x) => set({ spd: x })}
+              min={0}
+              max={0.95}
+              step={0.05}
+              slider
+            />
             <NumberField
               label="every student, suitable item π₀"
               value={v.baseRate}
@@ -379,14 +382,27 @@ export function ZeroInflatedAbilitySpecimen() {
           </Row>
           <FitRow maxSteps={v.maxSteps} set={set} />
           <Row label="4 · compare">
-            <Choice label="baseline in the first scatter" value={v.baseline} onChange={(b) => set({ baseline: b })} options={BASELINES} />
+            <Choice
+              label="baseline in the first scatter"
+              value={v.baseline}
+              onChange={(b) => set({ baseline: b })}
+              options={BASELINES}
+            />
           </Row>
-          <TrainBar
-            running={trained.running}
-            progress={trained.running ? trained.progress : run ? 1 : 0}
-            text={trained.error ? 'the fit failed' : trained.running ? 'fitting in a worker…' : run ? '3 models fitted' : 'not trained'}
+          <TrainControls
             onTrain={onTrain}
-            colour={slot(t, MODELS.zilm.slot)}
+            running={trained.running}
+            label={trained.running ? 'training…' : 'Train'}
+            progress={trained.running ? trained.progress : run ? 1 : 0}
+            status={
+              trained.error
+                ? 'the fit failed'
+                : trained.running
+                  ? 'fitting in a worker…'
+                  : run
+                    ? '3 models fitted'
+                    : 'not trained'
+            }
           />
         </div>
       }
@@ -451,7 +467,10 @@ export function LearnerEquitySweepSpecimen() {
   const gapRange = useHeldRange(padded([0, ...finite(gapCurves)]), key)
   const rmseRange = useHeldRange(padded([0, ...finite(rmseCurves)]), key)
   const biasRange = useHeldRange(
-    padded([0, ...pts.flatMap((p) => p.models.flatMap((r) => r.equity.groups.map((g) => g.bias))).filter(Number.isFinite)]),
+    padded([
+      0,
+      ...pts.flatMap((p) => p.models.flatMap((r) => r.equity.groups.map((g) => g.bias))).filter(Number.isFinite),
+    ]),
     key,
   )
   const empty = !trained.held ? 'press Train to start' : undefined
@@ -460,7 +479,9 @@ export function LearnerEquitySweepSpecimen() {
       cartesian(
         [
           lines([
-            ...(run ? [{ name: 'equitable', x: [0, rMax], y: [0, 0], colour: t.muted, dash: 'dashed' as const, width: 1 }] : []),
+            ...(run
+              ? [{ name: 'equitable', x: [0, rMax], y: [0, 0], colour: t.muted, dash: 'dashed' as const, width: 1 }]
+              : []),
             ...(pts.length ? gapCurves : []),
           ]),
         ],
@@ -546,13 +567,23 @@ export function LearnerEquitySweepSpecimen() {
               integer
               ladder={[4, 6, 10]}
             />
-            <NumberField label="π₀" value={v.baseRate} onChange={(y) => set({ baseRate: y })} min={0.001} max={0.2} step={0.001} slider />
+            <NumberField
+              label="π₀"
+              value={v.baseRate}
+              onChange={(y) => set({ baseRate: y })}
+              min={0.001}
+              max={0.2}
+              step={0.001}
+              slider
+            />
           </Row>
           <FitRow maxSteps={v.maxSteps} set={set} />
-          <TrainBar
+          <TrainControls
+            onTrain={onTrain}
             running={trained.running}
+            label={trained.running ? 'training…' : 'Train'}
             progress={trained.running ? trained.progress : run ? 1 : 0}
-            text={
+            status={
               trained.error
                 ? 'the sweep failed'
                 : trained.running
@@ -561,8 +592,6 @@ export function LearnerEquitySweepSpecimen() {
                     ? `${pts.length} rates`
                     : 'not trained'
             }
-            onTrain={onTrain}
-            colour={slot(t, MODELS.zilm.slot)}
           />
         </div>
       }

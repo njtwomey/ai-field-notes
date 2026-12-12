@@ -11,18 +11,10 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { covarianceEstimator, minCovDet } from 'omai-engine/covariance'
+import { covarianceEstimator, minCovDet, tylerScatter } from 'omai-engine/covariance'
 import { chi2 } from 'omai-engine/dists'
-import { item } from 'omai-engine/tensor'
-import {
-  coordinateMedian,
-  ellipse,
-  gaussianRows,
-  majorAxisAngle,
-  standardNormalRows,
-  tylerScatter,
-  type Matrix,
-} from '../_shared/covariance'
+import { item, toArray, toFlat } from 'omai-engine/tensor'
+import { ellipse, gaussianRows, majorAxisAngle, standardNormalRows, type Matrix } from '../_shared/covariance'
 
 const N = 120
 /** The clean data's covariance: variances 2 and 1, correlation 0.85, major axis at 33.7°. */
@@ -62,7 +54,8 @@ export function ContaminatedCloud() {
   const fits = useMemo(() => {
     const classical = covarianceEstimator({ method: 'empirical' }).fit({ x }).params
     const mcd = minCovDet({}).fit({ x }).params
-    const tyler = tylerScatter(x, coordinateMedian(x))
+    const fit = tylerScatter(x, { location: 'median' })
+    const tyler = { location: Array.from(toFlat(fit.location)), covariance: toArray(fit.scatter) as Matrix }
     return { classical, mcd, tyler }
   }, [x])
   const flagged = fits.mcd.support.flatMap((inlier, i) => (inlier ? [] : [i]))

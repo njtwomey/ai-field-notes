@@ -14,18 +14,17 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  Readouts,
   ResponsiveChart,
   useOverlay,
   useParams,
   usePlayback,
   useTokens,
-  type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { histogram as binCounts } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import {
   LICHESS_PROVISIONAL_RD,
   chessComSpec,
@@ -73,21 +72,8 @@ type Settings = typeof DEFAULTS
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
-    </div>
-  )
-}
-
-function ReadoutGroups({ groups }: { groups: { title: string; items: ReadoutItem[] }[] }) {
-  return (
-    <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
-      {groups.map((g) => (
-        <div key={g.title} className="min-w-0">
-          <div className="text-muted-foreground mb-1 text-xs font-medium">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
     </div>
   )
 }
@@ -246,7 +232,10 @@ export function ChessSitesSpecimen() {
           : [],
       )
       return cartesian(
-        [band(bands), lines(series.map((q, i): Curve => ({ name: SITES[i] ?? '', x: q.x, y: q.mean, colour: slot(t, i) })))],
+        [
+          band(bands),
+          lines(series.map((q, i): Curve => ({ name: SITES[i] ?? '', x: q.x, y: q.mean, colour: slot(t, i) }))),
+        ],
         {
           figure: fig,
           title: `player ${focus}: start to settled`,
@@ -273,7 +262,8 @@ export function ChessSitesSpecimen() {
   )
   const buildCompare = useCallback(
     (fig: Figure) => {
-      const rated = (r: Float64Array) => Array.from(cc).flatMap((x, p) => (Number.isFinite(r[p]) ? [[x, r[p] ?? 0]] : []))
+      const rated = (r: Float64Array) =>
+        Array.from(cc).flatMap((x, p) => (Number.isFinite(r[p]) ? [[x, r[p] ?? 0]] : []))
       const pairs = [rated(li), rated(fi)]
       const fit = (m: { intercept: number; slope: number }) => [m.intercept, m.intercept + 3000 * m.slope]
       const mine = [li[focus], fi[focus]].filter((y): y is number => y !== undefined && Number.isFinite(y))
@@ -290,8 +280,20 @@ export function ChessSitesSpecimen() {
             })),
           ),
           lines([
-            { name: 'Lichess fit', x: [0, 3000], y: fit(maps[0] ?? { intercept: NaN, slope: NaN }), colour: slot(t, 1), width: 1 },
-            { name: 'FIDE fit', x: [0, 3000], y: fit(maps[1] ?? { intercept: NaN, slope: NaN }), colour: slot(t, 2), width: 1 },
+            {
+              name: 'Lichess fit',
+              x: [0, 3000],
+              y: fit(maps[0] ?? { intercept: NaN, slope: NaN }),
+              colour: slot(t, 1),
+              width: 1,
+            },
+            {
+              name: 'FIDE fit',
+              x: [0, 3000],
+              y: fit(maps[1] ?? { intercept: NaN, slope: NaN }),
+              colour: slot(t, 2),
+              width: 1,
+            },
           ]),
           points([{ name: `player ${focus}`, x: mine.map(() => cc[focus] ?? 0), y: mine, colour: t.fg, size: 10 }]),
         ],
@@ -339,13 +341,20 @@ export function ChessSitesSpecimen() {
           label: `${name.split(' ')[0]} = a + b·skill`,
           value: `a ${fmt(truthMaps[i]?.intercept ?? Number.NaN, 4)}, b ${fmt(truthMaps[i]?.slope ?? Number.NaN, 2)}`,
         })),
-        { label: 'Lichess − chess.com', value: `${fmt(maps[0]?.offset ?? Number.NaN, 3)} ± ${fmt(maps[0]?.spread ?? Number.NaN, 2)}` },
-        { label: 'FIDE − chess.com', value: `${fmt(maps[1]?.offset ?? Number.NaN, 3)} ± ${fmt(maps[1]?.spread ?? Number.NaN, 2)}` },
+        {
+          label: 'Lichess − chess.com',
+          value: `${fmt(maps[0]?.offset ?? Number.NaN, 3)} ± ${fmt(maps[0]?.spread ?? Number.NaN, 2)}`,
+        },
+        {
+          label: 'FIDE − chess.com',
+          value: `${fmt(maps[1]?.offset ?? Number.NaN, 3)} ± ${fmt(maps[1]?.spread ?? Number.NaN, 2)}`,
+        },
       ],
     },
   ]
   return (
     <FigureFrame
+      readouts={[...groups.flatMap((g) => g.items.map((r) => ({ ...r, group: g.title })))]}
       width="fill"
       height="auto"
       playback={pb}
@@ -385,7 +394,6 @@ export function ChessSitesSpecimen() {
             overlay={<ClickPicker onPick={pickNearest} />}
           />
         </div>
-        <ReadoutGroups groups={groups} />
       </div>
     </FigureFrame>
   )
@@ -463,8 +471,22 @@ export function SettlingSpecimen() {
           ),
           lines([
             ...rd.map((q, i): Curve => ({ name: SITES[i] ?? '', x: q.x, y: q.median, colour: slot(t, i) })),
-            { name: 'Lichess provisional (RD 110)', x: [0, maxGames], y: [110, 110], colour: t.muted, dash: 'dashed', width: 1 },
-            { name: 'Lichess leaderboard (RD 75)', x: [0, maxGames], y: [75, 75], colour: t.muted, dash: 'dashed', width: 1 },
+            {
+              name: 'Lichess provisional (RD 110)',
+              x: [0, maxGames],
+              y: [110, 110],
+              colour: t.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+            {
+              name: 'Lichess leaderboard (RD 75)',
+              x: [0, maxGames],
+              y: [75, 75],
+              colour: t.muted,
+              dash: 'dashed',
+              width: 1,
+            },
           ]),
         ],
         {
@@ -510,6 +532,7 @@ export function SettlingSpecimen() {
   ]
   return (
     <FigureFrame
+      readouts={[...groups.flatMap((g) => g.items.map((r) => ({ ...r, group: g.title })))]}
       width="fill"
       height="auto"
       title="How fast new players settle"
@@ -525,7 +548,14 @@ export function SettlingSpecimen() {
               min={1}
               ladder={[25, 50, 100]}
             />
-            <NumberField label="for days" value={hold} onChange={(x) => set({ hold: x })} min={1} integer ladder={[1, 5, 10, 30]} />
+            <NumberField
+              label="for days"
+              value={hold}
+              onChange={(x) => set({ hold: x })}
+              min={1}
+              integer
+              ladder={[1, 5, 10, 30]}
+            />
           </Row>
         </div>
       }
@@ -536,7 +566,6 @@ export function SettlingSpecimen() {
           <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRd} />
           <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildSettle} />
         </div>
-        <ReadoutGroups groups={groups} />
       </div>
     </FigureFrame>
   )

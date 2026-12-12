@@ -4,16 +4,18 @@ import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { batchRanges, incrementalPcaAlgorithm, pca } from 'omai-engine/decomposition'
-import { haarOrthogonal } from 'omai-engine/numerics/linalg'
+import { haarOrthogonal, subspaceAngles } from 'omai-engine/numerics/linalg'
 import { keyFromPath } from 'omai-engine/random'
-import { toArray } from 'omai-engine/tensor'
+import { toArray, toFlat, transpose } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { centre, lowRankPlusNoise, ojaSubspace, subspaceAngles } from '../_shared/pca-studies'
+import { centre, lowRankPlusNoise, ojaSubspace } from '../_shared/pca-studies'
 
 const N = 2000
 const D = 50
 const K = 3
 const degrees = (r: number) => (r * 180) / Math.PI
+/** The largest principal angle between the spans of two sets of directions given as rows (engine `subspaceAngles`). */
+const largestAngle = (a: number[][], b: number[][]) => toFlat(subspaceAngles(transpose(a), transpose(b)))[0]
 
 export function IncrementalPcaAngle() {
   const { values: fig, set } = useParams({ batch: 100, rate: 0.001, seed: 0 })
@@ -34,14 +36,14 @@ export function IncrementalPcaAngle() {
       ({ state }) => state.components,
     )
       .filter((c) => c.length === K)
-      .map((c) => degrees(Math.max(...subspaceAngles(c, data.full))))
+      .map((c) => degrees(largestAngle(c, data.full)))
     const start = toArray(haarOrthogonal(keyFromPath(0, 'oja-start', fig.seed), D, K)) as number[][]
     const oja = ojaSubspace(
       centre(data.x),
       start[0].map((_, c) => start.map((row) => row[c])),
       fig.rate,
       batches,
-    ).map((w) => degrees(Math.max(...subspaceAngles(w, data.full))))
+    ).map((w) => degrees(largestAngle(w, data.full)))
     return { seen, incremental, oja }
   }, [data, fig.batch, fig.rate, fig.seed])
 

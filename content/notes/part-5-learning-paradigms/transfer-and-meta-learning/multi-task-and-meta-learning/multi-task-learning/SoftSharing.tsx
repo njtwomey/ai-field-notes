@@ -20,7 +20,7 @@ const POOLED = 1e6
 /**
  * Soft parameter sharing on eight one-feature regression tasks: each task's slope is pulled towards the shared slope
  * as the sharing strength λ₁ grows, and the average excess risk is smallest in between (soft-sharing.ts: engine
- * ridgeSolve for the path, engine mixedModel for the empirical-Bayes λ₁).
+ * multiTaskRidge for the path, engine mixedModel for the empirical-Bayes λ₁).
  */
 export function SoftSharing() {
   const t = useTokens()

@@ -124,13 +124,12 @@ negative phase is stale and training oscillates.
 
 <RbmTrainer />
 
-The figure trains on the 30 bars-and-stripes patterns, a standard test on which the exact likelihood can be computed
-by summing over the $2^H$ hidden states. With 8 hidden units and learning rate 0.2, CD-1 and CD-10 rise together for
-about 150 epochs; then CD-1 levels off near $-5.7$ while CD-10 reaches about $-4.3$, against the optimum
-$-\log 30 = -3.4$. PCD at the same rate peaks near $-6.1$ around epoch 200 and then falls away, because its five
-persistent chains cannot keep up with the changing model. At rate 0.05 the three methods stay close together and all improve slowly. The
-filters of a trained model pick out parts of rows and columns, and the Gibbs chains turn random pixels into bars and
-stripes.
+The figure trains on the 30 bars-and-stripes patterns, a standard test on which the exact likelihood can be computed by
+summing over the $2^H$ hidden states. With 8 hidden units and learning rate 0.2, CD-1 and CD-10 rise together for about
+150 epochs; then CD-1 levels off near $-5.7$ while CD-10 reaches about $-4.3$, against the optimum $-\log 30 = -3.4$.
+PCD at the same rate peaks near $-6.1$ around epoch 200 and then falls away, because its five persistent chains cannot
+keep up with the changing model. At rate 0.05 the three methods stay close together and all improve slowly. The filters
+of a trained model pick out parts of rows and columns, and the Gibbs chains turn random pixels into bars and stripes.
 
 ## Worked example: one CD-1 update
 

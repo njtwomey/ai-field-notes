@@ -1,12 +1,12 @@
 /**
  * Prototype classification of one few-shot episode in a two-dimensional embedding, for the figure of
  * `metric-based-few-shot-learning` (PrototypeEpisode). Composed from engine calls: episodes are engine `makeBlobs`
- * draws, distances the engine `pairwiseDistances` and probabilities the engine `softmax`.
+ * draws, and prototypes and class probabilities come from the engine `prototypeClassifier`.
  */
 import { makeBlobs } from 'omai-engine/datasets'
-import { pairwiseDistances } from 'omai-engine/distances'
+import { prototypeClassifier } from 'omai-engine/learn'
 import { keyFromPath } from 'omai-engine/random'
-import { mean, mul, neg, softmax, toArray, toFlat } from 'omai-engine/tensor'
+import { toArray } from 'omai-engine/tensor'
 
 /** Distances a prototype classifier can use. */
 export type Metric = 'sqeuclidean' | 'cosine'
@@ -32,14 +32,16 @@ export const WORKED_SUPPORT: number[][][] = [
 /** The query of the worked example. */
 export const WORKED_QUERY: [number, number] = [0.6, 0.2]
 
-/** The prototype of each class: the mean of its support embeddings. */
+/** The prototype of each class: the mean of its support embeddings (engine `prototypeClassifier`). */
 export function prototypes(support: readonly (readonly number[][])[]): number[][] {
-  return support.map((s) => toFlat(mean(s as number[][], 0)))
+  const x = support.flatMap((s) => s.map((p) => [...p]))
+  const y = support.flatMap((s, c) => s.map(() => c))
+  return prototypeClassifier().fit({ x, y }).params.prototypes
 }
 
 /**
  * Class probabilities of each point: the softmax over classes of the negative distance to each prototype (squared
- * Euclidean), or of the scaled cosine similarity.
+ * Euclidean), or of the scaled cosine similarity (engine `prototypeClassifier`).
  */
 export function classProbabilities(
   points: readonly number[][],
@@ -47,9 +49,16 @@ export function classProbabilities(
   metric: Metric,
 ): number[][] {
   if (points.length === 0) return []
-  const d = pairwiseDistances(points as number[][], protos as number[][], metric)
-  const logits = metric === 'cosine' ? mul(-COSINE_SCALE, d) : neg(d)
-  return toArray(softmax(logits, 1)) as number[][]
+  const model = prototypeClassifier({ metric, scale: metric === 'cosine' ? COSINE_SCALE : 1 }).revive({
+    classes: protos.map((_, c) => c),
+    prototypes: protos.map((p) => [...p]),
+  })
+  // The cosine is undefined at the origin, where the engine returns NaN; the figure's grid passes through it, and a
+  // point with no direction is equally near every prototype.
+  const uniform = protos.map(() => 1 / protos.length)
+  return (toArray(model.predictProba(points as number[][])) as number[][]).map((p) =>
+    p.some(Number.isNaN) ? uniform : p,
+  )
 }
 
 /** The index of the largest entry. */

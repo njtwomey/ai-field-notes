@@ -5,13 +5,15 @@
  * `matryoshkaLoss`, the mean of `infoNce` over the nested prefixes of 2, 4, 8, 16 and 32 coordinates (Kusupati et
  * al., 2022). On 300 held-out pairs, each model's vectors are cut to their first m coordinates and scored, and the
  * Matryoshka vectors are also stored as 8-bit integers (omai-engine `quantParams`, `quantise`, per dimension) and as
- * one sign bit per coordinate, compared by Hamming distance, with and without rescoring the 40 best by the dot product
+ * one sign bit per coordinate (omai-engine `binaryCodes`), compared by Hamming distance (`hammingSimilarities`), with
+ * and without rescoring the 40 best by the dot product
  * of the float query with the passages' signs (the asymmetric rescoring of Shakir, Aarsen and Lee, 2024).
  */
 
 import { valueAndGrad } from 'omai-engine/autodiff'
 import { infoNce, matryoshkaLoss } from 'omai-engine/losses'
 import { dequantise, quantise, quantParams } from 'omai-engine/nn'
+import { binaryCodes, hammingSimilarities, unpackCodes } from 'omai-engine/numerics/spatial'
 import { adam, applyUpdates } from 'omai-engine/optim'
 import { keyFromPath } from 'omai-engine/random'
 import { tensor, toArray, type Value } from 'omai-engine/tensor'
@@ -55,14 +57,6 @@ const TEMPERATURE = 0.05
 const RATE = 0.01
 const SHARED = 0.3
 const RESCORE = 40
-
-/** Sign bits of rows, compared by the number of agreeing bits (the dimension minus the Hamming distance). */
-function agreeingBits(queries: readonly (readonly number[])[], passages: readonly (readonly number[])[]): number[][] {
-  const sign = (r: readonly number[]): number[] => r.map((x) => (x >= 0 ? 1 : 0))
-  const qb = queries.map(sign)
-  const pb = passages.map(sign)
-  return qb.map((q) => pb.map((p) => q.reduce((s, b, k) => s + (b === p[k] ? 1 : 0), 0)))
-}
 
 export function matryoshkaStudy(input: MatryoshkaInput, progress: (fraction: number) => void): MatryoshkaResult {
   const spelling = sharedSpellings(SHARED, input.seed)
@@ -131,10 +125,12 @@ export function matryoshkaStudy(input: MatryoshkaInput, progress: (fraction: num
   })
 
   const binary = KEPT.map((m) => {
-    const bits = agreeingBits(cut(b.q, m), cut(b.p, m))
+    // The number of agreeing sign bits (the dimension minus the Hamming distance).
+    const codes = binaryCodes(cut(b.p, m))
+    const bits = toArray(hammingSimilarities(cut(b.q, m), codes)) as number[][]
     const plain = rankingScores(bits).recall1
     // Asymmetric scores: the float query against each passage's signs (+1 or -1), no float passages needed.
-    const signs = cut(b.p, m).map((r) => r.map((x) => (x >= 0 ? 1 : -1)))
+    const signs = toArray(unpackCodes(codes)) as number[][]
     const asymmetric = cosineScores(unitRows(cut(b.q, m)), signs)
     // Rescore: keep the 40 passages with most agreeing bits (ties by index), rank those by the asymmetric score.
     const rescored = bits.map((row, i) => {

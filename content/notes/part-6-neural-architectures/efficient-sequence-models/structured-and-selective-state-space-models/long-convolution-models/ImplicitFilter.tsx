@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { causalConvolution } from 'omai-engine/nn'
 import { fftConvolve } from 'omai-engine/numerics/convolution'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { sliceAxis, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import { convolutionMultiplies, implicitFilter } from '../_shared/ssm'
 
 const L = 512
@@ -130,7 +130,14 @@ export function ImplicitFilter() {
             max={30}
             step={0.5}
           />
-          <NumberField label="window bias" value={bias} onChange={(v) => set({ bias: v })} min={0} max={0.3} step={0.01} />
+          <NumberField
+            label="window bias"
+            value={bias}
+            onChange={(v) => set({ bias: v })}
+            min={0}
+            max={0.3}
+            step={0.01}
+          />
           <NumberField
             label="encoding features K"
             value={features}

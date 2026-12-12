@@ -4,7 +4,7 @@
  * (omai-engine's `arx`, `gaussNewtonAlgorithm` on the ARMAX prediction errors and `n4sid`, in `identification-fit.ts`,
  * run in a worker), with model-order selection by AIC and by the singular values of the subspace projection.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, polygons, referenceLines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
@@ -17,9 +17,10 @@ import {
   useJob,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useHeldRange } from '@lab/kit/plot/data'
 import type { IdInput, IdModel, IdResult, Noise } from './identification-fit'
 
 const fmt = (v: number) => formatNumber(v)
@@ -30,16 +31,6 @@ const NOISE: { value: Noise; label: string }[] = [
 ]
 const CIRCLE = Array.from({ length: 121 }, (_, k) => (2 * Math.PI * k) / 120)
 const METHODS = ['ARX', 'ARMAX (PEM)', 'N4SID'] as const
-
-/** A value that follows another after it has stopped changing for `ms` (one worker per rested setting). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /** Keep the last finished value while a new one runs. */
 function useLastResult<R>(result: R | undefined, initial: R): R {
@@ -82,7 +73,7 @@ export function IdentificationSpecimen() {
     () => ({ noise, sigma, samples, seed, order, horizon, pemSteps }),
     [noise, sigma, samples, seed, order, horizon, pemSteps],
   )
-  const settled = useSettled(input)
+  const settled = useSettled(input, 250)
   // ARMAX by Gauss–Newton through automatic differentiation takes up to many seconds: it runs in a worker, and the last
   // finished fit stays drawn (faded) while a new one goes.
   const stages = useMemo(

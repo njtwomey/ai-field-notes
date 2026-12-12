@@ -6,9 +6,17 @@ import { keyFromPath } from 'omai-engine/random'
 import { exp, item, mul, sin, square, sum, tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { cartesian, density, heatmap, histogram, lines, points, subplots } from 'omai-render/charts'
 import { extentOf, type Figure, gridSpec, niceRange, padRange } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { density2, grid, useHeldRange } from './data'
+import { density2, grid } from './data'
 
 const X_RANGE: [number, number] = [-4, 4]
 const XS = grid(-4, 4, 321)

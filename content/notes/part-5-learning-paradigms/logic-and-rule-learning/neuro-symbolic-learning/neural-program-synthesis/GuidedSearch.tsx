@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -147,15 +147,7 @@ export function GuidedSearch() {
       const unused = INDICES.filter((f) => !truth.has(f))
       const bars = (fs: number[], name: string, colour: string) =>
         fs.length && q.length
-          ? [
-              histogram(fs, {
-                bins: fs.flatMap((k) => [k - 0.4, k + 0.4]),
-                weights: fs.map((f) => q[f] ?? 0),
-                name,
-                colour,
-                opacity: stale ? 0.5 : 1,
-              }),
-            ]
+          ? [columns([{ x: fs, height: fs.map((f) => q[f] ?? 0), width: 0.8, name, colour, opacity: stale ? 0.5 : 1 }])]
           : []
       return cartesian([...bars(used, 'in the program', t.tab0), ...bars(unused, 'not in the program', t.muted)], {
         figure: fig,

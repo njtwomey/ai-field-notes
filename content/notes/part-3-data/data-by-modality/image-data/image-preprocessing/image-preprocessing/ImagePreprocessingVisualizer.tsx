@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -13,16 +13,6 @@ const MODES: { value: Mode; label: string }[] = [
   },
   { value: 'tiling_coverage', label: 'Gigapixel Tiling: Patch Overlap vs Boundary Seam Redundancy' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function ImagePreprocessingVisualizer() {
   const tk = useTokens()
@@ -200,17 +190,16 @@ export function ImagePreprocessingVisualizer() {
         { label: 'Preprocessing Step', value: results.stat1 },
         { label: 'Distortion Metric', value: results.stat2 },
         {
-          label: dotted(
+          label:
             visualizerMode === 'aspect_ratio'
               ? 'Crop Loss'
               : visualizerMode === 'resampling_aliasing'
                 ? 'Anti-Aliased'
                 : 'Total Patches',
-            visualizerMode === 'resampling_aliasing' ? tk.tab0 : tk.tab3,
-          ),
+          colour: visualizerMode === 'resampling_aliasing' ? tk.tab0 : tk.tab3,
           value: results.stat3,
         },
-        { label: dotted('Pipeline Directive', tk.tab7), value: results.warning },
+        { label: 'Pipeline Directive', colour: tk.tab7, value: results.warning },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

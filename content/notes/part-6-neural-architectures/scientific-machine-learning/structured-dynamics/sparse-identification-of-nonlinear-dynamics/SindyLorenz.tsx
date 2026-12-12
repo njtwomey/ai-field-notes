@@ -9,9 +9,9 @@ import {
   SeedInput,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useSettled } from '../_shared/figure-helpers'
 import { LORENZ_START, lorenzData, rolloutSindy, sindyFit, TERM_NAMES } from '../_shared/sindy-lorenz'
 
 const EQUATIONS = ['dx/dt', 'dy/dt', 'dz/dt']
@@ -41,7 +41,7 @@ export function SindyLorenz() {
   const data = useMemo(() => lorenzData({ noise, dt, count, seed }), [noise, dt, count, seed])
   const leastSquares = useMemo(() => sindyFit(data, 0), [data])
   const fitted = useMemo(() => sindyFit(data, threshold), [data, threshold])
-  const settled = useSettled(fitted)
+  const settled = useSettled(fitted, 150)
   const rollout = useMemo(() => rolloutSindy(settled, LORENZ_START, ROLL_TIMES, ROLL_DT), [settled])
   const kept = fitted.flat().filter((c) => c !== 0).length
 

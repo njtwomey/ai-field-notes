@@ -3,19 +3,10 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { eigenSpectrum } from 'omai-engine/covariance'
+import { eigenSpectrum, minimumVarianceWeights, poetCovariance, portfolioRisk } from 'omai-engine/covariance'
 import { ledoitWolf } from 'omai-engine/stats'
 import { toArray } from 'omai-engine/tensor'
-import {
-  eigenvalues,
-  gaussianRows,
-  minimumVarianceWeights,
-  poetCovariance,
-  portfolioRisk,
-  sampleCovariance,
-  threeFactorModel,
-  type Matrix,
-} from '../_shared/covariance'
+import { eigenvalues, gaussianRows, sampleCovariance, threeFactorModel, type Matrix } from '../_shared/covariance'
 
 const P = 100
 const MAX_FACTORS = 10
@@ -25,6 +16,10 @@ const BEST = minimumVarianceWeights(MODEL.covariance) ?? []
 const BEST_RISK = portfolioRisk(BEST, MODEL.covariance)
 const RANKS = Array.from({ length: P }, (_, k) => k + 1)
 const FACTOR_GRID = Array.from({ length: MAX_FACTORS + 1 }, (_, k) => k)
+
+/** POET with a fixed number of factors and threshold on the sample covariance of n rows (engine `poetCovariance`). */
+const poet = (s: Matrix, n: number, factors: number, threshold: number): Matrix =>
+  toArray(poetCovariance(s, { covariance: true, n, factors, threshold }).covariance) as Matrix
 
 /** The true risk of the minimum-variance portfolio built from an estimate, over the best possible risk (null if singular). */
 function riskRatio(estimate: Matrix): number | null {
@@ -54,14 +49,11 @@ export function FactorRisk() {
     return { s, spectrum: eigenSpectrum(s), sampleRisk: riskRatio(s), lwRisk: riskRatio(lw) }
   }, [seed, n])
   const curve = useMemo(
-    () => FACTOR_GRID.map((k) => riskRatio(poetCovariance(sample.s, k, threshold, sample.spectrum).covariance)),
-    [sample, threshold],
+    () => FACTOR_GRID.map((k) => riskRatio(poet(sample.s, n, k, threshold))),
+    [sample, n, threshold],
   )
-  const poet = useMemo(
-    () => poetCovariance(sample.s, factors, threshold, sample.spectrum).covariance,
-    [sample, factors, threshold],
-  )
-  const poetEig = useMemo(() => eigenvalues(poet), [poet])
+  const estimate = useMemo(() => poet(sample.s, n, factors, threshold), [sample, n, factors, threshold])
+  const poetEig = useMemo(() => eigenvalues(estimate), [estimate])
   const current = curve[factors] ?? null
 
   const buildSpectra = useCallback(

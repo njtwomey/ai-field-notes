@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, type PointSet, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -6,8 +6,6 @@ import {
   FigureFrame,
   inBox,
   NumberField,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Toggle,
   useParams,
@@ -80,20 +78,6 @@ function plantedPopulation(n: number, seed: number) {
 const klosgen = (a: number, N: number, P: number) => {
   const q = subgroupQuality('klosgen', a)
   return (n: number, tp: number) => (n > 0 ? q({ size: n, positives: tp, total: N, totalPositives: P }) : -Infinity)
-}
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 /**
@@ -232,6 +216,24 @@ export function SubgroupSpace() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...top
+          .map((g, k) => ({
+            label: `${k + 1}. ${formatDescription(g.description, 3)}`,
+            value: `n = ${g.size}, rate ${formatNumber(g.positives / g.size)}, q = ${formatNumber(g.quality)}`,
+          }))
+          .map((r) => ({ ...r, group: `top ${K} at a = ${a}` })),
+        {
+          label: 'age ≥ 50 ∧ smoker = yes (planted)',
+          value: `n = ${planted.g.size}, rate ${formatNumber(planted.tp / planted.g.size)}, q = ${formatNumber(planted.g.quality)}, rank ${planted.rank}`,
+          group: 'planted and probe',
+        },
+        {
+          label: `probe n = ${Math.round(at[0])}, rate ${formatNumber(at[1])}`,
+          value: `q at a = 0, ½, 1: ${formatNumber(probeQ(0))}, ${formatNumber(probeQ(0.5))}, ${formatNumber(probeQ(1))}`,
+          group: 'planted and probe',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Subgroup discovery: size against unusualness"
@@ -299,30 +301,6 @@ export function SubgroupSpace() {
               }}
             />
           }
-        />
-        <ReadoutGroups
-          groups={[
-            {
-              title: `top ${K} at a = ${a}`,
-              items: top.map((g, k) => ({
-                label: `${k + 1}. ${formatDescription(g.description, 3)}`,
-                value: `n = ${g.size}, rate ${formatNumber(g.positives / g.size)}, q = ${formatNumber(g.quality)}`,
-              })),
-            },
-            {
-              title: 'planted and probe',
-              items: [
-                {
-                  label: 'age ≥ 50 ∧ smoker = yes (planted)',
-                  value: `n = ${planted.g.size}, rate ${formatNumber(planted.tp / planted.g.size)}, q = ${formatNumber(planted.g.quality)}, rank ${planted.rank}`,
-                },
-                {
-                  label: `probe n = ${Math.round(at[0])}, rate ${formatNumber(at[1])}`,
-                  value: `q at a = 0, ½, 1: ${formatNumber(probeQ(0))}, ${formatNumber(probeQ(0.5))}, ${formatNumber(probeQ(1))}`,
-                },
-              ],
-            },
-          ]}
         />
       </div>
     </FigureFrame>

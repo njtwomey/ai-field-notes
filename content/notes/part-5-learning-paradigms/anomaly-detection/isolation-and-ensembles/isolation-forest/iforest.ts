@@ -66,7 +66,8 @@ export type Forest = {
 
 /**
  * An isolation forest fitted by omai-engine: `nTrees` trees, each on its own subsample of `psi` rows and stopped at
- * depth ⌈log₂ ψ⌉, with axis-parallel cuts or, when `extended`, cuts on random hyperplanes (Hariri et al.).
+ * depth ⌈log₂ ψ⌉, with axis-parallel cuts or, when `extended`, cuts on random hyperplanes (Hariri et al.). A hyperplane
+ * that misses every row is kept, as in Hariri's reference code: its empty side is a leaf of size 0.
  */
 export function fitForest(x: Pt[], o: { nTrees: number; psi: number; seed: number; extended: boolean }): Forest {
   const model = isolationForest({ nEstimators: o.nTrees, maxSamples: o.psi, extended: o.extended })

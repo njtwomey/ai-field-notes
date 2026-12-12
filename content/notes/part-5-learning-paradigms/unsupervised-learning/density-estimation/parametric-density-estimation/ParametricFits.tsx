@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram as bars, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { gamma } from 'omai-engine/dists'
 import { keyFromPath } from 'omai-engine/random'
 import { histogram, type FitFamily } from 'omai-engine/stats'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/charts'
 import { fitFamilies, heldOutScore } from '../_shared/parametric'
 
 const TRUTH = gamma(2, 1)

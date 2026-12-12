@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -9,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { categorical, Generator, keyFromPath } from 'omai-engine/random'
@@ -77,14 +78,6 @@ const SIZE_OPTIONS: { value: Size; label: string }[] = SIZES.map((v) => ({
 const snapClip = (v: number) => Math.min(M_MAX, Math.max(1, Math.round(v / 0.5) * 0.5))
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
-
-/** An axis range that only grows. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 type Key = 'ips' | 'cips' | 'snips' | 'dm' | 'dr'
 const ESTIMATORS: { key: Key; label: string }[] = [

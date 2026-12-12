@@ -9,12 +9,14 @@ import {
   ResponsiveChart,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
+import { fitRange } from 'omai-render/figure'
 import { fastIca, pca } from 'omai-engine/decomposition'
 import { keyFromPath } from 'omai-engine/random'
 import { pearson, zscore } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/charts'
+import { slotColour } from '../../_shared/charts'
 import { cocktailParty } from '../_shared/synthetic'
 
 const column = (v: ArrayLike<number>, n: number, d: number, c: number) =>

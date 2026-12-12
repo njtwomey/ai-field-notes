@@ -47,7 +47,6 @@ import {
   usePlayback,
   useTokens,
   type PlaybackController,
-  type ReadoutItem,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { formatValue } from '@lab/views/format'
@@ -55,20 +54,6 @@ import { centroid, clipLine, closedPath, lattice, polygonOf, type Pt, type Segme
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Shared pieces.
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups(props: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-3">
-      {props.groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 /** A walk-through player over n positions, opening at 0 and sent back to 0 whenever `reset` changes. */
 function useWalk(n: number, reset: unknown): PlaybackController {
@@ -320,23 +305,20 @@ export function SimplexSpecimen() {
         overlay={<DirectionHandle theta={theta} centre={centre} onDegrees={(d) => set({ degrees: d })} />}
       />
       {state && (
-        <ReadoutGroups
-          groups={[
+        <Readouts
+          className="mt-3"
+          items={[
+            { label: 'phase', value: String(state.phase), group: 'pivot' },
+            { label: 'event', value: event, group: 'pivot' },
+            { label: 'entered', value: pivot ? (labels[pivot.entering] ?? '—') : '—', group: 'pivot' },
+            { label: 'left', value: pivot ? (labels[pivot.leaving] ?? '—') : '—', group: 'pivot' },
             {
-              title: 'pivot',
-              items: [
-                { label: 'phase', value: String(state.phase) },
-                { label: 'event', value: event },
-                { label: 'entered', value: pivot ? (labels[pivot.entering] ?? '—') : '—' },
-                { label: 'left', value: pivot ? (labels[pivot.leaving] ?? '—') : '—' },
-                {
-                  label: state.phase === 1 ? 'objective (phase 1)' : 'u·x',
-                  value: formatValue(state.phase === 1 ? objective : -objective),
-                },
-                { label: 'pivots', value: String(state.iterations) },
-                { label: 'status', value: state.finished ? state.solution.status : 'running' },
-              ],
+              label: state.phase === 1 ? 'objective (phase 1)' : 'u·x',
+              value: formatValue(state.phase === 1 ? objective : -objective),
+              group: 'pivot',
             },
+            { label: 'pivots', value: String(state.iterations), group: 'pivot' },
+            { label: 'status', value: state.finished ? state.solution.status : 'running', group: 'pivot' },
           ]}
         />
       )}
@@ -429,25 +411,16 @@ export function InteriorPointSpecimen() {
         overlay={<DirectionHandle theta={theta} centre={centre} onDegrees={(d) => set({ degrees: d })} />}
       />
       {state && (
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'barrier',
-              items: [
-                { label: 'complementarity ρμ', value: formatValue(state.rhoMu) },
-                { label: 'τ', value: formatValue(state.tau) },
-                { label: 'κ', value: formatValue(state.kappa) },
-              ],
-            },
-            {
-              title: 'convergence',
-              items: [
-                { label: 'primal residual', value: formatValue(state.rhoP) },
-                { label: 'dual residual', value: formatValue(state.rhoD) },
-                { label: 'relative gap', value: formatValue(state.rhoA) },
-                { label: 'u·x', value: formatValue(-(state.path.at(-1)?.objective ?? NaN)) },
-              ],
-            },
+        <Readouts
+          className="mt-3"
+          items={[
+            { label: 'complementarity ρμ', value: formatValue(state.rhoMu), group: 'barrier' },
+            { label: 'τ', value: formatValue(state.tau), group: 'barrier' },
+            { label: 'κ', value: formatValue(state.kappa), group: 'barrier' },
+            { label: 'primal residual', value: formatValue(state.rhoP), group: 'convergence' },
+            { label: 'dual residual', value: formatValue(state.rhoD), group: 'convergence' },
+            { label: 'relative gap', value: formatValue(state.rhoA), group: 'convergence' },
+            { label: 'u·x', value: formatValue(-(state.path.at(-1)?.objective ?? NaN)), group: 'convergence' },
           ]}
         />
       )}
@@ -667,24 +640,19 @@ export function BranchAndBoundSpecimen() {
         <ResponsiveChart square build={build} />
       </div>
       {state && (
-        <ReadoutGroups
-          groups={[
+        <Readouts
+          className="mt-3"
+          items={[
+            { label: 'node', value: node ? `${node.id} (${branchLabel(node)})` : '—', group: 'node' },
+            { label: 'outcome', value: node?.outcome ?? '—', group: 'node' },
+            { label: 'node bound', value: node ? formatValue(-node.value) : '—', group: 'node' },
             {
-              title: 'node',
-              items: [
-                { label: 'node', value: node ? `${node.id} (${branchLabel(node)})` : '—' },
-                { label: 'outcome', value: node?.outcome ?? '—' },
-                { label: 'node bound', value: node ? formatValue(-node.value) : '—' },
-              ],
+              label: 'incumbent',
+              value: state.incumbent ? formatValue(-state.incumbent.value) : 'none',
+              group: 'search',
             },
-            {
-              title: 'search',
-              items: [
-                { label: 'incumbent', value: state.incumbent ? formatValue(-state.incumbent.value) : 'none' },
-                { label: 'best bound', value: Number.isFinite(best) ? formatValue(-best) : '—' },
-                { label: 'open nodes', value: String(state.open.length) },
-              ],
-            },
+            { label: 'best bound', value: Number.isFinite(best) ? formatValue(-best) : '—', group: 'search' },
+            { label: 'open nodes', value: String(state.open.length), group: 'search' },
           ]}
         />
       )}
@@ -909,6 +877,13 @@ export function KnapsackSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'values', value: VALUES.join(', '), group: 'items' },
+        { label: 'weights', value: WEIGHTS.join(', '), group: 'items' },
+        { label: 'best value', value: filled ? String(result.value) : '…', group: 'answer' },
+        { label: 'chosen', value: filled ? result.items.map((i) => `item ${i + 1}`).join(', ') : '…', group: 'answer' },
+        { label: 'weight used', value: filled ? String(result.weight) : '…', group: 'answer' },
+      ]}
       width="fill"
       height="auto"
       title="0/1 knapsack table"
@@ -937,25 +912,6 @@ export function KnapsackSpecimen() {
         valueLabel="best value"
         range={[0, Math.max(1, result.value)]}
         overlay={overlay}
-      />
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'items',
-            items: [
-              { label: 'values', value: VALUES.join(', ') },
-              { label: 'weights', value: WEIGHTS.join(', ') },
-            ],
-          },
-          {
-            title: 'answer',
-            items: [
-              { label: 'best value', value: filled ? String(result.value) : '…' },
-              { label: 'chosen', value: filled ? result.items.map((i) => `item ${i + 1}`).join(', ') : '…' },
-              { label: 'weight used', value: filled ? String(result.weight) : '…' },
-            ],
-          },
-        ]}
       />
     </FigureFrame>
   )
@@ -1118,6 +1074,11 @@ export function HungarianSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'rows added', value: String(state?.row ?? 0), group: 'step' },
+        { label: 'dual objective Σu + Σv', value: formatValue(dual), group: 'step' },
+        { label: 'cost of the assignment', value: String(total), group: 'step' },
+      ]}
       width="fill"
       height="auto"
       title="Hungarian algorithm"
@@ -1134,18 +1095,6 @@ export function HungarianSpecimen() {
       caption="The Hungarian algorithm in its shortest-augmenting-path form on a 5 × 5 cost matrix of integers 1 to 9: the cells are the reduced costs c − u − v, ringed cells the current assignment. Every assigned pair sits on a zero reduced cost, and the dual objective Σu + Σv is a lower bound that meets the assignment's cost when the last row is added."
     >
       <TableChart table={reduced} labels={['column', 'row']} valueLabel="reduced cost" overlay={overlay} />
-      <ReadoutGroups
-        groups={[
-          {
-            title: 'step',
-            items: [
-              { label: 'rows added', value: String(state?.row ?? 0) },
-              { label: 'dual objective Σu + Σv', value: formatValue(dual) },
-              { label: 'cost of the assignment', value: String(total) },
-            ],
-          },
-        ]}
-      />
     </FigureFrame>
   )
 }

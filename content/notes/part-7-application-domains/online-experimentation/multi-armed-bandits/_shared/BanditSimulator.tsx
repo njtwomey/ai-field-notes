@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points, type Curve } from 'omai-render/charts'
+import { cartesian, lines, points, type Curve, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
@@ -14,11 +14,12 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, DEFAULT_TUNING, laiRobbinsConstant, simulate, type AlgorithmId, type Tuning } from './bandits'
 import { seededRand } from './rand'
-import { bars, fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const START_MEANS = [0.6, 0.5, 0.45, 0.35, 0.2]
 const HORIZONS = ['500', '1000', '2000', '5000'] as const
@@ -110,12 +111,7 @@ export function BanditSimulator({
   )
   /* oxlint-enable react/preserve-manual-memoization */
 
-  const regretY = useHeldRange(
-    fitRange(
-      [...results.values()].flatMap((r) => r.regret),
-      { zero: true },
-    ),
-  )
+  const regretY = useHeldRange(zeroRange([...results.values()].flatMap((r) => r.regret)))
   const showBound = values.showBound
   const buildRegret = useCallback(
     (fig: Figure) => {
@@ -152,13 +148,18 @@ export function BanditSimulator({
       return cartesian(
         [
           ...(focused && focusResult
-            ? bars({
-                x: arms,
-                y: focusResult.pulls.map((p) => p / T),
-                width: 0.6,
-                name: `share of pulls, ${focused.label}`,
-                colour: slotColour(t, focused.slot),
-              })
+            ? [
+                columns([
+                  {
+                    x: arms,
+                    height: focusResult.pulls.map((p) => p / T),
+                    width: 0.6,
+                    name: `share of pulls, ${focused.label}`,
+                    colour: slotColour(t, focused.slot),
+                    opacity: 0.75,
+                  },
+                ]),
+              ]
             : []),
           points([{ name: 'true mean (drag)', x: arms, y: armMeans, colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],

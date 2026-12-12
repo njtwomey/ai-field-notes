@@ -2,14 +2,8 @@
  * Small figure helpers shared by the curiosities figures: a walk-through playback that keeps its place in the run
  * when the run's length changes, and readouts in titled groups.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import {
-  type PlaybackController,
-  type PlaybackOptions,
-  Readouts,
-  type ReadoutItem,
-  usePlayback,
-} from 'omai-render/react'
+import { useEffect, useRef } from 'react'
+import { type PlaybackController, type PlaybackOptions, usePlayback } from 'omai-render/react'
 
 /**
  * Playback over `count` frames at 60 frames per second that keeps its place as a fraction of the run when `count`
@@ -31,31 +25,4 @@ export function useKeptPlayback(count: number, options: PlaybackOptions = {}): P
     shownAt.current = { frame: playback.frame, count }
   })
   return playback
-}
-
-/**
- * The value as it was when it last stopped changing for `ms` milliseconds, so a heavy computation runs once a drag or
- * a typed field comes to rest. Pass a memoised object so an unchanged value keeps its identity.
- */
-export function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** Readouts in titled groups, drawn under a figure's charts. */
-export function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-col gap-2">
-      {groups.map((g, i) => (
-        <div key={i}>
-          <div className="mb-1 text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
 }

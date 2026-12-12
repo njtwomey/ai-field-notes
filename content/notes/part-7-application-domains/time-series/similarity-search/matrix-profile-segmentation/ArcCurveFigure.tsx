@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { arcCounts, idealArcCurve } from 'omai-engine/timeseries'
 import { correctedArcCurve, selfJoin } from '../_shared/matrix-profile'
@@ -9,14 +17,6 @@ import { regimeChange } from '../_shared/synthetic'
 
 const N = 600
 const TIMES = Array.from({ length: N }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
 
@@ -65,10 +65,22 @@ export function ArcCurveFigure() {
         [
           lines([
             { name: 'arc count AC', x: r.idx, y: r.arcs, colour: tk.tab0, width: 2 },
-            { name: 'idealised arc curve 2i(n − i)/n', x: r.idx, y: r.ideal, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            {
+              name: 'idealised arc curve 2i(n − i)/n',
+              x: r.idx,
+              y: r.ideal,
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
           ]),
         ],
-        { figure: fig, x: { label: 'position i', limits: [0, N - 1] }, y: { label: 'arcs over i', limits: [0, arcRange[1]] } },
+        {
+          figure: fig,
+          x: { label: 'position i', limits: [0, N - 1] },
+          y: { label: 'arcs over i', limits: [0, arcRange[1]] },
+        },
       ),
     [r, tk, arcRange],
   )
@@ -94,7 +106,15 @@ export function ArcCurveFigure() {
       controls={
         <>
           <NumberField label="change point" value={change} onChange={setChange} min={120} max={480} step={1} integer />
-          <NumberField label="subsequence length m" value={m} onChange={(v) => set({ m: v })} min={16} max={80} step={4} integer />
+          <NumberField
+            label="subsequence length m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={16}
+            max={80}
+            step={4}
+            integer
+          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
@@ -109,7 +129,9 @@ export function ArcCurveFigure() {
           aspect={720 / 180}
           narrowAspect={2.2}
           build={buildSeries}
-          overlay={<DraggableLine axis="x" value={change} onChange={setChange} min={120} max={480} step={1} label="change" />}
+          overlay={
+            <DraggableLine axis="x" value={change} onChange={setChange} min={120} max={480} step={1} label="change" />
+          }
         />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildArcs} />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildCac} />

@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rmse, smooth, type Seasonality } from '../_shared/smoothing'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -22,14 +30,6 @@ const SEASONALITIES: { value: Seasonality; label: string }[] = [
   { value: 'multiplicative', label: 'multiplicative' },
   { value: 'none', label: 'none (Holt)' },
 ]
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Holt–Winters on monthly data whose seasonal swing grows with the level; fit on six years, forecast two. */
 export function HoltWintersExplorer() {
@@ -63,7 +63,9 @@ export function HoltWintersExplorer() {
   }, [data, alpha, beta, gamma, phi, seasonality])
 
   const yRange = useHeldRange(
-    niceRange(padRange(extentOf([...data.train, ...data.test, ...r.fit.fitted.slice(M), ...r.fit.forecast]) ?? [0, 1], 0.04)),
+    niceRange(
+      padRange(extentOf([...data.train, ...data.test, ...r.fit.fitted.slice(M), ...r.fit.forecast]) ?? [0, 1], 0.04),
+    ),
   )
   const build = useCallback(
     (fig: Figure) =>
@@ -95,7 +97,12 @@ export function HoltWintersExplorer() {
       caption="Six years of monthly data with a linear trend and a seasonal swing proportional to the level (grey), and two held-out years (large points). The blue line is the one-step-ahead forecast over the training years, shown after the first year, which only initialises the states. The orange line forecasts the held-out years from the end of the training data. α, β* and γ set how fast the level, slope and seasonal states adapt; φ < 1 damps the trend. Additive seasonality underestimates the swing at the end of the series, where the level is highest; multiplicative seasonality scales it."
       controls={
         <>
-          <Choice label="seasonality" value={seasonality} options={SEASONALITIES} onChange={(v) => set({ seasonality: v })} />
+          <Choice
+            label="seasonality"
+            value={seasonality}
+            options={SEASONALITIES}
+            onChange={(v) => set({ seasonality: v })}
+          />
           {field('level α', alpha, (v) => set({ alpha: v }), 0.01, 1)}
           {field('slope β*', beta, (v) => set({ beta: v }), 0, 1)}
           {field('season γ', gamma, (v) => set({ gamma: v }), 0, 1)}

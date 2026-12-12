@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, points } from 'omai-render/charts'
+import { cartesian, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brierScoreLoss, logLoss } from 'omai-engine/metrics'
-import { barBins } from '../../../../_shared/axis-helpers'
 
 const L = 5
 const LEVELS = [1, 2, 3, 4, 5]
@@ -49,7 +48,7 @@ export function OrdinalReward() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(LEVELS, { ...barBins(LEVELS, q, 0.4), name: 'prediction', colour: t.tab0, opacity: 1 }),
+          columns([{ x: LEVELS, height: q, width: 0.8, name: 'prediction', colour: t.tab0, opacity: 1 }]),
           points([{ name: 'true rating', x: [y], y: [q[y - 1]], colour: t.fg, size: 10 }]),
         ],
         {
@@ -66,14 +65,11 @@ export function OrdinalReward() {
       const right = LEVELS.map((l) => l + 0.27)
       return cartesian(
         [
-          histogram(left, { ...barBins(left, sweep.log, 0.125), name: 'log loss', colour: t.tab1, opacity: 1 }),
-          histogram(LEVELS, { ...barBins(LEVELS, sweep.brier, 0.125), name: 'Brier', colour: t.tab2, opacity: 1 }),
-          histogram(right, {
-            ...barBins(right, sweep.rps, 0.125),
-            name: 'ranked probability score',
-            colour: t.tab0,
-            opacity: 1,
-          }),
+          columns([{ x: left, height: sweep.log, width: 0.25, name: 'log loss', colour: t.tab1, opacity: 1 }]),
+          columns([{ x: LEVELS, height: sweep.brier, width: 0.25, name: 'Brier', colour: t.tab2, opacity: 1 }]),
+          columns([
+            { x: right, height: sweep.rps, width: 0.25, name: 'ranked probability score', colour: t.tab0, opacity: 1 },
+          ]),
         ],
         {
           figure: fig,

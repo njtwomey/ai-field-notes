@@ -1,8 +1,8 @@
-import { basisPursuitDenoising, iterativeHardThresholding, linprogInteriorPoint } from 'omai-engine/optim'
+import { basisPursuit, basisPursuitDenoising, iterativeHardThresholding } from 'omai-engine/optim'
 import { dct } from 'omai-engine/numerics/fourier'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { eye, toFlat } from 'omai-engine/tensor'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -13,6 +13,7 @@ import {
   Select,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { guideLine } from '../_shared/rows'
@@ -66,16 +67,13 @@ const atomBars = (ys: readonly number[], name: string, colour: string) =>
 const noisy = (sd: number) => CLEAN.map((c, i) => c + sd * NOISE[i])
 const error = (x: ArrayLike<number>) => norm(apply(x).map((r, i) => r - CLEAN[i])) / norm(CLEAN)
 
-/** The linear program of basis pursuit: x = u − v with u, v ≥ 0, minimising 1ᵀ(u + v) subject to D(u − v) = y. */
-const BP_EQ = D.map((row) => [...row, ...row.map((v) => -v)])
-const BP_COST = Array.from({ length: 2 * K }, () => 1)
-
 function code(method: Method, y: number[], lambda: number, s: number) {
   if (method === 'lasso') return toFlat(basisPursuitDenoising(D, y, lambda).coef)
   // A fixed step 1/σ²max(D) = 1/2 (the dictionary is two orthonormal bases), as plain iterative hard thresholding.
   if (method === 'iht') return toFlat(iterativeHardThresholding(D, y, s, { normalized: false, stepSize: 0.5 }).coef)
-  const uv = toFlat(linprogInteriorPoint({ c: BP_COST, aEq: BP_EQ, bEq: y }).x)
-  return Array.from({ length: K }, (_, j) => uv[j] - uv[K + j])
+  // Basis pursuit as the linear program x = u − v, u, v ≥ 0, min 1ᵀ(u + v) subject to D(u − v) = y: an exact vertex
+  // (ADMM stops far from one on this coherent dictionary).
+  return toFlat(basisPursuit(D, y, { method: 'linprog' }).coef)
 }
 
 /** One solve, with the atoms' correlations with the noisy signal and the error measures. */
@@ -102,16 +100,6 @@ function sweep(method: Method, sd: number) {
   const y = noisy(sd)
   if (method === 'iht') return { x: SPARSITIES, y: SPARSITIES.map((s) => error(code('iht', y, 0, s))) }
   return { x: LAMBDAS, y: LAMBDAS.map((lambda) => error(code('lasso', y, lambda, 0))) }
-}
-
-/** The value once it has stopped changing for `ms`: heavy work that read it waits for a slider to settle. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** A noisy signal that is sparse over cosines and spikes, denoised by the lasso, hard thresholding or an exact fit. */

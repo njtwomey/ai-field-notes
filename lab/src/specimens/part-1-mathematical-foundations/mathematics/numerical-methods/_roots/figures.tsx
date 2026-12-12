@@ -16,7 +16,7 @@ import {
 import { polyFromRoots, polyroots } from 'omai-engine/numerics/polynomial'
 import { tensor, toFlat, type Value } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -36,6 +36,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'

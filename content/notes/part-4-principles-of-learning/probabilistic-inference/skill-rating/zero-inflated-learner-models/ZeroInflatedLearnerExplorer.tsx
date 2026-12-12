@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points, polygons, type Curve } from 'omai-render/charts'
+import { cartesian, columns, lines, points, type Curve } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { useHeldRange } from '../../_shared/figure'
 import type { LearnerModelKind, LearnerModelResult } from '../_shared/learnerModels'
 import type { LearnerStudy, LearnerStudyInput } from '../_shared/learner-models.stage'
 
@@ -146,27 +145,17 @@ export function ZeroInflatedLearnerExplorer() {
   )
   const buildBias = useCallback(
     (fig: Figure) => {
-      const bars = ORDER.flatMap((m, j) =>
-        groupsByModel[j].map((g) => {
-          const x = g.group + (j - 1) * 0.27
-          const y = Number.isFinite(g.bias) ? g.bias : 0
-          return {
-            name: MODELS[m].name,
-            colour: slots[MODELS[m].slot],
-            opacity: 0.85 * opacity,
-            edges: false,
-            points: [
-              [x - 0.125, 0],
-              [x + 0.125, 0],
-              [x + 0.125, y],
-              [x - 0.125, y],
-            ] as [number, number][],
-          }
-        }),
-      )
+      const bars = ORDER.map((m, j) => ({
+        x: groupsByModel[j].map((g) => g.group + (j - 1) * 0.27),
+        height: groupsByModel[j].map((g) => (Number.isFinite(g.bias) ? g.bias : 0)),
+        width: 0.25,
+        name: MODELS[m].name,
+        colour: slots[MODELS[m].slot],
+        opacity: 0.85 * opacity,
+      })).filter((s) => s.x.length > 0)
       return cartesian(
         [
-          ...(bars.length ? [polygons(bars)] : []),
+          ...(bars.length ? [columns(bars)] : []),
           lines([
             { name: 'no bias', x: [-0.5, GROUPS.length - 0.5], y: [0, 0], colour: tk.muted, dash: 'dashed' } as Curve,
           ]),

@@ -1,11 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitGpSurrogate } from 'omai-engine/tune'
-import { ReadoutGroups } from '../../../_shared/ReadoutGroups'
-import { useSettled } from '../../../_shared/figureHooks'
 import { FORRESTER_MIN, forresterAt, forresterCurve, forresterLow } from '../../_shared/forrester'
 import { twoFidelityGp } from '../_shared/twoFidelityGp'
 
@@ -123,6 +121,18 @@ export function TwoFidelityPosterior() {
     `x = ${formatNumber(s.argmin)}, f = ${formatNumber(s.trueAtArgmin)}`
   return (
     <FigureFrame
+      readouts={[
+        { label: 'fitted ρ', value: formatNumber(fit.rho), group: 'joint model' },
+        { label: 'error of the mean (RMS)', value: formatNumber(fit.joint.rmse), group: 'joint model' },
+        { label: 'lowest mean at', value: where(fit.joint), group: 'joint model' },
+        {
+          label: 'error of the mean (RMS)',
+          value: formatNumber(fit.single.rmse),
+          group: 'expensive evaluations alone',
+        },
+        { label: 'lowest mean at', value: where(fit.single), group: 'expensive evaluations alone' },
+        { label: 'minimum of f', value: `x = 0.757, f = ${formatNumber(FORRESTER_MIN)}`, group: 'truth' },
+      ]}
       width="fill"
       height="auto"
       title="Cheap evaluations through a learned relation"
@@ -159,29 +169,6 @@ export function TwoFidelityPosterior() {
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'joint model',
-              items: [
-                { label: 'fitted ρ', value: formatNumber(fit.rho) },
-                { label: 'error of the mean (RMS)', value: formatNumber(fit.joint.rmse) },
-                { label: 'lowest mean at', value: where(fit.joint) },
-              ],
-            },
-            {
-              title: 'expensive evaluations alone',
-              items: [
-                { label: 'error of the mean (RMS)', value: formatNumber(fit.single.rmse) },
-                { label: 'lowest mean at', value: where(fit.single) },
-              ],
-            },
-            {
-              title: 'truth',
-              items: [{ label: 'minimum of f', value: `x = 0.757, f = ${formatNumber(FORRESTER_MIN)}` }],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

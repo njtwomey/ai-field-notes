@@ -5,10 +5,8 @@
  * rankings are fused by reciprocal rank fusion, and a question counts as answered at k when a chunk that holds its whole
  * answer is among the k best.
  *
- * BM25, stemming, stop words, tf-idf, latent semantic analysis, reciprocal rank fusion and the hit rate come from
- * omai-engine. `chunkTokens` (fixed-length chunking with overlap) stands in for a missing engine function
- * (OMAI_ENGINE_GAPS.md, working-with-llms-1). The engine's fusion ranks every item of a list, so `fuseRetrieved` fuses
- * one list at a time and adds only the terms of the lists that returned the item. The dense encoder is a stand-in for a trained text encoder: a small table
+ * Chunking with overlap, BM25, stemming, stop words, tf-idf, latent semantic analysis, reciprocal rank fusion and the hit
+ * rate come from omai-engine. The dense encoder is a stand-in for a trained text encoder: a small table
  * maps words to meaning classes (so that "bicycle" and "bike" agree) and every identifier or number to one class (so
  * that E-17 and E-21 look alike, as they do to an encoder that has not seen them). The encoder is fitted once, on whole
  * articles: tf-idf weights of the classes and a latent semantic analysis of the twenty articles; a chunk or a question
@@ -21,6 +19,7 @@ import {
   bm25,
   bm25Scores,
   lsa,
+  chunkSpans,
   porterStem,
   reciprocalRankFusion,
   stopWords,
@@ -271,45 +270,19 @@ export interface Chunk {
 }
 
 /**
- * Fixed-length chunks of a tokenised document with overlap: windows of `size` tokens starting every `size - overlap`
- * tokens, the last window ending at the document's end. Stands in for a missing engine function
- * (OMAI_ENGINE_GAPS.md, working-with-llms-1: `chunkTokens`).
- *
- * @param length - The number of tokens in the document.
- * @param size - Tokens per chunk (at least 1).
- * @param overlap - Tokens shared by neighbouring chunks (0 to size - 1).
- * @returns Half-open token ranges [start, end).
- */
-export function chunkTokens(length: number, size: number, overlap: number): [number, number][] {
-  const s = Math.max(1, Math.round(size))
-  const stride = Math.max(1, s - Math.max(0, Math.min(s - 1, Math.round(overlap))))
-  if (length <= s) return [[0, length]]
-  const out: [number, number][] = []
-  for (let start = 0; ; start += stride) {
-    if (start + s >= length) {
-      out.push([Math.max(0, length - s), length])
-      break
-    }
-    out.push([start, start + s])
-  }
-  return out
-}
-
-/**
- * Reciprocal rank fusion (Cormack, Clarke and Büttcher 2009) of retrievers that return only some items: each item
- * scores the sum, over the lists that returned it (a finite score), of 1 / (k + rank), with ranks from 1. The engine's
- * `reciprocalRankFusion` gives the ranks; an item no list returned scores minus infinity.
+ * Reciprocal rank fusion (Cormack, Clarke and Büttcher 2009) of retrievers that return only some items, by the engine's
+ * `reciprocalRankFusion`: each item scores the sum, over the lists that returned it (a finite score), of 1 / (k + rank),
+ * with ranks from 1 among the returned items. The engine scores an item no list returned 0; here it scores minus
+ * infinity, so that `retrievedOf` leaves it out.
  *
  * @param lists - Each retriever's score of every item, minus infinity for an item it did not return.
  * @param k - The damping constant (60 in the paper).
  * @returns The fused score of every item.
  */
 export function fuseRetrieved(lists: readonly (readonly number[])[], k = 60): number[] {
-  const terms = lists.map((scores) => toFlat(reciprocalRankFusion([scores as number[]], { k })))
-  return (lists[0] ?? []).map((_, item) => {
-    const returned = lists.flatMap((scores, j) => (Number.isFinite(scores[item]) ? [terms[j]?.[item] ?? 0] : []))
-    return returned.length > 0 ? returned.reduce((a, b) => a + b, 0) : Number.NEGATIVE_INFINITY
-  })
+  return Array.from(toFlat(reciprocalRankFusion(lists as number[][], { k })), (s) =>
+    s > 0 ? s : Number.NEGATIVE_INFINITY,
+  )
 }
 
 /** Item indices sorted by decreasing score (ties by index). */
@@ -398,7 +371,7 @@ const ENCODER: DenseEncoder = {
  */
 export function runRetrieval(size: number, overlap: number, fusionK = 60): RetrievalRun {
   const chunks: Chunk[] = ARTICLE_WORDS.flatMap((ws, doc) =>
-    chunkTokens(ws.length, size, overlap).map(([start, end]) => ({ doc, start, end })),
+    chunkSpans(ws.length, { size, overlap }).map(([start, end]) => ({ doc, start, end })),
   )
   const chunkWords = chunks.map((c) => (ARTICLE_WORDS[c.doc] ?? []).slice(c.start, c.end))
   const relevant = QUESTIONS.map((q, i) => {

@@ -1,60 +1,19 @@
 /**
- * Gradient-combination rules of multi-task learning for `gradient-conflict-in-multi-task-learning` (GradientSurgery),
- * composed from engine calls. They stand in for missing engine functions (OMAI_ENGINE_GAPS.md,
- * multi-task-and-meta-learning-1):
- *
- * - `pcGrad`: projecting conflicting gradients (Yu et al., 2020). Each task gradient is projected, in a fixed order
- *   over the other tasks, onto the normal plane of every original gradient it conflicts with; the results are summed.
- * - `mgdaDirection`: the multiple-gradient descent direction (Désidéri, 2012; Sener and Koltun, 2018), the
- *   minimum-norm point of the convex hull of the gradients, from the engine's `quadprog` over the simplex.
- *
- * Task gradients of the two-task quadratic come from engine `grad`.
+ * Gradient-combination rules of multi-task learning on a two-task quadratic, for `gradient-conflict-in-multi-task-learning`
+ * (GradientSurgery). The rules are the engine's: `pcGrad` projects each task gradient off the others it conflicts with
+ * (Yu et al., 2020), and `mgdaDirection` is the minimum-norm point of the convex hull of the gradients (Désidéri, 2012;
+ * Sener and Koltun, 2018). Task gradients come from engine `grad`.
  */
 import { grad } from 'omai-engine/autodiff'
-import { quadprog } from 'omai-engine/optim'
+import { mgdaDirection as engineMgda, pcGrad } from 'omai-engine/optim'
 import { mul, square, sub, sum, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 export type Vec = number[]
 
-const dot = (a: Vec, b: Vec) => a.reduce((s, v, i) => s + v * (b[i] ?? 0), 0)
-
-/** PCGrad: sum of the task gradients, each projected off every other original gradient it conflicts with. */
-export function pcGrad(grads: readonly Vec[]): Vec {
-  const out = new Array<number>(grads[0]?.length ?? 0).fill(0)
-  grads.forEach((gi, i) => {
-    const g = [...gi]
-    grads.forEach((gj, j) => {
-      if (j === i) return
-      const d = dot(g, gj)
-      const n = dot(gj, gj)
-      if (d < 0 && n > 0) for (let c = 0; c < g.length; c++) g[c] = (g[c] ?? 0) - (d / n) * (gj[c] ?? 0)
-    })
-    for (let c = 0; c < g.length; c++) out[c] = (out[c] ?? 0) + (g[c] ?? 0)
-  })
-  return out
-}
-
-/**
- * MGDA: weights λ on the simplex minimising ‖Σ λ_t g_t‖² (engine `quadprog` with P the Gram matrix), and the
- * combined direction d = Σ λ_t g_t. Wherever d ≠ 0, −d decreases every task's loss to first order.
- */
+/** MGDA's weights λ on the simplex and the direction d = Σ λ_t g_t, as plain arrays (engine `mgdaDirection`). */
 export function mgdaDirection(grads: readonly Vec[]): { weights: number[]; direction: Vec } {
-  const T = grads.length
-  const gram = grads.map((a) => grads.map((b) => dot(a, b)))
-  const r = quadprog({
-    P: gram,
-    q: new Array<number>(T).fill(0),
-    A: [new Array<number>(T).fill(1)],
-    b: [1],
-    lb: new Array<number>(T).fill(0),
-    ub: new Array<number>(T).fill(1),
-  })
-  const weights = Array.from(toFlat(r.x)).map((w) => Math.max(0, w))
-  const total = weights.reduce((s, w) => s + w, 0) || 1
-  const lambda = weights.map((w) => w / total)
-  const direction = new Array<number>(grads[0]?.length ?? 0).fill(0)
-  grads.forEach((g, t) => g.forEach((v, c) => (direction[c] = (direction[c] ?? 0) + (lambda[t] ?? 0) * v)))
-  return { weights: lambda, direction }
+  const r = engineMgda(grads)
+  return { weights: Array.from(toFlat(r.weights)), direction: Array.from(toFlat(r.direction as Value)) }
 }
 
 export type Rule = 'sum' | 'pcgrad' | 'mgda'
@@ -85,7 +44,7 @@ export function taskLosses(tasks: TwoTasks, theta: readonly [number, number]): [
 
 /** The update direction of a rule. MGDA's convex combination is doubled so that equal weights give the sum. */
 export function combine(rule: Rule, grads: readonly Vec[]): Vec {
-  if (rule === 'pcgrad') return pcGrad(grads)
+  if (rule === 'pcgrad') return Array.from(toFlat(pcGrad(grads) as Value))
   if (rule === 'mgda') return mgdaDirection(grads).direction.map((v) => grads.length * v)
   return grads.reduce((s, g) => s.map((v, i) => v + (g[i] ?? 0)), new Array<number>(grads[0]?.length ?? 0).fill(0))
 }

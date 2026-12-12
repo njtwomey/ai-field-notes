@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, Player, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { angularMomentumDensity, budget, massDensity, surfaceDensity } from './ring'
 
 // The Player scrubs τ = 12νt/R₀² on a log scale: 20 frames per decade from 10⁻³ to 10³.
@@ -130,6 +130,25 @@ export function SpreadingRing() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'τ = 12νt / R₀²', value: tau.toPrecision(3), group: 'time' },
+        { label: 't in viscous times R₀²/ν', value: (tau / 12).toPrecision(3), group: 'time' },
+        { label: 'in the disc, ∫2πRΣ dR', value: fix(disc), group: 'mass (units m)' },
+        { label: 'in the disc, closed form P(¼, 1/τ)', value: fix(now.discClosedForm), group: 'mass (units m)' },
+        { label: 'onto the centre, ∫Ṁ dt', value: fix(now.accreted), group: 'mass (units m)' },
+        { label: 'total', value: fix(disc + now.accreted, 6), group: 'mass (units m)' },
+        { label: 'share of the mass', value: pct(now.massOutside), group: `beyond r_c = ${split.toFixed(2)} R₀` },
+        {
+          label: 'share of the angular momentum',
+          value: pct(now.angularOutside),
+          group: `beyond r_c = ${split.toFixed(2)} R₀`,
+        },
+        {
+          label: 'total angular momentum (units m√(GMR₀))',
+          value: fix(angular, 6),
+          group: `beyond r_c = ${split.toFixed(2)} R₀`,
+        },
+      ]}
       title="A spreading ring"
       purpose="A ring of gas in a Keplerian disc spreads under constant viscosity: the mass flows onto the centre while the angular momentum moves to ever larger radii in a shrinking share of the mass."
       width="fill"
@@ -162,34 +181,6 @@ export function SpreadingRing() {
               label="τ"
             />
           }
-        />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'time',
-              items: [
-                { label: 'τ = 12νt / R₀²', value: tau.toPrecision(3) },
-                { label: 't in viscous times R₀²/ν', value: (tau / 12).toPrecision(3) },
-              ],
-            },
-            {
-              title: 'mass (units m)',
-              items: [
-                { label: 'in the disc, ∫2πRΣ dR', value: fix(disc) },
-                { label: 'in the disc, closed form P(¼, 1/τ)', value: fix(now.discClosedForm) },
-                { label: 'onto the centre, ∫Ṁ dt', value: fix(now.accreted) },
-                { label: 'total', value: fix(disc + now.accreted, 6) },
-              ],
-            },
-            {
-              title: `beyond r_c = ${split.toFixed(2)} R₀`,
-              items: [
-                { label: 'share of the mass', value: pct(now.massOutside) },
-                { label: 'share of the angular momentum', value: pct(now.angularOutside) },
-                { label: 'total angular momentum (units m√(GMR₀))', value: fix(angular, 6) },
-              ],
-            },
-          ]}
         />
       </div>
     </FigureFrame>

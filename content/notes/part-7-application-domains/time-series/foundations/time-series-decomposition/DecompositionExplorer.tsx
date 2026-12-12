@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, std } from 'omai-engine/tensor'
@@ -29,21 +37,18 @@ const FORMS: { value: Form; label: string }[] = [
   { value: 'multiplicative', label: 'multiplicative' },
 ]
 
-/** An axis range that only grows (aifn `hold: 'union'`), and starts again when `key` changes. */
-function useHeldRange(fit: Range, key = ''): Range {
-  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
-  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
-
 const fitted = (values: readonly number[]): Range =>
   niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [-1, 1], 0.04))
 
 /** Generate additive or multiplicative seasonal data and decompose it either way. */
 export function DecompositionExplorer() {
   const tk = useTokens()
-  const { values: state, set } = useParams({ truth: 'multiplicative' as Form, form: 'additive' as Form, noise: 1, seed: 2 })
+  const { values: state, set } = useParams({
+    truth: 'multiplicative' as Form,
+    form: 'additive' as Form,
+    noise: 1,
+    seed: 2,
+  })
 
   const r = useMemo(() => {
     const g = new Generator(keyFromPath(0, state.seed))
@@ -92,11 +97,14 @@ export function DecompositionExplorer() {
   )
   const buildRemainder = useCallback(
     (fig: Figure) =>
-      cartesian([histogram(INNER, { bins: INNER_BINS, weights: r.rem, name: 'remainder', colour: tk.tab2, opacity: 1 })], {
-        figure: fig,
-        x: { label: 'month t', limits: X_LIMITS },
-        y: { label: 'remainder', limits: remRange },
-      }),
+      cartesian(
+        [histogram(INNER, { bins: INNER_BINS, weights: r.rem, name: 'remainder', colour: tk.tab2, opacity: 1 })],
+        {
+          figure: fig,
+          x: { label: 'month t', limits: X_LIMITS },
+          y: { label: 'remainder', limits: remRange },
+        },
+      ),
     [r, tk, remRange],
   )
   return (
@@ -109,8 +117,23 @@ export function DecompositionExplorer() {
         <>
           <Choice label="data generated as" value={state.truth} options={FORMS} onChange={(v) => set({ truth: v })} />
           <Choice label="decomposition" value={state.form} options={FORMS} onChange={(v) => set({ form: v })} />
-          <NumberField label="noise sd" value={state.noise} onChange={(v) => set({ noise: v })} min={0} max={5} step={0.1} />
-          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
+          <NumberField
+            label="noise sd"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={5}
+            step={0.1}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={[

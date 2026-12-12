@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -10,16 +10,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'group_leakage', label: 'Long Format Row-Splitting vs Patient Group Leakage' },
   { value: 'pivot_sparsity', label: 'Pivot Sparsity & Structural NaN Explosion' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function TidyAndReshapedTablesVisualizer() {
   const tk = useTokens()
@@ -194,7 +184,8 @@ export function TidyAndReshapedTablesVisualizer() {
         { label: 'Observation Scale', value: results.stat2 },
         { label: 'Integrity Dynamic', value: results.stat3 },
         {
-          label: dotted('Structural Directive', visualizerMode === 'group_leakage' ? tk.tab7 : tk.tab0),
+          label: 'Structural Directive',
+          colour: visualizerMode === 'group_leakage' ? tk.tab7 : tk.tab0,
           value: results.warning,
         },
       ]}

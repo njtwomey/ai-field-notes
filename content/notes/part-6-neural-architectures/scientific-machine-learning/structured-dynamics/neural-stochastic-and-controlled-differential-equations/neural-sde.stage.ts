@@ -2,8 +2,8 @@
  * The neural SDE figure's runs, in the site's stage worker. `trainNeuralSde` simulates Ornstein-Uhlenbeck paths
  * dX = θ(μ − X) dt + σ dW exactly (engine `ornsteinUhlenbeck`, `simulateDiffusion`), observes them every Δt, and fits a
  * drift network f and a diffusion network g (softplus output) by Adam on the engine's Euler-Maruyama transition
- * likelihood (`eulerMaruyamaLogLikelihood`), with every observed transition passed as a path of two points, so the
- * networks see all transitions in one batch.
+ * likelihood (`eulerMaruyamaLogLikelihood` with `autonomous: true`: the networks do not read the time, so they run
+ * once on all the observed transitions as one batch).
  * `sampleNeuralSde` rebuilds the two networks and draws paths of the fitted SDE with the engine's `sdeint`.
  */
 import { mlp, Tanh, type Params } from 'omai-engine/nn'
@@ -85,19 +85,15 @@ export function trainNeuralSde(input: SdeTrainInput, progress: (fraction: number
   )
   const flat = Array.from(toFlat(simulated.values))
   const observed = Array.from({ length: paths }, (_, i) => flat.slice(i * times.length, (i + 1) * times.length))
-  // Every transition as a path of two points [X_k, X_{k+1}]: the process is time-homogeneous, so the likelihood is
-  // the same as on the whole paths, and the networks run once on all transitions.
-  const from: number[] = []
-  const pairs: number[][] = []
-  for (const path of observed)
-    for (let k = 0; k + 1 < path.length; k++) {
-      from.push(path[k] ?? 0)
-      pairs.push([path[k] ?? 0, path[k + 1] ?? 0])
-    }
-  const transitions = tensor(pairs)
+  // The start state of every observed transition, for the range of the drift's slope.
+  const from = observed.flatMap((path) => path.slice(0, -1))
+  const paths2d = tensor(observed)
   const m = nets(seed)
   const loss = (p: { drift: Params; diffusion: Params }) =>
-    sub(div(neg(eulerMaruyamaLogLikelihood(fittedSde(m, p), transitions, [0, interval])), pairs.length), HALF_LOG_2PI)
+    sub(
+      div(neg(eulerMaruyamaLogLikelihood(fittedSde(m, p), paths2d, times, { autonomous: true })), from.length),
+      HALF_LOG_2PI,
+    )
   let params = { drift: m.drift.params, diffusion: m.diffusion.params }
   let value = Number.NaN
   for (const { t, state } of iterate(

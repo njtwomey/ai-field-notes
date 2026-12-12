@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, type Figure, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { autocorrelation } from 'omai-engine/sampling'
@@ -10,14 +10,6 @@ import { toFlat } from 'omai-engine/tensor'
 const LAGS = Array.from({ length: 30 }, (_, i) => i + 1)
 const ROLLS = 20000
 const FACES = [1, 2, 3, 4, 5, 6]
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * Auto-correlation of the faces rolled in the occasionally dishonest casino: exact, from the two-state switching model,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -15,6 +15,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { SOLVER_DATASETS as DATASETS, type SolverDatasetName as DatasetName, solverData } from './datasets'
@@ -64,16 +65,6 @@ function boundary([a, b]: Vec, r: number): { x: number[]; y: number[] } {
   if (norm < 1e-9) return { x: [], y: [] }
   const [u, v] = [(-b / norm) * 2 * r, (a / norm) * 2 * r]
   return { x: [-u, u], y: [-v, v] }
-}
-
-/** The value once it has stopped changing for `ms` (a heavy computation runs once a drag stops, not per frame). */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /**

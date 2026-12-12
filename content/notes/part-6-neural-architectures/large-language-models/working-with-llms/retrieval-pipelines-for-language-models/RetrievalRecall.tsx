@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { barBins } from '../../../_shared/axis-helpers'
 import { ARTICLES, QUESTIONS, type QuestionKind, recallAt, runRetrieval } from '../_shared/retrieval-study'
 
 /** Chunk sizes swept, in words. */
@@ -69,12 +68,9 @@ export function RetrievalRecall() {
       cartesian(
         RETRIEVERS.map((r, j) => {
           const xs = KINDS.map((_, g) => g + (j - 1) * 0.27)
-          return histogram(xs, {
-            ...barBins(xs, byKind[j] ?? [], 0.12),
-            name: RETRIEVER_NAMES[r],
-            colour: colours[r],
-            opacity: 1,
-          })
+          return columns([
+            { x: xs, height: byKind[j] ?? [], width: 0.24, name: RETRIEVER_NAMES[r], colour: colours[r], opacity: 1 },
+          ])
         }),
         {
           figure: fig,

@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cartesian, lines } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { type Figure, niceRange } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { beta } from 'omai-engine/dists'
 import { key, uniform } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 const MAX_FLIPS = 1000
 // One fixed draw of uniforms: flip i lands heads when u[i] < p, so changing p re-reads the same coin tosses.

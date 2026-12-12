@@ -1,15 +1,20 @@
 /**
  * Tabular distributional policy evaluation on the ledge walk, for the distributional RL figure: the environment (omai
- * `tabularEnv`), its exact return distributions, and two learners of the return distribution of every state-action
- * pair: quantile TD and categorical TD (the latter with omai's C51 `categoricalProjection`). The two learners stand in
- * for missing engine functions (`quantileTd`, `categoricalTd`, see OMAI_ENGINE_GAPS.md).
+ * `tabularEnv`), its exact return distributions (omai `exactReturnDistribution`), and the two learners of the return
+ * distribution of every state-action pair, omai `quantileTd` and `categoricalTd`, run on the walk's episodes.
  *
  * The ledge walk: from the start S the agent takes the ledge (action 0, 3 steps) or the detour (action 1, 7 steps) to
  * the goal. Every step pays -1 and the step into the goal pays 9 (a goal reward of 10 less the step). Each ledge step
  * slips with probability p, which ends the episode with reward -10. Discount 1.
  */
-import { categoricalProjection, categoricalSupport } from 'omai-engine/agents'
-import { foldIn, type Key, keyFromPath, uniform } from 'omai-engine/random'
+import {
+  categoricalTd,
+  type DistributionalTdState,
+  exactReturnDistribution,
+  quantileTd,
+  type ReturnDistribution,
+} from 'omai-engine/agents'
+import { foldIn, type Key, keyFromPath } from 'omai-engine/random'
 import { type Env, tabularEnv } from 'omai-engine/rl'
 import { scene } from 'omai-engine/scene'
 
@@ -74,25 +79,22 @@ export function ledgeWalk(p: number): Env<number, number, number> {
 
 /** A discrete distribution: values (increasing) and their probabilities. */
 export interface Discrete {
-  readonly values: number[]
-  readonly probabilities: number[]
+  readonly values: readonly number[]
+  readonly probabilities: readonly number[]
 }
 
+/**
+ * The policy whose returns are learned: the ledge or the detour with equal probability at the start, then walk on
+ * (action 0; both actions walk on after the start).
+ */
+const walkPolicy = (state: number): readonly number[] => (state === START ? [0.5, 0.5] : [1, 0])
+
 /** The exact return distribution of each action at the start. */
-export function exactReturns(p: number): Record<'ledge' | 'detour', Discrete> {
-  const values: number[] = []
-  const probabilities: number[] = []
-  // Falling on ledge step k (k = 1 … LEDGE_STEPS) after k - 1 safe steps.
-  for (let k = LEDGE_STEPS; k >= 1; k--) {
-    values.push((k - 1) * STEP_REWARD + FALL_REWARD)
-    probabilities.push((1 - p) ** (k - 1) * p)
-  }
-  values.push(LEDGE_STEPS * STEP_REWARD + GOAL_REWARD)
-  probabilities.push((1 - p) ** LEDGE_STEPS)
-  return {
-    ledge: { values, probabilities },
-    detour: { values: [DETOUR_STEPS * STEP_REWARD + GOAL_REWARD], probabilities: [1] },
-  }
+export function exactReturns(p: number): Record<'ledge' | 'detour', ReturnDistribution> {
+  const z = exactReturnDistribution(ledgeWalk(p), walkPolicy)[START] ?? []
+  const [ledge, detour] = [z[LEDGE], z[DETOUR]]
+  if (ledge === undefined || detour === undefined) throw new Error('exactReturns: the start has two actions')
+  return { ledge, detour }
 }
 
 export const meanOf = (d: Discrete) => d.values.reduce((s, v, i) => s + v * (d.probabilities[i] ?? 0), 0)
@@ -131,69 +133,48 @@ export interface ReturnTrace {
 export const quantileLevels = (n: number) => Array.from({ length: n }, (_, i) => (2 * i + 1) / (2 * n))
 
 /**
- * One quantile TD update of the pair's quantiles towards the sampled targets r + γ θ_j(s', a') (all equal to r at a
- * terminal transition): θ_i += α (τ_i - share of targets below θ_i). This is a stochastic subgradient step on the
- * quantile (pinball) loss of each θ_i, averaged over the N target samples.
- */
-function quantileStep(theta: number[], targets: readonly number[], alpha: number): number[] {
-  const taus = quantileLevels(theta.length)
-  return theta.map((q, i) => {
-    let below = 0
-    for (const y of targets) if (y < q) below += 1
-    return q + alpha * ((taus[i] ?? 0) - below / targets.length)
-  })
-}
-
-/** One categorical TD update: mix the pair's probabilities towards the projection of r + γ Z(s', a') onto the atoms. */
-function categoricalStep(
-  probs: number[],
-  next: readonly number[] | undefined,
-  reward: number,
-  alpha: number,
-): number[] {
-  const nextProbs = next ?? probs.map((_, i) => (i === 0 ? 1 : 0))
-  const [target] = categoricalProjection([nextProbs], [reward], [next === undefined ? 0 : 1], V_MIN, V_MAX)
-  return probs.map((pi, i) => (1 - alpha) * pi + alpha * (target?.[i] ?? 0))
-}
-
-/**
  * Learn the return distributions of the walk's state-action pairs from episodes that pick the ledge or the detour with
  * equal probability at the start and then walk on. Returns the start actions' distributions after every episode.
  */
 export function learnReturns(options: TraceOptions): ReturnTrace {
   const { representation, size, slip, alpha, episodes, seed } = options
   const env = ledgeWalk(slip)
-  const support = representation === 'categorical' ? categoricalSupport(V_MIN, V_MAX, size) : []
-  const initial =
+  const agent =
     representation === 'quantile'
-      ? new Array<number>(size).fill(0)
-      : (categoricalProjection([support.map((_, i) => (i === 0 ? 1 : 0))], [0], [0], V_MIN, V_MAX)[0] ?? [])
-  const table: number[][] = Array.from({ length: N_STATES * N_ACTIONS }, () => initial.slice())
+      ? quantileTd(env, { levels: size, alpha, gamma: 1, policy: walkPolicy })
+      : categoricalTd(env, { atoms: size, vMin: V_MIN, vMax: V_MAX, alpha, gamma: 1, policy: walkPolicy })
+  const runKey: Key = keyFromPath(seed, 0)
+  let learner: DistributionalTdState = agent.init(runKey)
+  const support = representation === 'categorical' ? [...learner.grid] : []
   const snapshot = (a: number) => {
-    const row = table[START * N_ACTIONS + a] ?? []
-    return representation === 'quantile' ? row.slice().sort((x, y) => x - y) : row.slice()
+    const i = START * learner.nActions + a
+    const row = Array.from(learner.theta.subarray(i * size, (i + 1) * size))
+    return representation === 'quantile' ? row.sort((x, y) => x - y) : row
   }
   const every = Math.max(1, Math.round(options.every ?? 1))
   const ledge = [snapshot(LEDGE)]
   const detour = [snapshot(DETOUR)]
   const counts = [0]
-  const runKey: Key = keyFromPath(seed, 0)
   for (let e = 0; e < episodes; e++) {
     const ek = foldIn(runKey, e)
     let state = env.reset(foldIn(ek, 0)).state
     // The walk ends within DETOUR_STEPS steps; the bound guards the loop.
     for (let t = 0; t < DETOUR_STEPS + 1; t++) {
       const k = foldIn(ek, t + 1)
-      const action = state === START ? ((uniform(foldIn(k, 0), []).data[0] ?? 0) < 0.5 ? LEDGE : DETOUR) : LEDGE
+      const action = agent.act(learner, state, k)
       const o = env.step(state, action, foldIn(k, 1))
-      const i = state * N_ACTIONS + action
-      // The policy after the start always takes action 0 (both actions walk on), so Z(s', 0) is the bootstrap.
-      const next = o.terminated ? undefined : table[o.state * N_ACTIONS + LEDGE]
-      const row = table[i] ?? initial
-      table[i] =
-        representation === 'quantile'
-          ? quantileStep(row, next === undefined ? [o.reward] : next.map((q) => o.reward + q), alpha)
-          : categoricalStep(row, next, o.reward, alpha)
+      learner = agent.learn(
+        learner,
+        {
+          observation: state,
+          action,
+          reward: o.reward,
+          nextObservation: o.state,
+          terminated: o.terminated,
+          truncated: false,
+        },
+        foldIn(k, 2),
+      )
       if (o.terminated) break
       state = o.state
     }

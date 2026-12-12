@@ -1,8 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, columns, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
-import { useSettled } from '../../_shared/figureHooks'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { DEGREES, MAX_DEGREE, N_GRID, selectionStudy } from '../_shared/polynomialSelection'
 
 const TRUE_DEGREE = 2
@@ -96,16 +103,16 @@ export function SelectionFrequencies() {
   const buildDegrees = useCallback(
     (fig: Figure) => {
       const bars = (shift: number, weights: readonly number[], name: string, colour: string) =>
-        histogram(
-          DEGREES.map((d) => d + shift),
+        columns([
           {
-            bins: DEGREES.flatMap((d) => [d + shift - BAR, d + shift + BAR]),
-            weights: [...weights],
+            x: DEGREES.map((d) => d + shift),
+            height: weights,
+            width: 2 * BAR,
             name,
             colour,
             opacity: 0.85 * opacity,
           },
-        )
+        ])
       return cartesian([bars(-0.2, at.frequency.aic, 'AIC', t.tab0), bars(0.2, at.frequency.bic, 'BIC', t.tab1)], {
         figure: fig,
         title: `n = ${at.n}`,

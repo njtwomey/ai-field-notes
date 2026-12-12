@@ -1,16 +1,19 @@
 /**
  * The weather tool of the function-calling note. A 15-token vocabulary holds the pieces of a JSON call, the automaton
  * of the tool's argument schema says which pieces may come next, and a scripted model gives next-token probabilities
- * that follow what each request asks for. The engine's `automatonConstraint` masks the tokens the schema forbids, and
- * `generate` decodes the call greedily with and without the mask. `checkArguments` then validates a finished call
- * against the schema, as the host would before running the tool.
+ * that follow what each request asks for. The engine's `jsonSchemaAutomaton` compiles the tool's argument schema over
+ * the vocabulary, `automatonConstraint` masks the tokens the schema forbids, and `generate` decodes the call greedily
+ * with and without the mask. `checkArguments` then validates a finished call with `validateJsonSchema`, as the host
+ * would before running the tool.
  */
 import {
   automatonConstraint,
   generate,
+  jsonSchemaAutomaton,
+  type JsonSchema,
+  validateJsonSchema,
   type DecodeStep,
   type LanguageModel,
-  type TokenAutomaton,
   type TokenBatch,
   type Tokenizer,
 } from 'omai-engine/nn'
@@ -76,39 +79,35 @@ export const CALL_STATES = [
   'complete call: only ⟨end⟩',
 ] as const
 
+/** The tool's argument schema, read from the declaration. */
+const CALL_SCHEMA = (JSON.parse(WEATHER_SCHEMA) as { parameters: JsonSchema }).parameters
+
 /**
- * The automaton of the schema over token ids, with the keys in schema order as strict modes emit them: state 3 takes
- * any string token, state 7 only the two values of the enumeration, and state 9 accepts. Written by hand for this one
- * schema; it stands in for a missing engine compiler from JSON Schema to a token automaton (OMAI_ENGINE_GAPS.md,
- * language-model-agents-1), as `checkArguments` stands in for a schema validator.
+ * The automaton of the schema over the token texts, with the keys in schema order as strict modes emit them (the end
+ * token and the prose token have no JSON text, so the schema never allows them inside a call).
  */
-export const callAutomaton: TokenAutomaton<number> = {
-  start: 0,
-  next: (s, t) => {
-    if (s === 0) return t === OPEN ? 1 : undefined
-    if (s === 1) return t === CITY ? 2 : undefined
-    if (s === 2 || s === 6) return t === COLON ? s + 1 : undefined
-    if (s === 3) return isString(t) ? 4 : undefined
-    if (s === 4) return t === COMMA ? 5 : undefined
-    if (s === 5) return t === UNIT ? 6 : undefined
-    if (s === 7) return t === CELSIUS || t === FAHRENHEIT ? 8 : undefined
-    if (s === 8) return t === CLOSE ? 9 : undefined
-    return undefined
-  },
-  accepting: (s) => s === 9,
-}
+const callAutomaton = jsonSchemaAutomaton(
+  CALL_SCHEMA,
+  CALL_TOKENS.map((text, i) => (i === END || i === PROSE ? '' : text)),
+)
 
 /** The allowed-token constraint of the schema. */
 export const callConstraint = automatonConstraint(callAutomaton, V, END)
 
-/** The automaton's state after some generated tokens (undefined once a token leaves the schema). */
+/**
+ * How far a call has got through the schema: the number of tokens read while every one was allowed, which indexes
+ * `CALL_STATES` because this schema admits one token sequence of each length (undefined once a token leaves it).
+ */
 export function callState(generated: readonly number[]): number | undefined {
-  let s: number | undefined = callAutomaton.start
+  let s: unknown = callAutomaton.start
+  let read = 0
   for (const t of generated) {
-    if (s === undefined || t === END) break
+    if (t === END) break
     s = callAutomaton.next(s, t)
+    if (s === undefined) return undefined
+    read++
   }
-  return s
+  return read
 }
 
 /** A user request: its text, the keys the model means to write in order, and its probabilities for each value. */
@@ -289,16 +288,10 @@ export function checkArguments(ids: readonly number[]): ArgumentCheck {
   } catch {
     return { parses: false, valid: false, errors: ['not JSON: the reply is not a call'] }
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
-    return { parses: true, valid: false, errors: ['arguments must be an object'] }
-  const args = parsed as Record<string, unknown>
-  const errors: string[] = []
-  for (const key of Object.keys(args)) if (key !== 'city' && key !== 'unit') errors.push(`unexpected argument "${key}"`)
-  if (typeof args.city !== 'string') errors.push('missing argument "city"')
-  if (args.unit === undefined) errors.push('missing argument "unit"')
-  else if (args.unit !== 'celsius' && args.unit !== 'fahrenheit')
-    errors.push(`unit "${String(args.unit)}" is not one of "celsius", "fahrenheit"`)
-  return { parses: true, valid: errors.length === 0, errors, arguments: args }
+  const { valid, errors } = validateJsonSchema(parsed, CALL_SCHEMA)
+  return valid
+    ? { parses: true, valid, errors, arguments: parsed as Record<string, unknown> }
+    : { parses: true, valid, errors }
 }
 
 /** One decoded call with its steps, its check, and the tool result and reply that follow it. */

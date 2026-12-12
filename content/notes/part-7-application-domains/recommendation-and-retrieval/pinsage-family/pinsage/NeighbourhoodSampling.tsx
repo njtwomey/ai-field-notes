@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
@@ -69,12 +69,13 @@ export function NeighbourhoodSampling() {
   const buildBars = useCallback(
     (fig: Figure) => {
       const hood = new Set(neighbours)
-      const bins = PIN_IDS.flatMap((p) => [p - 0.4, p + 0.4])
       const bars = (keep: (p: number) => boolean) => PIN_IDS.map((p) => (keep(p) ? counts[p] : 0))
       return cartesian(
         [
-          histogram(PIN_IDS, { bins, weights: bars((p) => hood.has(p)), colour: t.tab0, opacity: 1 }),
-          histogram(PIN_IDS, { bins, weights: bars((p) => !hood.has(p)), colour: t.muted, opacity: 1 }),
+          columns([
+            { x: PIN_IDS, height: bars((p) => hood.has(p)), width: 0.8, colour: t.tab0, opacity: 1 },
+            { x: PIN_IDS, height: bars((p) => !hood.has(p)), width: 0.8, colour: t.muted, opacity: 1 },
+          ]),
         ],
         {
           figure: fig,

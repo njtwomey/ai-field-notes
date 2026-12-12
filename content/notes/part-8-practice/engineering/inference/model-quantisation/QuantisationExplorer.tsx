@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -12,7 +12,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
-import { bars, plotAspect, segmentCurve } from '../../../_shared/figure-helpers'
 import { bestClip as searchClip, clippingError, sampleWeights, type WeightShape } from '../_shared/clipping-study'
 
 const N = 5000
@@ -52,7 +51,7 @@ export function QuantisationExplorer() {
   const levels = useMemo(() => {
     const out: { from: readonly [number, number]; to: readonly [number, number] }[] = []
     for (let q = -res.qmax; q <= res.qmax; q++) out.push({ from: [q * res.s, 0], to: [q * res.s, 0.62] })
-    return segmentCurve(out)
+    return out
   }, [res.qmax, res.s])
 
   const bestClip = () => set({ clip: searchClip(weights, values.bits, CLIP.min, CLIP.max, CLIP.step) })
@@ -64,8 +63,17 @@ export function QuantisationExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          ...bars({ name: 'weights', x: histogram.x, y: histogram.y, width: histogram.width, colour: t.tab0 }),
-          lines([{ name: 'representable values', ...levels, colour: t.muted, width: 1 }]),
+          columns([
+            {
+              name: 'weights',
+              x: histogram.x,
+              height: histogram.y,
+              width: histogram.width,
+              colour: t.tab0,
+              opacity: 0.75,
+            },
+          ]),
+          segments(levels, { name: 'representable values', colour: t.muted, width: 1 }),
         ],
         {
           figure: fig,
@@ -123,7 +131,7 @@ export function QuantisationExplorer() {
       ]}
     >
       <ResponsiveChart
-        aspect={plotAspect(300)}
+        aspect={720 / 300}
         narrowAspect={1.6}
         build={build}
         overlay={

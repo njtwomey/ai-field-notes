@@ -18,9 +18,10 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { spectralWiener, testFunction, type TestFunctionName } from '../_shared/compute'
 import { fmt, noise, range, snrDb } from './common'
 

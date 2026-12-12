@@ -1,5 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, contours, type Curve, heatmap, type Layer, lines, type PointSet, points } from 'omai-render/charts'
+import {
+  cartesian,
+  contours,
+  type Curve,
+  heatmap,
+  type Layer,
+  lines,
+  type PointSet,
+  points,
+  segments,
+} from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -12,8 +22,8 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { nearestIndex, ReadoutGroups, useLastResult } from '../_shared/figure-helpers'
-import { asGrid, boxCentre, boxSegments, boxText, MOONS_X, MOONS_Y, segmentCurve } from '../_shared/rule-boxes'
+import { nearestIndex, useLastResult } from '../_shared/figure-helpers'
+import { asGrid, boxCentre, boxSegments, boxText, MOONS_X, MOONS_Y } from '../_shared/rule-boxes'
 import type { HarvestInput, HarvestResult } from './harvest.stage'
 
 const fmt = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? formatNumber(v, { digits: 3 }) : '—')
@@ -95,17 +105,12 @@ export function ForestRuleList() {
             })
         }
       }
-      const curves: Curve[] = []
+      const boxes: Layer[] = []
       if (list) {
         for (const c of [0, 1]) {
           const segs = list.rules.filter((r) => r.label === c).flatMap((r) => boxSegments(r, MOONS_X, MOONS_Y))
           if (segs.length > 0)
-            curves.push({
-              name: `rules for class ${c}`,
-              ...segmentCurve(segs),
-              colour: c === 1 ? t.tab1 : t.tab0,
-              width: 1.8,
-            })
+            boxes.push(segments(segs, { name: `rules for class ${c}`, colour: c === 1 ? t.tab1 : t.tab0, width: 1.8 }))
         }
         const visible = list.rules.flatMap((r, i) =>
           boxSegments(r, MOONS_X, MOONS_Y).length > 0 ? [{ c: boxCentre(r, MOONS_X, MOONS_Y), i }] : [],
@@ -123,7 +128,7 @@ export function ForestRuleList() {
           })
       }
       if (sets.length > 0) layers.push(points(sets))
-      if (curves.length > 0) layers.push(lines(curves))
+      layers.push(...boxes)
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
@@ -208,6 +213,24 @@ export function ForestRuleList() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'nodes in the forest', value: result ? String(result.nodes) : '—', group: 'forest and harvest' },
+        { label: 'conditions harvested', value: result ? String(result.harvested) : '—', group: 'forest and harvest' },
+        { label: 'distinct after pruning', value: result ? String(result.distinct) : '—', group: 'forest and harvest' },
+        { label: 'accuracy of the forest', value: fmt(result?.forestAccuracy), group: 'forest and harvest' },
+        ...(list
+          ? [
+              ...list.rules.map((r, i) => ({
+                label: `${i + 1}. ${i === 0 ? 'if' : 'else if'} ${boxText(r)}`,
+                value: `class ${r.label}; captures ${Math.round(100 * r.captured)}%, error ${formatNumber(r.error, { digits: 2 })}`,
+              })),
+              { label: `${list.rules.length + 1}. else`, value: `class ${list.defaultLabel}` },
+            ].map((r) => ({
+              ...r,
+              group: `list at threshold ${list.threshold}: fidelity ${fmt(list.fidelity)}, accuracy ${fmt(list.accuracy)}`,
+            }))
+          : []),
+      ]}
       width="fill"
       height="auto"
       title="A short rule list from a random forest"
@@ -280,33 +303,6 @@ export function ForestRuleList() {
             <ResponsiveChart className="min-w-0" aspect={720 / 330} build={buildSize} overlay={overlay} />
           </div>
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'forest and harvest',
-              items: [
-                { label: 'nodes in the forest', value: result ? String(result.nodes) : '—' },
-                { label: 'conditions harvested', value: result ? String(result.harvested) : '—' },
-                { label: 'distinct after pruning', value: result ? String(result.distinct) : '—' },
-                { label: 'accuracy of the forest', value: fmt(result?.forestAccuracy) },
-              ],
-            },
-            {
-              title: list
-                ? `list at threshold ${list.threshold}: fidelity ${fmt(list.fidelity)}, accuracy ${fmt(list.accuracy)}`
-                : 'list',
-              items: list
-                ? [
-                    ...list.rules.map((r, i) => ({
-                      label: `${i + 1}. ${i === 0 ? 'if' : 'else if'} ${boxText(r)}`,
-                      value: `class ${r.label}; captures ${Math.round(100 * r.captured)}%, error ${formatNumber(r.error, { digits: 2 })}`,
-                    })),
-                    { label: `${list.rules.length + 1}. else`, value: `class ${list.defaultLabel}` },
-                  ]
-                : [],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

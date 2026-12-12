@@ -9,11 +9,13 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { BEST_VALUE, bestPolicy, estimate, logData, type Estimates, type RewardModel } from '../_shared/ope'
-import { decadeRange, fitRange, useHeldRange } from '../../_shared/held'
+import { decadeRange } from '../../_shared/held'
 
 const EPS_GRID = [0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.6, 0.8, 1]
 const REPS = 120
@@ -76,7 +78,9 @@ export function OpeVariance() {
   )
 
   const rmseRange = useHeldRange(decadeRange(curves.flatMap((c) => ESTIMATORS.map(({ key }) => c[key]))))
-  const stripRange = useHeldRange(fitRange([BEST_VALUE, ...reps.flatMap((r) => ESTIMATORS.map(({ key }) => r[key]))]))
+  const stripRange = useHeldRange(
+    fitRange([BEST_VALUE, ...reps.flatMap((r) => ESTIMATORS.map(({ key }) => r[key]))], [0, 1], 0.04),
+  )
 
   const buildRmse = useCallback(
     (fig: Figure) =>

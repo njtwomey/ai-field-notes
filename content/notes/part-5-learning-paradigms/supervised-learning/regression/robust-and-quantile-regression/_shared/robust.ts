@@ -1,15 +1,14 @@
 /**
  * Lines fitted by robust and quantile losses, and the simulators the robust-and-quantile-regression figures draw from.
  * General methods come from omai-engine (least squares, Huber regression, quantile regression by linear programming,
- * the median absolute deviation, the `lineData` generator and the log-normal distribution). Two fits the engine does
- * not have yet are composed here from engine calls, each marked as a stand-in: Tukey's biweight regression and least
- * trimmed squares (see OMAI_ENGINE_GAPS.md).
+ * the median absolute deviation, Tukey's biweight M-estimation, the `lineData` generator and the log-normal
+ * distribution); least trimmed squares is omai's `leastTrimmedSquares`, called by the figure.
  */
 
 import { generate } from 'omai-engine/data'
 import { lineData } from 'omai-engine/datasets'
 import { logNormal, normal, studentT } from 'omai-engine/dists'
-import { huber, quantileRegression } from 'omai-engine/linear'
+import { huber, quantileRegression, robustLinearModel } from 'omai-engine/linear'
 import { lstsq } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { medianAbsoluteDeviation } from 'omai-engine/stats'
@@ -74,10 +73,9 @@ export function huberLine(x: readonly number[], y: readonly number[], threshold:
 }
 
 /**
- * Tukey's biweight regression by iteratively reweighted least squares, started from `start` with the scale fixed at
- * the normalised median absolute deviation of the starting residuals (statsmodels' RLM with `TukeyBiweight`).
- * Weights are `(1 - (r / (c s))^2)^2` inside `c s` and 0 beyond. Stands in for a missing engine
- * `robustLinearModel` (omai-engine has the biweight only for a location, `mEstimateLocation`).
+ * Tukey's biweight regression by iteratively reweighted least squares (omai's `robustLinearModel` with the Tukey norm),
+ * started from `start` with the scale fixed at the normalised median absolute deviation of the starting residuals.
+ * Weights are `(1 - (r / (c s))^2)^2` inside `c s` and 0 beyond.
  */
 export function biweightLine(
   x: readonly number[],
@@ -87,97 +85,16 @@ export function biweightLine(
   maxIterations = 100,
 ): RobustFit {
   const scale = Math.max(medianAbsoluteDeviation(residualsOf(start, x, y), { scale: 'normal' }), 1e-9)
-  const cut = threshold * scale
-  const weightsOf = (l: Line): number[] =>
-    residualsOf(l, x, y).map((r) => (Math.abs(r) < cut ? (1 - (r / cut) ** 2) ** 2 : 0))
-  let line = start
-  for (let it = 0; it < maxIterations; it++) {
-    const w = weightsOf(line)
-    if (w.filter((v) => v > 0).length < 2) break
-    const next = lineFit(x, y, w)
-    const change = Math.abs(next.intercept - line.intercept) + Math.abs(next.slope - line.slope)
-    line = next
-    if (change < 1e-10) break
-  }
-  return { line, scale, weights: weightsOf(line) }
-}
-
-/** A least-trimmed-squares fit: the line, the h points it keeps and the sum of their squared residuals. */
-export interface TrimmedFit {
-  readonly line: Line
-  readonly subset: number[]
-  readonly objective: number
-}
-
-/** The indices of the h smallest squared residuals of a line, in increasing order of index. */
-function smallest(l: Line, x: readonly number[], y: readonly number[], h: number): number[] {
-  const r2 = residualsOf(l, x, y).map((r) => r * r)
-  return [...r2.keys()]
-    .sort((a, b) => (r2[a] ?? 0) - (r2[b] ?? 0))
-    .slice(0, h)
-    .sort((a, b) => a - b)
-}
-
-/** The least-trimmed-squares objective: the sum of the h smallest squared residuals. */
-export function trimmedObjective(l: Line, x: readonly number[], y: readonly number[], h: number): number {
-  return residualsOf(l, x, y)
-    .map((r) => r * r)
-    .sort((a, b) => a - b)
-    .slice(0, h)
-    .reduce((s, v) => s + v, 0)
-}
-
-/**
- * One concentration step (C-step) of FAST-LTS: keep the h points with the smallest squared residuals under `line` and
- * refit least squares to them. The trimmed objective never increases (Rousseeuw and Van Driessen 2006).
- */
-export function concentrationStep(l: Line, x: readonly number[], y: readonly number[], h: number): TrimmedFit {
-  const subset = smallest(l, x, y, h)
-  const keep = new Set(subset)
-  const line = lineFit(
-    x,
-    y,
-    x.map((_, i) => (keep.has(i) ? 1 : 0)),
-  )
-  return { line, subset, objective: trimmedObjective(line, x, y, h) }
-}
-
-/**
- * Least trimmed squares for a line by FAST-LTS: `starts` random pairs of points each give a line, concentration steps
- * refine it until its subset stops changing, and the fit with the smallest trimmed objective wins. `h` defaults to
- * `floor((n + p + 1) / 2)` with p = 2, the choice with the highest breakdown point. Stands in for a missing engine
- * `leastTrimmedSquares`.
- */
-export function ltsLine(
-  x: readonly number[],
-  y: readonly number[],
-  options: { readonly h?: number; readonly starts?: number; readonly seed?: number } = {},
-): TrimmedFit {
-  const n = x.length
-  const h = options.h ?? Math.floor((n + 3) / 2)
-  const rng = new Generator(keyFromPath(options.seed ?? 0, 0))
-  const picks = Array.from(rng.integers(0, n, [2 * (options.starts ?? 200)]).data)
-  let best: TrimmedFit | undefined
-  for (let s = 0; s + 1 < picks.length; s += 2) {
-    const i = picks[s] ?? 0
-    const j = picks[s + 1] ?? 0
-    const dx = (x[j] ?? 0) - (x[i] ?? 0)
-    if (i === j || Math.abs(dx) < 1e-12) continue
-    const slope = ((y[j] ?? 0) - (y[i] ?? 0)) / dx
-    let fit: TrimmedFit = {
-      line: { intercept: (y[i] ?? 0) - slope * (x[i] ?? 0), slope },
-      subset: [],
-      objective: Number.POSITIVE_INFINITY,
-    }
-    for (let step = 0; step < 20; step++) {
-      const next = concentrationStep(fit.line, x, y, h)
-      const same = next.subset.length === fit.subset.length && next.subset.every((v, k) => v === fit.subset[k])
-      fit = next
-      if (same) break
-    }
-    if (best === undefined || fit.objective < best.objective) best = fit
-  }
-  return best ?? concentrationStep(lineFit(x, y), x, y, h)
+  const f = robustLinearModel({
+    norm: 'tukey',
+    c: threshold,
+    scale: 'fixed',
+    scaleValue: scale,
+    start: { coef: [start.slope], intercept: start.intercept },
+    maxIter: maxIterations,
+    tol: 1e-12,
+  }).fit({ x: x.map((v) => [v]), y: [...y] })
+  return { line: { intercept: f.params.intercept, slope: f.params.coef[0] ?? 0 }, scale, weights: f.params.weights }
 }
 
 /**

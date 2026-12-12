@@ -1,9 +1,8 @@
 /**
  * Figure helpers for the statistical outlier detection notes, composed from omai-engine: seeded Gaussian samples,
  * classical and robust univariate summaries, covariance ellipses, the masking study of the Mahalanobis note and the
- * peaks-over-threshold tail fit. Three general methods the engine does not have yet stand in here (see
- * OMAI_ENGINE_GAPS.md, statistical-methods-1): `grubbsTest` with `generalisedEsd`, `hbosScorer` (the
- * histogram-based outlier score) and `tailProbabilityScorer` (ECOD and COPOD).
+ * peaks-over-threshold tail fit. `tailProbabilityScorer` (ECOD and COPOD) stands in for an engine detector (see
+ * OMAI_ENGINE_GAPS.md, statistical-methods-1); Grubbs' test, the generalised ESD test and HBOS come from the engine.
  */
 import { covarianceEstimator, minCovDet, squaredMahalanobis } from 'omai-engine/covariance'
 import {
@@ -19,7 +18,6 @@ import { keyFromPath } from 'omai-engine/random'
 import {
   ecdf,
   fitGpd,
-  histogram,
   mean,
   meanExcess,
   median,
@@ -73,89 +71,6 @@ export function summarise(x: readonly number[]): Summary {
 /** Samuelson's bound: no z-score in a sample of n can exceed (n − 1)/√n. */
 export const zCeiling = (n: number) => (n - 1) / Math.sqrt(n)
 
-/** One Grubbs test on a sample. */
-export interface GrubbsResult {
-  /** G, the largest absolute z-score (or the largest signed one for a one-sided test). */
-  readonly g: number
-  /** The index of the observation that attains G. */
-  readonly index: number
-  /** The Student t quantile t_{1 − α/(2n), n − 2} (α/n for one side). */
-  readonly t: number
-  readonly critical: number
-  readonly reject: boolean
-}
-
-/**
- * Grubbs' test for one outlier in a Gaussian sample (Grubbs 1950): G = max |xᵢ − x̄|/s against
- * G_crit = (n − 1)/√n · √(t² / (n − 2 + t²)) with t the 1 − α/(2n) quantile of Student's t on n − 2 degrees of freedom.
- * Stands in for a missing engine test (OMAI_ENGINE_GAPS.md, statistical-methods-1).
- */
-export function grubbsTest(x: readonly number[], alpha = 0.05, side: GrubbsSide = 'two'): GrubbsResult {
-  const { g, index } = grubbsStatistic(x, side)
-  const { t, critical } = grubbsCritical(x.length, alpha, side)
-  return { g, index, t, critical, reject: g > critical }
-}
-
-/** Which tail a Grubbs test looks at. */
-export type GrubbsSide = 'two' | 'max' | 'min'
-
-/** Grubbs' statistic G and the index of the observation that attains it. */
-export function grubbsStatistic(x: readonly number[], side: GrubbsSide = 'two'): { g: number; index: number } {
-  const xbar = mean(x)
-  const s = std(x, { ddof: 1 })
-  let g = -Infinity
-  let index = 0
-  x.forEach((v, i) => {
-    const z = side === 'two' ? Math.abs(v - xbar) / s : side === 'max' ? (v - xbar) / s : (xbar - v) / s
-    if (z > g) {
-      g = z
-      index = i
-    }
-  })
-  return { g, index }
-}
-
-/** The critical value of Grubbs' test for a sample of n at level α, with the Student t quantile it comes from. */
-export function grubbsCritical(n: number, alpha = 0.05, side: GrubbsSide = 'two'): { t: number; critical: number } {
-  const level = side === 'two' ? alpha / (2 * n) : alpha / n
-  const t = item(studentT(n - 2).ppf(1 - level))
-  return { t, critical: ((n - 1) / Math.sqrt(n)) * Math.sqrt((t * t) / (n - 2 + t * t)) }
-}
-
-/** The steps of Rosner's generalised ESD test. */
-export interface EsdResult {
-  /** R_j, the Grubbs statistic of step j. */
-  readonly statistics: number[]
-  /** λ_j, its critical value for the sample size n − j + 1. */
-  readonly criticals: number[]
-  /** The value removed at each step. */
-  readonly removed: number[]
-  /** The largest j with R_j > λ_j (0 when none). */
-  readonly outliers: number
-}
-
-/**
- * Rosner's generalised extreme studentised deviate test for up to `maxOutliers` outliers (Rosner 1983): repeat Grubbs'
- * statistic, removing the most extreme value each time, and declare the largest j with R_j > λ_j. Stands in for a
- * missing engine test (OMAI_ENGINE_GAPS.md, statistical-methods-1).
- */
-export function generalisedEsd(x: readonly number[], maxOutliers: number, alpha = 0.05): EsdResult {
-  let rest = [...x]
-  const statistics: number[] = []
-  const criticals: number[] = []
-  const removed: number[] = []
-  let outliers = 0
-  for (let j = 1; j <= maxOutliers && rest.length >= 3; j++) {
-    const r = grubbsTest(rest, alpha)
-    statistics.push(r.g)
-    criticals.push(r.critical)
-    removed.push(rest[r.index])
-    if (r.reject) outliers = j
-    rest = rest.filter((_, i) => i !== r.index)
-  }
-  return { statistics, criticals, removed, outliers }
-}
-
 // ---------------------------------------------------------------------------------------------------------------- 2-D
 
 /**
@@ -203,36 +118,6 @@ export function classicalAndRobust(x: Matrix): { classical: EllipticFit; mcd: El
 
 /** A fitted per-feature outlier score: higher is more anomalous. */
 export type Scorer = (rows: Matrix) => number[]
-
-/**
- * The histogram-based outlier score (Goldstein and Dengel 2012): one histogram of `bins` equal-width bins per feature
- * over the training range, heights divided by the tallest bin, and HBOS(x) = Σⱼ log(1/hⱼ(xⱼ)). A value in an empty bin
- * or outside the range gets the height of half an observation, 0.5/(largest count). Stands in for a missing engine
- * detector (OMAI_ENGINE_GAPS.md, statistical-methods-1).
- */
-export function hbosScorer(train: Matrix, bins: number): Scorer {
-  const p = train[0]?.length ?? 0
-  const features = Array.from({ length: p }, (_, j) => {
-    const h = histogram(
-      train.map((r) => r[j]),
-      { bins },
-    )
-    const counts = toFlat(h.counts)
-    const edges = toFlat(h.edges)
-    const top = Math.max(...counts)
-    const floor = 0.5 / top
-    const heights = counts.map((c) => Math.max(c / top, floor))
-    const lo = edges[0]
-    const hi = edges[edges.length - 1]
-    const width = (hi - lo) / bins
-    return (v: number) => {
-      if (v < lo || v > hi || width <= 0) return Math.log(1 / floor)
-      const b = Math.min(Math.floor((v - lo) / width), bins - 1)
-      return Math.log(1 / heights[b])
-    }
-  })
-  return (rows) => rows.map((r) => features.reduce((s, f, j) => s + f(r[j]), 0))
-}
 
 /**
  * Tail-probability scores from per-feature empirical distribution functions: ECOD (Li et al. 2022) and COPOD (Li et

@@ -14,11 +14,19 @@ import {
 } from 'omai-engine/information'
 import { item } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import { bars, cartesian, lines, points } from 'omai-render/charts'
 import { type Figure, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 
 /** The binary entropy in bits. */

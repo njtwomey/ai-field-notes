@@ -4,14 +4,12 @@ import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
   Player,
-  Readouts,
   ResponsiveChart,
   Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
-  type ReadoutItem,
 } from 'omai-render/react'
 import { learnFromFailures, type LffConstraint } from '../_shared/failures'
 import { ANCESTOR_TASK, LAST_TASK } from './tasks'
@@ -23,20 +21,6 @@ const TASK_OPTIONS: { value: TaskName; label: string }[] = [
   { value: 'last', label: LAST_TASK.label },
   { value: 'ancestor', label: ANCESTOR_TASK.label },
 ]
-
-/** Readouts in titled groups under the charts: a muted heading over each group's items. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
-      {groups.map((g) => (
-        <div key={g.title}>
-          <div className="mb-1 text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 const SLOT: Record<LffConstraint, number> = { generalisation: 0, specialisation: 1, elimination: 2 }
 const WHY: Record<LffConstraint, string> = {
@@ -163,6 +147,33 @@ export function FailurePruning() {
 
   return (
     <FigureFrame
+      readouts={[
+        {
+          label: 'positives proved',
+          value: `${proved(step.positives)} of ${task.positives.length}`,
+          group: `test ${t + 1}`,
+        },
+        {
+          label: 'negatives proved',
+          value: `${proved(step.negatives)} of ${task.negatives.length}`,
+          group: `test ${t + 1}`,
+        },
+        {
+          label: 'newly pruned',
+          value: `${step.pruned.generalisation} generalisations, ${step.pruned.specialisation} specialisations, ${step.pruned.elimination} eliminated`,
+          group: `test ${t + 1}`,
+        },
+        { label: 'clauses, programs', value: `${n}, ${run.programs.length}`, group: 'space' },
+        { label: 'programs left untested', value: step.remaining, group: 'space' },
+        {
+          label: 'tests to the solution',
+          value:
+            run.solution >= 0
+              ? `${run.steps.length} with these constraints, ${run.enumerateTests} by plain generate and test`
+              : 'no solution in the space',
+          group: 'space',
+        },
+      ]}
       width="fill"
       height="auto"
       title="Pruning the program space with each failure"
@@ -200,35 +211,6 @@ export function FailurePruning() {
         <ResponsiveChart square build={buildSpace} />
         <ResponsiveChart aspect={0.62} narrowAspect={1.4} build={buildRemaining} />
       </div>
-      <ReadoutGroups
-        groups={[
-          {
-            title: `test ${t + 1}`,
-            items: [
-              { label: 'positives proved', value: `${proved(step.positives)} of ${task.positives.length}` },
-              { label: 'negatives proved', value: `${proved(step.negatives)} of ${task.negatives.length}` },
-              {
-                label: 'newly pruned',
-                value: `${step.pruned.generalisation} generalisations, ${step.pruned.specialisation} specialisations, ${step.pruned.elimination} eliminated`,
-              },
-            ],
-          },
-          {
-            title: 'space',
-            items: [
-              { label: 'clauses, programs', value: `${n}, ${run.programs.length}` },
-              { label: 'programs left untested', value: step.remaining },
-              {
-                label: 'tests to the solution',
-                value:
-                  run.solution >= 0
-                    ? `${run.steps.length} with these constraints, ${run.enumerateTests} by plain generate and test`
-                    : 'no solution in the space',
-              },
-            ],
-          },
-        ]}
-      />
     </FigureFrame>
   )
 }

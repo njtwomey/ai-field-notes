@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { eigvals } from 'omai-engine/numerics/linalg'
 import { imag, real, toFlat } from 'omai-engine/tensor'
@@ -20,14 +28,6 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'orth', label: 'orthogonalised' },
   { value: 'raw', label: 'unit error' },
 ]
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 export function VarImpulse() {
   const tk = useTokens()
@@ -71,7 +71,6 @@ export function VarImpulse() {
     return { r1, r2, eigs, radius }
   }, [state.a11, state.a12, state.a21, state.a22, state.rho, state.shock, state.kind])
 
-
   const stable = result.radius < 1
   const eigText =
     result.eigs[0][1] === 0
@@ -96,7 +95,16 @@ export function VarImpulse() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'unit circle', x: CIRCLE.map(Math.cos), y: CIRCLE.map(Math.sin), colour: tk.muted, width: 1, opacity: 0.7 }]),
+          lines([
+            {
+              name: 'unit circle',
+              x: CIRCLE.map(Math.cos),
+              y: CIRCLE.map(Math.sin),
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
           points([
             {
               name: 'eigenvalues of A',

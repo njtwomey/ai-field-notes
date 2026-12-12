@@ -10,13 +10,14 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { sampleBeta } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
 import { beta } from 'omai-engine/dists'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 500
 const START_MEANS = [0.55, 0.45, 0.3]
@@ -107,7 +108,7 @@ export function TsPosterior() {
   const pBest = traj.best[t]
 
   const densities = useMemo(() => means.map((_, i) => betaPdf(1 + s[i], 1 + n[i] - s[i])), [means, n, s])
-  const densityY = useHeldRange(fitRange(densities.flat(), { zero: true }))
+  const densityY = useHeldRange(zeroRange(densities.flat()))
   const buildDensity = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = means.map((_, i) => ({

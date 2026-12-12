@@ -19,8 +19,8 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 
 const GRID_X = Array.from({ length: 201 }, (_, i) => (5 * i) / 200)

@@ -9,9 +9,9 @@ import { contentStage } from '@/workers/stage'
 import { MIXTURE_1D } from '../_shared/exact-flows'
 import { jobReadouts, useLastResult } from '../_shared/figure-hooks'
 import type { DistillationInput, DistillationResult } from '../_shared/few-step.stage'
+import { ddimSample, type LevelDenoiser } from 'omai-engine/stochastic'
+import type { Params } from 'omai-engine/nn'
 import {
-  ddimSample,
-  type Denoiser,
   EDM,
   exactDenoiser,
   karrasGrid,
@@ -41,7 +41,8 @@ const DENSITY = Array.from(
 const BINS = Array.from({ length: 56 }, (_, i) => -3 + (5.5 * i) / 55)
 
 /** Samples of a denoiser run as deterministic DDIM through a grid, from the shared noise. */
-const sampleWith = (denoise: Denoiser, grid: readonly number[]) => Array.from(toFlat(ddimSample(denoise, grid, START)))
+const sampleWith = (denoise: LevelDenoiser, grid: readonly number[]) =>
+  Array.from(toFlat(ddimSample(denoise, grid, START)))
 
 /** The teacher's quality at each number of steps: exact denoiser, DDIM, Karras spacing. */
 const TEACHER = TEACHER_STEPS.map((n) => w1(sampleWith(exactDenoiser, karrasGrid(n)), REFERENCE))
@@ -78,7 +79,7 @@ export function ProgressiveDistillation() {
   // Every student's samples and distance to the data.
   const students = useMemo(() => {
     if (!run) return undefined
-    const template = studentNetwork().params
+    const template = studentNetwork('edm').module.params as Params
     const rounds = run.rounds.map((r) => {
       const params = unpackParams(r.params, template)
       const samples = sampleWith((x, s) => studentDenoiser(params, x, s), r.grid)

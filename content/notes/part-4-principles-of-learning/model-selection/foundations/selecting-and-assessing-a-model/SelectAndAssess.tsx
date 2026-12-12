@@ -1,13 +1,21 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { gridSearchCV, kFold, nestedCrossValidation, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
 import { meanSquaredError } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { fromStorage, item, mean, square, std, sub, toFlat } from 'omai-engine/tensor'
-import { segmentCurve, useSettled } from '../../cross-validation/_shared/figure'
 import {
   freshSineSample,
   psplineEstimator,
@@ -110,7 +118,7 @@ export function SelectAndAssess() {
   const stale = settled !== seed
   const r = useMemo(() => study(settled, fresh), [settled, fresh])
   const view = useMemo(() => {
-    const bars = segmentCurve(LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]], to: [l, r.cv[i] + r.se[i]] })))
+    const bars = LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]] as const, to: [l, r.cv[i] + r.se[i]] as const }))
     return { bars, lambdaCv: LAMBDAS[r.best], lambda1se: LAMBDAS[r.chosen], errFinal: r.truth[r.best] }
   }, [r])
   const opacity = stale ? 0.4 : 1
@@ -118,8 +126,8 @@ export function SelectAndAssess() {
     (fig: Figure) =>
       cartesian(
         [
+          ...(step >= 1 ? [segments(view.bars, { name: '±1 SE', colour: t.tab0, opacity })] : []),
           lines([
-            ...(step >= 1 ? [{ name: '±1 SE', ...view.bars, colour: t.tab0, opacity }] : []),
             { name: 'training error', x: LAMBDAS, y: r.train, colour: t.tab1, opacity },
             { name: `${FOLDS}-fold CV`, x: LAMBDAS, y: r.cv, colour: t.tab0, markers: true, opacity },
             ...(step >= 2

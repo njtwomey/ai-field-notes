@@ -20,8 +20,9 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import { type GnnInput, type GnnKind, type GnnRun, karate, type SageAggregate } from './gnn-study'
 
@@ -44,16 +45,6 @@ const DEFAULTS = {
   steps: 200,
   stepSize: 0.02,
   seed: 1,
-}
-
-/** The value, once it has stopped changing for `ms`: training starts when a control settles. */
-function useSettled<T>(value: T, ms = 300): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
 }
 
 /** Points [x, y] joined in pairs, as one line series with gaps. */
@@ -89,7 +80,7 @@ export function NodeClassificationShowcase() {
     }),
     [v.kind, v.hidden, v.heads, v.aggregate, train, v.steps, v.stepSize, v.seed],
   )
-  const settled = useSettled(input)
+  const settled = useSettled(input, 300)
   const stages = useMemo(
     () => [
       workerStage<unknown, GnnRun>({

@@ -5,7 +5,6 @@ import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { averageRankOrder, greedyPortfolio, leaveOneTaskOut, portfolioLoss } from '../_shared/portfolio'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import { SVM_TABLES } from '../_shared/svmSurface'
 
 /** Seven tasks, each a 21 × 21 table of cross-validated SVM error over (log10 C, log10 γ). */
@@ -150,6 +149,18 @@ export function PortfolioAcrossTasks() {
     <FigureFrame
       width="fill"
       height="auto"
+      readouts={[
+        { label: 'greedy, in-sample', value: formatNumber(result.inSample[last]), group: `at k = ${size}` },
+        { label: 'greedy, task left out', value: formatNumber(result.heldOut[last]), group: `at k = ${size}` },
+        { label: 'average rank, in-sample', value: formatNumber(result.rank[last]), group: `at k = ${size}` },
+        { label: 'each task’s own best', value: formatNumber(ORACLE), group: `at k = ${size}` },
+        ...(task >= 0
+          ? [
+              { label: 'portfolio’s best error', value: formatNumber(result.perTask[task][last]), group: heldOut },
+              { label: 'task’s own best', value: formatNumber(TASK_BEST[task].error), group: heldOut },
+            ]
+          : []),
+      ]}
       title="A portfolio chosen on six tasks, scored on the seventh"
       caption="Seven tuning tables: the cross-validated error of an RBF support vector machine on a 21 × 21 grid of log₁₀ C and log₁₀ γ, on seven small classification tasks, so 441 candidate configurations. Left: the mean error over the tasks, with the greedy portfolio's members numbered in the order they were added. Choose a task to leave out: the map then shows that task's error, the numbers are the portfolio built on the other six, and the green point marks the task's own best setting. Right: the mean over tasks of the best member's error, against the portfolio size. Orange is in-sample (the tasks that chose the portfolio score it); green leaves each task out in turn and scores it with the portfolio built on the other six; blue orders the candidates by average rank instead of greedily. The dashed line is the mean of each task's own best error."
       controls={
@@ -173,30 +184,6 @@ export function PortfolioAcrossTasks() {
           <ResponsiveChart className="min-w-0" square build={buildMap} />
           <ResponsiveChart className="min-w-0" aspect={1} narrowAspect={1.2} build={buildCurves} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `at k = ${size}`,
-              items: [
-                { label: 'greedy, in-sample', value: formatNumber(result.inSample[last]) },
-                { label: 'greedy, task left out', value: formatNumber(result.heldOut[last]) },
-                { label: 'average rank, in-sample', value: formatNumber(result.rank[last]) },
-                { label: 'each task’s own best', value: formatNumber(ORACLE) },
-              ],
-            },
-            ...(task >= 0
-              ? [
-                  {
-                    title: heldOut,
-                    items: [
-                      { label: 'portfolio’s best error', value: formatNumber(result.perTask[task][last]) },
-                      { label: 'task’s own best', value: formatNumber(TASK_BEST[task].error) },
-                    ],
-                  },
-                ]
-              : []),
-          ]}
-        />
       </div>
     </FigureFrame>
   )

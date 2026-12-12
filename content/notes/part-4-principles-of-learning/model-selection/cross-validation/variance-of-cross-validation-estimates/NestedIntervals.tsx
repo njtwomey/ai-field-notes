@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, points, referenceLines, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
-import { fmt, ReadoutGroups, segmentCurve, useLastResult, type Segment } from '../_shared/figure'
+import { fmt, useLastResult } from '../_shared/figure'
 import type { NestedInput, NestedRow } from './nested-intervals.stage'
 import { LEARNERS, TEST } from './problem'
 
@@ -77,22 +77,12 @@ export function NestedIntervals() {
     (which: 'naive' | 'nested', title: string) => (fig: Figure) =>
       cartesian(
         [
-          lines([
-            ...(view[which].hit.length > 0
-              ? [{ name: 'interval covers Err_D', ...segmentCurve(view[which].hit), colour: t.tab0, width: 2, opacity }]
-              : []),
-            ...(view[which].miss.length > 0
-              ? [
-                  {
-                    name: 'interval misses Err_D',
-                    ...segmentCurve(view[which].miss),
-                    colour: t.tab1,
-                    width: 2,
-                    opacity,
-                  },
-                ]
-              : []),
-          ]),
+          ...(view[which].hit.length > 0
+            ? [segments(view[which].hit, { name: 'interval covers Err_D', colour: t.tab0, width: 2, opacity })]
+            : []),
+          ...(view[which].miss.length > 0
+            ? [segments(view[which].miss, { name: 'interval misses Err_D', colour: t.tab1, width: 2, opacity })]
+            : []),
           ...(view.index.length > 0
             ? [
                 points([{ name: 'Err_D', x: view.index, y: view.err, colour: t.fg, size: 4, opacity }]),
@@ -117,6 +107,17 @@ export function NestedIntervals() {
   const status = job.phase === 'running' ? ` (computing, ${Math.round(100 * job.progress)}%)` : ''
   return (
     <FigureFrame
+      readouts={[
+        { label: 'naive', value: fmt(view.naive.conditional), group: `covers Err_D${status}` },
+        { label: 'nested', value: fmt(view.nested.conditional), group: `covers Err_D${status}` },
+        { label: 'nominal', value: String(LEVEL), group: `covers Err_D${status}` },
+        { label: 'naive', value: fmt(view.naive.expected), group: 'covers Err' },
+        { label: 'nested', value: fmt(view.nested.expected), group: 'covers Err' },
+        { label: 'naive', value: fmt(view.naive.width), group: 'mean interval width' },
+        { label: 'nested', value: fmt(view.nested.width), group: 'mean interval width' },
+        { label: 'standard error inflation', value: fmt(view.inflation), group: 'mean interval width' },
+        { label: 'bias correction', value: fmt(view.bias), group: 'mean interval width' },
+      ]}
       width="fill"
       height="auto"
       title="Nested cross-validation intervals cover their target"
@@ -182,34 +183,6 @@ export function NestedIntervals() {
           <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={360 / PANEL} build={buildNaive} />
           <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={360 / PANEL} build={buildNested} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `covers Err_D${status}`,
-              items: [
-                { label: 'naive', value: fmt(view.naive.conditional) },
-                { label: 'nested', value: fmt(view.nested.conditional) },
-                { label: 'nominal', value: String(LEVEL) },
-              ],
-            },
-            {
-              title: 'covers Err',
-              items: [
-                { label: 'naive', value: fmt(view.naive.expected) },
-                { label: 'nested', value: fmt(view.nested.expected) },
-              ],
-            },
-            {
-              title: 'mean interval width',
-              items: [
-                { label: 'naive', value: fmt(view.naive.width) },
-                { label: 'nested', value: fmt(view.nested.width) },
-                { label: 'standard error inflation', value: fmt(view.inflation) },
-                { label: 'bias correction', value: fmt(view.bias) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

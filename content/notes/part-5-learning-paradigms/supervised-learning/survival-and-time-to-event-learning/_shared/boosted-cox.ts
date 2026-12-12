@@ -1,17 +1,15 @@
 /**
  * Gradient boosting of the Cox partial likelihood (Ridgeway 1999; scikit-survival's GradientBoostingSurvivalAnalysis)
  * composed from omai-engine calls: each round takes the gradient of the partial log-likelihood with respect to the
- * current risk scores (the loss of `cox-loss.ts`, differentiated by omai's autodiff), fits omai's
- * `decisionTreeRegressor` to it, and adds the tree times a learning rate to the scores.
- *
- * Stands in for a missing engine option, a Cox loss for `gradientBoostingRegressor` (OMAI_ENGINE_GAPS.md,
- * survival-and-time-to-event-learning-1).
+ * current risk scores, the martingale residuals (omai's `coxScoreDerivatives`, Breslow ties), fits omai's
+ * `decisionTreeRegressor` to them by least squares, and adds the tree times a learning rate to the scores. omai's
+ * `gradientBoostingSurvival` takes a Newton step in each leaf instead of the residuals' mean, which the note's worked
+ * example does not, so the loop stays here.
  */
-import { concordanceIndex, coxData, coxPh } from 'omai-engine/survival'
+import { concordanceIndex, coxData, coxLossPlan, coxPh, coxScoreDerivatives } from 'omai-engine/survival'
 import { toFlat } from 'omai-engine/tensor'
 import { decisionTreeRegressor } from 'omai-engine/trees'
 import { law, simulateCohort } from './cohorts'
-import { coxLossAndGradient, coxLossPlan } from './cox-loss'
 
 /** Hyperparameters of {@link boostCox}. */
 export interface BoostOptions {
@@ -49,13 +47,16 @@ export function boostCox(
   const sets = rowSets.map((rows) => rows.map(() => 0))
   const trainLoss: number[] = []
   const testLoss: number[] = []
+  // The loss per event: minus the partial log-likelihood over the number of events.
+  const lossOf = (scores: number[], plan: typeof planTrain) =>
+    -coxScoreDerivatives(scores, plan).logLikelihood / plan.events
   for (let r = 0; r <= options.rounds; r++) {
-    const { loss, gradient } = coxLossAndGradient(eta, planTrain)
-    trainLoss.push(loss)
-    testLoss.push(coxLossAndGradient(etaTest, planTest).loss)
+    const derivatives = coxScoreDerivatives(eta, planTrain)
+    trainLoss.push(-derivatives.logLikelihood / planTrain.events)
+    testLoss.push(lossOf(etaTest, planTest))
     if (r === options.rounds) break
-    // The negative gradient of the per-event loss, rescaled to martingale residuals (one unit per event).
-    const residual = gradient.map((g) => -g * planTrain.events)
+    // The gradient of the log-likelihood in the scores: the martingale residuals (one unit per event).
+    const residual = Array.from(derivatives.gradient)
     const fitted = tree.fit({ x: train.x, y: residual })
     const step = (rows: number[][]) => toFlat(fitted.predict(rows)).map((v) => options.learningRate * v)
     const a = step(train.x)

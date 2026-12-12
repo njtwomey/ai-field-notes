@@ -44,13 +44,15 @@ export function learningRateSweep(input: SweepInput, progress: (fraction: number
         input.optimiser === 'adam' ? adam({ learningRate: rate }) : sgd({ learningRate: rate, momentum: 0.9 })
       let loss = NaN
       try {
-        fit(net, train, {
+        const run = fit(net, train, {
           objective: (p, batch, scope) => binaryCrossEntropyWithLogits(reshape(scope.apply(p, batch.x), [-1]), batch.y),
           phases: [{ name: 'train', optimizer, steps: input.steps }],
           batchSize: input.batch,
           key: keyFromPath(0, SEED, 'order', k),
         })
-        loss = item(binaryCrossEntropyWithLogits(reshape(net.forward(valid.x), [-1]), valid.y))
+        // fit stops a run whose training loss is not finite as `diverged`, with the weights of the last step loaded.
+        if (run.status !== 'diverged')
+          loss = item(binaryCrossEntropyWithLogits(reshape(net.forward(valid.x), [-1]), valid.y))
       } catch {
         loss = NaN
       }

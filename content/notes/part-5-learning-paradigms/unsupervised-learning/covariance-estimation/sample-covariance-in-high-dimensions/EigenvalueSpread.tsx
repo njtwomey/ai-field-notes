@@ -1,12 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { bbpThreshold, eigenSpectrum, spikedEigenvalueLimit, spikedEigenvectorOverlap } from 'omai-engine/covariance'
 import { marchenkoPastur, marchenkoPasturEdges } from 'omai-engine/dists'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/charts'
 import { sampleCovariance, standardNormalRows } from '../_shared/covariance'
 
 const BINS = 40

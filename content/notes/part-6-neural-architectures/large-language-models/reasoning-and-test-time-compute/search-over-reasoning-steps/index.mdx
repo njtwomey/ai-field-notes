@@ -92,12 +92,12 @@ the easiest problems as the budget grew, which they attributed to the search exp
 <SearchCompute />
 
 The figure simulates 400 problems of five steps each, with a mean step accuracy of 0.7 and a process reward model that
-misses a new error with probability 0.1. Beam search raises accuracy from 0.20 with one sample per step to 0.79 with
+misses a new error with probability 0.1. Beam search raises accuracy from 0.17 with one sample per step to 0.74 with
 eight, then falls to 0.66 by 128 as the wider beam finds more prefixes the <NoteLink to="reward-models">reward
 model</NoteLink> has misjudged. Best-of-N rises more slowly to 0.65 at $N = 32$ and 64. The vote stays near 0.3, because
 on most problems the correct answer is less likely than some wrong one. Coverage reaches 1.00. With a blind spot of 0,
 the same beam search reaches 1.00 by $N = 32$. With easier problems, step accuracy 0.85 and blind spot 0.2, the vote
-reaches 0.85 at $N = 128$ and beats beam search at 0.80.
+reaches 0.85 at $N = 128$ and beats beam search at 0.77.
 
 ## Worked example
 

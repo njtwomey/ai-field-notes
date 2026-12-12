@@ -1,14 +1,15 @@
 /**
- * Count-regression studies for the figures of this category, composed from engine calls: Poisson and negative
- * binomial fits from `omai-engine/linear` (`linearModel`), the families of `omai-engine/dists`, the Cameron-Trivedi
- * auxiliary regression by `olsSummary`, and the bike-sharing counts of `omai-engine/datasets`.
+ * Count-regression studies for the figures of this category, composed from engine calls: Poisson fits from
+ * `omai-engine/linear` (`fitLinear` through `glmFit`), NB2 regression with its dispersion estimated
+ * (`negativeBinomialRegression`), the Cameron-Trivedi test (`overdispersionTest`), the families of
+ * `omai-engine/dists`, and the bike-sharing counts of `omai-engine/datasets`.
  */
 
 import { generate } from 'omai-engine/data'
 import { chi2, families } from 'omai-engine/dists'
 import { bikeSharingDaily, glmCurve } from 'omai-engine/datasets'
-import { olsSummary } from 'omai-engine/linear'
-import { minimizeScalar } from 'omai-engine/optim'
+import type { CoefficientTable } from 'omai-engine/exposition'
+import { negativeBinomialRegression, overdispersionTest } from 'omai-engine/linear'
 import { keyFromPath, poissonEach, split, uniform } from 'omai-engine/random'
 import { item, toFlat } from 'omai-engine/tensor'
 import { glmFit, type GlmFit } from './glm'
@@ -22,14 +23,9 @@ export const chiSquareTail = (s: number, df: number): number => item(chi2(df).sf
 /** A fitted log-link count model. */
 export type CountFit = GlmFit
 
-/**
- * Poisson regression of counts y with exposures t and features x: the engine has no offset, so the model
- * log μ = log t + xβ is fitted as the equivalent rate regression of y/t with sample weights t (same likelihood up to a
- * constant, same information matrix).
- */
+/** Poisson regression of counts y with exposures t and features x: log μ = log t + xβ, with the offset log t. */
 export function poissonWithExposure(x: number[][], y: readonly number[], t: readonly number[]): CountFit {
-  const fit = glmFit({ x, y: y.map((v, i) => v / (t[i] ?? 1)), weights: t }, { family: 'poisson' })
-  return { ...fit, mu: fit.mu.map((m, i) => m * (t[i] ?? 1)) }
+  return glmFit({ x, y, offset: t.map((v) => Math.log(v)) }, { family: 'poisson' })
 }
 
 /** Poisson regression without exposure. */
@@ -144,43 +140,6 @@ export function exposureStudy(input: ExposureInput): ExposureResult {
   }
 }
 
-/** A negative binomial (NB2) fit with its dispersion α. */
-export type NegativeBinomialFit = CountFit & { alpha: number; logLikelihood: number }
-
-/** The NB2 log-likelihood of counts y at means mu. */
-const nbLogLik = (alpha: number, y: readonly number[], mu: readonly number[]) =>
-  item(families.negativeBinomial(alpha).logLikelihood(y as number[], mu as number[]))
-
-/**
- * NB2 regression with α estimated: the engine fits β for a fixed α (`linearModel` with `nbAlpha`), and α maximises
- * the profile log-likelihood by Brent's method on log α. A stand-in for the missing engine estimator
- * `negativeBinomialRegression` (OMAI_ENGINE_GAPS.md).
- */
-export function negativeBinomialRegression(x: number[][], y: readonly number[]): NegativeBinomialFit {
-  const fitAt = (alpha: number) => {
-    const fit = glmFit({ x, y }, { family: 'negative-binomial', nbAlpha: alpha })
-    return { fit, ll: nbLogLik(alpha, y, fit.mu) }
-  }
-  const best = minimizeScalar((la: number) => -fitAt(Math.exp(la)).ll, { bounds: [-9, 3] })
-  const alpha = Math.exp(best.x)
-  const { fit, ll } = fitAt(alpha)
-  return { ...fit, alpha, logLikelihood: ll }
-}
-
-/**
- * Cameron and Trivedi's regression test for overdispersion: under Var(y) = μ + αμ², the auxiliary variable
- * ((y − μ)² − y)/μ has mean αμ, so its least-squares regression on μ without an intercept estimates α, and the t statistic
- * tests α = 0.
- */
-export function cameronTrivediTest(y: readonly number[], mu: readonly number[]) {
-  const z = y.map((v, i) => ((v - (mu[i] ?? 1)) ** 2 - v) / (mu[i] ?? 1))
-  const ols = olsSummary({ x: mu.map((m) => [m]), y: z }, { fitIntercept: false })
-  const table = ols.table
-  const estimate = table.estimates[0] ?? 0
-  const se = table.standardErrors?.[0] ?? Number.NaN
-  return { alpha: estimate, t: estimate / se, p: (table.pValues?.[0] ?? Number.NaN) / 2 }
-}
-
 /** Inputs of {@link overdispersionStudy}. */
 export type OverdispersionInput = { source: 'bikes' | 'simulated'; alpha: number; n: number; seed: number }
 
@@ -247,9 +206,9 @@ export function overdispersionStudy(input: OverdispersionInput): OverdispersionR
   const p = x[0]?.length ?? 1
   const pois = poissonFit(x, y)
   const gof = poissonGoodnessOfFit(y, pois.mu, p + 1)
-  const nb = negativeBinomialRegression(x, y)
-  const llPois = item(families.poisson().logLikelihood(y, pois.mu))
-  const lr = Math.max(0, 2 * (nb.logLikelihood - llPois))
+  const nb = negativeBinomialRegression().fit({ x, y })
+  const nbSe = nb.exposition.find((e): e is CoefficientTable => e.kind === 'coefficientTable')?.standardErrors ?? []
+  const ct = overdispersionTest(y, pois.mu)
   const order = pois.mu.map((m, i) => [m, i] as const).sort((a, b) => a[0] - b[0])
   const bins = 12
   const binMean: number[] = []
@@ -269,19 +228,19 @@ export function overdispersionStudy(input: OverdispersionInput): OverdispersionR
     grid,
     poissonVar: grid,
     quasiVar: grid.map((m) => gof.dispersion * m),
-    nbVar: grid.map((m) => m + nb.alpha * m * m),
+    nbVar: grid.map((m) => m + nb.params.alpha * m * m),
     phi: gof.dispersion,
-    alphaHat: nb.alpha,
-    ct: cameronTrivediTest(y, pois.mu),
-    lr,
-    lrP: 0.5 * chiSquareTail(lr, 1),
+    alphaHat: nb.params.alpha,
+    ct: { alpha: ct.alpha, t: ct.statistic, p: ct.p },
+    lr: nb.params.lrPoisson.statistic,
+    lrP: nb.params.lrPoisson.p,
     effect: {
       name: data.effectName,
       poisson: pois.coef[data.effect] ?? 0,
-      nb: nb.coef[data.effect] ?? 0,
+      nb: nb.params.coef[data.effect] ?? 0,
       sePoisson: pois.se[data.effect] ?? 0,
       seQuasi: (pois.se[data.effect] ?? 0) * Math.sqrt(gof.dispersion),
-      seNb: nb.se[data.effect] ?? 0,
+      seNb: nbSe[data.effect] ?? 0,
     },
     label: data.label,
   }

@@ -3,7 +3,8 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { CHINCHILLA_REFIT, computeOptimal, isoFlop, lawLoss, powerOfTen, tokensForLoss } from '../_shared/scaling-laws'
+import { computeOptimal, scalingLawLoss, tokensForLoss } from 'omai-engine/stats'
+import { CHINCHILLA_REFIT, isoFlop, powerOfTen } from '../_shared/scaling-laws'
 
 const LAW = CHINCHILLA_REFIT
 const LOG_N = Array.from({ length: 161 }, (_, i) => 7 + i / 32)
@@ -29,7 +30,7 @@ export function ComputeOptimal() {
   const best = computeOptimal(LAW, c)
   const n = 10 ** values.logN
   const d = c / (6 * n)
-  const loss = lawLoss(LAW, n, d)
+  const loss = scalingLawLoss(LAW, n, d)
   // The compute the chosen size needs to reach the optimum's loss, as a multiple of the budget.
   const needed = (6 * n * tokensForLoss(LAW, n, best.loss)) / c
 

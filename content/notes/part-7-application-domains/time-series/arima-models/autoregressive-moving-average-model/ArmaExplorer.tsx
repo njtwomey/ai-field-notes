@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { isStationary } from 'omai-engine/timeseries'
 import { minRootModulus, sampleAcf, samplePacf, simulateArma, theoreticalAcf, theoreticalPacf } from '../_shared/arma'
@@ -9,14 +9,6 @@ import { minRootModulus, sampleAcf, samplePacf, simulateArma, theoreticalAcf, th
 const H = 20
 const LAGS = Array.from({ length: H }, (_, i) => i + 1)
 const LAG_BINS = LAGS.flatMap((k) => [k - 0.4, k + 0.4])
-
-/** An axis range that only grows. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** A correlogram: sample bars, theoretical points and the white-noise band. */
 function correlogram(fig: Figure, t: Tokens, label: string, sample: number[], truth: number[] | null, band: number) {

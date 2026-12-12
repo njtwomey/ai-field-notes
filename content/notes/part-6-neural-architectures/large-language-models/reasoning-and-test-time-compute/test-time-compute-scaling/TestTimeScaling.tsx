@@ -3,13 +3,12 @@ import { cartesian, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import {
-  coverage,
-  majorityVoteAccuracy,
-  majorityVoteLimit,
-  verifierCeiling,
-  verifierSelectionAccuracy,
-} from '../_shared/test-time-curves'
+import { passAtKExact } from 'omai-engine/metrics'
+import { majorityVoteAccuracy, majorityVoteLimit, verifierCeiling, verifierSelectionAccuracy } from 'omai-engine/stats'
+import { item } from 'omai-engine/tensor'
+
+/** Coverage (pass@N): the chance that at least one of N samples is correct. */
+const coverage = (p: number, n: number): number => item(passAtKExact(p, n))
 
 const N_MAX = 256
 /** About four sample counts per doubling, from 1 to N_MAX. */
@@ -123,7 +122,10 @@ export function TestTimeScaling() {
         { label: 'with the verifier', value: formatNumber(at.verifier) },
         { label: 'majority vote', value: formatNumber(at.vote) },
         { label: 'verifier ceiling', value: formatNumber(ceiling) },
-        { label: 'vote as N grows', value: Number.isNaN(limit) ? 'a tie' : limit === 1 ? '→ 1' : '→ 0' },
+        {
+          label: 'vote as N grows',
+          value: limit === 1 ? '→ 1' : limit === 0 ? '→ 0' : `→ ${formatNumber(limit)} (a tie)`,
+        },
       ]}
     >
       <ResponsiveChart

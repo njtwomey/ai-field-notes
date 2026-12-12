@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -7,8 +7,6 @@ import {
   FigureFrame,
   inBox,
   NumberField,
-  Readouts,
-  type ReadoutItem,
   ResponsiveChart,
   Select,
   useParams,
@@ -48,20 +46,6 @@ function levels(z: number[][], count: number): number[] {
     if (out.length === 0 || q > out[out.length - 1] + 1e-12) out.push(q)
   }
   return out
-}
-
-/** Readouts in titled groups, drawn under the chart. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 type Target = 0 | 1
@@ -202,6 +186,19 @@ export function CoverageSpace() {
 
   return (
     <FigureFrame
+      readouts={[
+        ...SHOWN.map((k) => ({ label: measureName(k), value: formatNumber(score(k, at[1], at[0])) })).map((r) => ({
+          ...r,
+          group: `rule at n = ${at[0]}, p = ${at[1]}`,
+        })),
+        ...ranked
+          .slice(0, 3)
+          .map((r, k) => ({
+            label: `${k + 1}. ${r.text}`,
+            value: `p = ${r.p}, n = ${r.n}, ${formatNumber(r.q)}`,
+          }))
+          .map((r) => ({ ...r, group: 'best rules under this measure' })),
+      ]}
       width="fill"
       height="auto"
       title="Rule quality measures in coverage space"
@@ -239,21 +236,6 @@ export function CoverageSpace() {
               }}
             />
           }
-        />
-        <ReadoutGroups
-          groups={[
-            {
-              title: `rule at n = ${at[0]}, p = ${at[1]}`,
-              items: SHOWN.map((k) => ({ label: measureName(k), value: formatNumber(score(k, at[1], at[0])) })),
-            },
-            {
-              title: 'best rules under this measure',
-              items: ranked.slice(0, 3).map((r, k) => ({
-                label: `${k + 1}. ${r.text}`,
-                value: `p = ${r.p}, n = ${r.n}, ${formatNumber(r.q)}`,
-              })),
-            },
-          ]}
         />
       </div>
     </FigureFrame>

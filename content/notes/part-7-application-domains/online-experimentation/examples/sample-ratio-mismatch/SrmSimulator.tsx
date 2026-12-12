@@ -1,13 +1,21 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { ndtr } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
 import { sampleBinomial, twoProportionZ } from '../../_shared/ab'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 const SRM_ALPHA = 0.001
 /** 1 − Φ(z) loses all precision below about 1e-16, so smaller p-values are shown as this floor. */
@@ -73,7 +81,7 @@ export function SrmSimulator() {
   }, [assigned, slowShare, slowRate, fastRate, loss, seed])
 
   const xLimits: [number, number] = [0, 100 * LOSS_MAX]
-  const biasY = useHeldRange(fitRange([...curves.bias, 100 * r.ab.ci[0], 100 * r.ab.ci[1], 0]))
+  const biasY = useHeldRange(fitRange([...curves.bias, 100 * r.ab.ci[0], 100 * r.ab.ci[1], 0], [0, 1], 0.04))
   const buildBias = useCallback(
     (fig: Figure) =>
       cartesian(

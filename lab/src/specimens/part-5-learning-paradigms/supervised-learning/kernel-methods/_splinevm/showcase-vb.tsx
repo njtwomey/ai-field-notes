@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { band, cartesian, lines, points, polygons, rug, type Layer } from 'omai-render/charts'
+import { band, cartesian, columns, lines, points, rug, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { tex } from 'omai-render/maths'
 import {
@@ -16,6 +16,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { f3 } from '../_gaussian-processes/incremental'
@@ -75,45 +76,6 @@ const DEFAULTS = {
   sweep: false as boolean,
 }
 
-/** The value once it has stopped changing for `ms` (aifn's compute-on-release). */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** Line segments as one curve broken by NaN, so a set of segments is one legend entry. */
-function segmentCurve(segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) {
-  const x: number[] = []
-  const y: number[] = []
-  for (const s of segs) (x.push(s.from[0], s.to[0], Number.NaN), y.push(s.from[1], s.to[1], Number.NaN))
-  return { x, y }
-}
-
-/** Bars of width w at x from 0 to y, as rectangles sharing one name. */
-const barLayer = (xs: readonly number[], ys: readonly number[], w: number, name: string, colour: string): Layer[] =>
-  xs.length === 0
-    ? []
-    : [
-        polygons(
-          xs.map((x, i) => ({
-            name,
-            colour,
-            opacity: 0.85,
-            edges: false,
-            points: [
-              [x - w / 2, 0],
-              [x + w / 2, 0],
-              [x + w / 2, ys[i]],
-              [x - w / 2, ys[i]],
-            ] as [number, number][],
-          })),
-        ),
-      ]
-
 export function SplineVbShowcase() {
   const t = useTokens()
   const { values: d, set } = useParams(DEFAULTS)
@@ -143,7 +105,7 @@ export function SplineVbShowcase() {
 
   // ── The fit (and the optional sweep over n), once the controls have settled ──
   const runKey = JSON.stringify([specKey, d.n, loss, tau, knots, adaptivity, knotLeash, d.maxIter, d.sweep])
-  const settledKey = useSettled(runKey)
+  const settledKey = useSettled(runKey, 250)
   const stale = settledKey !== runKey
   const computed = useMemo(() => {
     const [sk, n, lossK, tauK, knotsK, nu, leashK, maxIter, sweepOn] = JSON.parse(settledKey) as [
@@ -230,7 +192,7 @@ export function SplineVbShowcase() {
       fit.states[i].knots.forEach((k, j) =>
         segs.push({ from: [fit.lo + fit.states[i - 1].knots[j] * fit.span, i - 1], to: [fit.lo + k * fit.span, i] }),
       )
-    return segmentCurve(segs)
+    return segs
   }, [fit, knotLeash])
   const relevance = useMemo(() => {
     const gam = Math.log10(1 / Math.sqrt(st.gamLevel))
@@ -241,7 +203,7 @@ export function SplineVbShowcase() {
       from: [k.x, gam] as [number, number],
       to: [k.x, k.v] as [number, number],
     })
-    return { gam, up, down, upStems: segmentCurve(up.map(stem)), downStems: segmentCurve(down.map(stem)) }
+    return { gam, up, down, upStems: up.map(stem), downStems: down.map(stem) }
   }, [st, knotX])
   const series = useMemo(
     () => ({
@@ -351,13 +313,13 @@ export function SplineVbShowcase() {
               dash: 'dashed',
               width: 1.5,
             },
-            ...(relevance.downStems.x.length
-              ? [{ name: 'pushed to zero', ...relevance.downStems, colour: t.muted, width: 1.5 }]
-              : []),
-            ...(relevance.upStems.x.length
-              ? [{ name: 'more freedom', ...relevance.upStems, colour: slot(t, 1), width: 2 }]
-              : []),
           ]),
+          ...(relevance.downStems.length
+            ? [segments(relevance.downStems, { name: 'pushed to zero', colour: t.muted, width: 1.5 })]
+            : []),
+          ...(relevance.upStems.length
+            ? [segments(relevance.upStems, { name: 'more freedom', colour: slot(t, 1), width: 2 })]
+            : []),
           ...(relevance.up.length
             ? [
                 points([
@@ -385,7 +347,9 @@ export function SplineVbShowcase() {
     (fig: Figure) =>
       cartesian(
         [
-          ...barLayer(knotX, st.bits, 0.6 / knots, 'bits', slot(t, 1)),
+          ...(knotX.length > 0
+            ? [columns([{ name: 'bits', x: knotX, height: st.bits, width: 0.6 / knots, colour: slot(t, 1) }])]
+            : []),
           lines([
             { name: '½ bit', x: [0, 1], y: [INFORMATIVE, INFORMATIVE], colour: t.fg, dash: 'dashed', width: 1.5 },
           ]),
@@ -441,10 +405,8 @@ export function SplineVbShowcase() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            ...(paths ? [{ name: 'knot paths', ...paths, colour: slot(t, 1), width: 1.5 }] : []),
-            { name: 'now', x: [0, 1], y: [pos, pos], colour: t.fg, dash: 'dashed' as const, width: 1.5 },
-          ]),
+          ...(paths ? [segments(paths, { name: 'knot paths', colour: slot(t, 1), width: 1.5 })] : []),
+          lines([{ name: 'now', x: [0, 1], y: [pos, pos], colour: t.fg, dash: 'dashed' as const, width: 1.5 }]),
         ],
         {
           figure: fig,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -13,7 +13,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { toFlat } from 'omai-engine/tensor'
-import { barBins } from '../../../_shared/axis-helpers'
 import {
   allowedTokens,
   CALL_STATES,
@@ -72,27 +71,25 @@ export function FunctionCallTrace() {
       const layers: Layer[] = []
       if (step) {
         layers.push(
-          histogram(XS, {
-            ...barBins(XS, step.allowedMass, 0.4),
-            name: 'model: allowed token',
-            colour: t.muted,
-            opacity: 1,
-          }),
-          histogram(XS, {
-            ...barBins(XS, step.forbiddenMass, 0.4),
-            name: 'model: token the schema forbids',
-            colour: t.tab7,
-            opacity: 1,
-          }),
+          columns([
+            { x: XS, height: step.allowedMass, width: 0.8, name: 'model: allowed token', colour: t.muted, opacity: 1 },
+          ]),
+          columns([
+            {
+              x: XS,
+              height: step.forbiddenMass,
+              width: 0.8,
+              name: 'model: token the schema forbids',
+              colour: t.tab7,
+              opacity: 1,
+            },
+          ]),
         )
         if (values.masked)
           layers.push(
-            histogram(XS, {
-              ...barBins(XS, step.masked, 0.2),
-              name: 'masked and renormalised',
-              colour: t.tab0,
-              opacity: 1,
-            }),
+            columns([
+              { x: XS, height: step.masked, width: 0.4, name: 'masked and renormalised', colour: t.tab0, opacity: 1 },
+            ]),
           )
         layers.push(referenceLines({ x: [{ value: step.token, label: 'chosen' }] }, { colour: t.fg, dash: 'dashed' }))
       }

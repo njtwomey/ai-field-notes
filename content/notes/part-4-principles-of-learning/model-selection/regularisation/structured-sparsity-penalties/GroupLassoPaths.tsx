@@ -1,13 +1,22 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+  useSettled,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
 import { enetPath, groupLasso } from 'omai-engine/linear'
 import { Generator, keyFromPath, type Key } from 'omai-engine/random'
 import { add, matmul, tensor, zeros } from 'omai-engine/tensor'
-import { fitRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
 
 // Three groups: a three-column factor with signal, a two-column group of noise, and a two-column group with weak signal.
 const GROUPS = [0, 0, 0, 1, 1, 2, 2]

@@ -1,53 +1,14 @@
 /**
  * Multi-output GP regression on one-dimensional inputs for the figure of the multi-output note: the intrinsic
  * coregionalisation model k((x, i), (x', j)) = B_ij k(x, x') built from omai-engine kernels, fitted with
- * `gpRegression` and scored with `logMarginalLikelihood`. Each input row is (x, output index). The coregionalisation
- * kernel stands in for a missing engine kernel (OMAI_ENGINE_GAPS.md, gaussian-processes-1, `coregionalisationKernel`).
+ * `gpRegression` and scored with `logMarginalLikelihood`. Each input row is (x, output index), and the kernel is omai's
+ * `coregionalisationKernel` with a fixed output covariance B.
  */
 
 import { gpRegression, logMarginalLikelihood } from 'omai-engine/gp'
-import { defineKernel, onDimensions, productKernel, rbfKernel, type Kernel } from 'omai-engine/kernels'
+import { coregionalisationKernel, rbfKernel } from 'omai-engine/kernels'
 import { Generator, keyFromPath } from 'omai-engine/random'
-import {
-  cast,
-  linspace,
-  matmul,
-  oneHot,
-  reshape,
-  take,
-  tensor,
-  toFlat,
-  transpose,
-  type Value,
-} from 'omai-engine/tensor'
-
-/**
- * The output covariance as a kernel on the output index: k(i, j) = B_ij, computed as E_x B E_yᵀ with one-hot rows E.
- *
- * @param b - The Q × Q output covariance matrix B (symmetric positive semi-definite), held fixed.
- * @returns A kernel on one column of output indices 0, …, Q − 1.
- */
-export function outputCovarianceKernel(b: readonly (readonly number[])[]): Kernel {
-  const q = b.length
-  const indicator = (x: Value) => oneHot(cast(reshape(take(x, [0], 1), [-1]), 'int32'), q)
-  return defineKernel({
-    name: 'output-covariance',
-    params: { b: tensor(b.map((row) => [...row])) },
-    constraints: { b: 'fixed' },
-    matrix: (p, x, y) => matmul(matmul(indicator(x), p.b), transpose(indicator(y ?? x))),
-  })
-}
-
-/**
- * The intrinsic coregionalisation model: B ⊗ k, a base kernel on column 0 times the output covariance on column 1.
- *
- * @param base - The kernel on the inputs.
- * @param b - The output covariance matrix B.
- * @returns The kernel on rows (x, output index).
- */
-export function coregionalisationKernel(base: Kernel, b: readonly (readonly number[])[]): Kernel {
-  return productKernel(onDimensions(base, [0]), onDimensions(outputCovarianceKernel(b), [1]))
-}
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 /** The two outputs: f₁(x) = sin(x) and f₂(x) = sin(x − 0.5), whose correlation at the same x averages cos 0.5 = 0.88. */
 export const outputTruth = [(x: number) => Math.sin(x), (x: number) => Math.sin(x - 0.5)] as const
@@ -89,10 +50,13 @@ const NOISE = 0.01
 
 /** The ICM kernel of the figure: squared exponential (ℓ = 1, σ_f = 1) times B = [[1, ρ], [ρ, 1]]. */
 const icm = (rho: number) =>
-  coregionalisationKernel(rbfKernel({ lengthScale: 1 }), [
-    [1, rho],
-    [rho, 1],
-  ])
+  coregionalisationKernel(rbfKernel({ lengthScale: 1 }), {
+    outputs: 2,
+    b: [
+      [1, rho],
+      [rho, 1],
+    ],
+  })
 
 /** The posterior of both outputs on {@link MO_GRID}, and the log marginal likelihood. */
 export interface MultiOutputFit {

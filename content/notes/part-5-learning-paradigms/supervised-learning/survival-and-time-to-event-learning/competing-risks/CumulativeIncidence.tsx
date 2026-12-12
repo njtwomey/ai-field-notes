@@ -3,7 +3,8 @@ import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { cumulativeIncidence, naiveIncidence, simulateCompeting, trueIncidence } from '../_shared/competing'
+import { cumulativeIncidence } from 'omai-engine/survival'
+import { naiveIncidence, simulateCompeting, trueIncidence } from '../_shared/competing'
 
 const FOLLOW_UP = 10
 const RATE_1 = 0.1
@@ -42,7 +43,7 @@ export function CumulativeIncidence() {
   const { values, set } = useParams({ rate2: 0.2, censoringRate: 0.03, n: 500, seed: 1 })
   const r = useMemo(() => {
     const sample = simulateCompeting(values.n, RATE_1, values.rate2, values.censoringRate, FOLLOW_UP, values.seed)
-    const aj = cumulativeIncidence(sample, 2)
+    const aj = cumulativeIncidence(sample.time, sample.cause, { causes: 2 })
     const naive = naiveIncidence(sample, 1)
     const counts = [0, 1, 2].map((c) => sample.cause.filter((v) => v === c).length)
     return { aj, naive, counts }

@@ -1,6 +1,6 @@
 /**
  * The study behind the figure of the survival-learning overview: one simulated cohort under a scenario of
- * `cohorts.ts`, a linear Cox model (omai-engine's `coxPh`) and a random survival forest (`forest.ts`) fitted to it,
+ * `cohorts.ts`, a linear Cox model (omai-engine's `coxPh`) and a random survival forest (omai's `randomSurvivalForest`) fitted to it,
  * and both scored on a fresh test cohort beside the true survival curves, with omai-engine's `concordanceIndex`
  * (Harrell's C) and `integratedBrierScore`. It shows which scenarios a linear predictor with proportional hazards
  * fits and which need a flexible model.
@@ -14,7 +14,7 @@ import {
   integratedBrierScore,
 } from 'omai-engine/survival'
 import { type Scenario, simulateCohort, trueSurvival } from './cohorts'
-import { FOREST_GRID, forestHazard, randomSurvivalForest, type SurvivalForest } from './forest'
+import { FOREST_GRID, fitSurvivalForest, forestSurvival, plainForest, type SurvivalForest } from './forest'
 
 /** Input of {@link mapStudy}. */
 export interface MapStudyInput {
@@ -42,9 +42,8 @@ export interface MapStudyResult {
   readonly scores: { readonly cox: ModelScores; readonly forest: ModelScores; readonly truth: ModelScores }
 }
 
-/** Horizons of the integrated Brier score and of the risk summary (0.5 to 10 years); on the forest grid, every second point from index 2. */
+/** Horizons of the integrated Brier score and of the risk summary (0.5 to 10 years). */
 export const MAP_HORIZONS = Array.from({ length: 20 }, (_, k) => 0.5 + 0.5 * k)
-const ON_GRID = MAP_HORIZONS.map((h) => Math.round(h / (FOREST_GRID[1] ?? 0.25)))
 
 /** A risk score from survival curves on the horizons: the summed cumulative hazard (Ishwaran's ensemble mortality). */
 const mortality = (curves: readonly (readonly number[])[]) =>
@@ -63,19 +62,10 @@ export function mapStudy(input: MapStudyInput, progress: (fraction: number) => v
   const { scenario, n, trees, censoringRate, seed } = input
   const train = simulateCohort({ n, scenario, censoringRate, seed })
   const test = simulateCohort({ n, scenario, censoringRate, seed: seed + 1000 })
-  const forest = randomSurvivalForest(
-    train.x,
-    train.time,
-    train.event,
-    FOREST_GRID,
-    { trees, mtry: 2, minLeaf: 15, nsplit: 10, seed },
-    (f) => progress(0.9 * f),
-  )
+  const fitted = fitSurvivalForest(train.x, train.time, train.event, { trees, mtry: 2, minLeaf: 15, seed })
+  progress(0.9)
   const cox = coxPh(coxData(train.time, train.event, train.x))
-  const forestCurves = test.x.map((row) => {
-    const h = forestHazard(forest, row)
-    return ON_GRID.map((k) => Math.exp(-(h[k] ?? 0)))
-  })
+  const forestCurves = forestSurvival(fitted, test.x, MAP_HORIZONS)
   const scores = {
     cox: score(
       test.time,
@@ -91,7 +81,7 @@ export function mapStudy(input: MapStudyInput, progress: (fraction: number) => v
   }
   progress(1)
   return {
-    forest,
+    forest: plainForest(fitted, FOREST_GRID),
     cox: {
       beta: [...cox.beta],
       baseline: cox.baseline.map((b) => ({ ...b, time: [...b.time], cumulativeHazard: [...b.cumulativeHazard] })),

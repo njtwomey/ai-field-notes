@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -12,9 +12,6 @@ const binomialPmf = (ks: number[], n: number, p: number) => toFlat(binomial(n, p
 const binomialUpper = (k: number, n: number, p: number) => item(binomial(n, p).sf(k - 1))
 
 const P0 = 0.01
-
-/** Bars at whole counts: one bin of width 0.8 around each count, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /** An upper axis limit that grows with the data and never shrinks. */
 function useHeldTop(peak: number): number {
@@ -63,22 +60,30 @@ export function CriticalRegion() {
         [
           ...(result.kept.length > 0
             ? [
-                histogram(result.kept, {
-                  bins: barBins(result.kept),
-                  weights: result.keptP,
-                  name: 'H₀ pmf, do not reject',
-                  colour: tokens.muted,
-                }),
+                columns([
+                  {
+                    x: result.kept,
+                    height: result.keptP,
+                    width: 0.8,
+                    name: 'H₀ pmf, do not reject',
+                    colour: tokens.muted,
+                    opacity: 0.75,
+                  },
+                ]),
               ]
             : []),
           ...(result.rejected.length > 0
             ? [
-                histogram(result.rejected, {
-                  bins: barBins(result.rejected),
-                  weights: result.rejectedP,
-                  name: 'H₀ pmf, reject',
-                  colour: tokens.tab0,
-                }),
+                columns([
+                  {
+                    x: result.rejected,
+                    height: result.rejectedP,
+                    width: 0.8,
+                    name: 'H₀ pmf, reject',
+                    colour: tokens.tab0,
+                    opacity: 0.75,
+                  },
+                ]),
               ]
             : []),
           lines([{ name: 'H₁ pmf', x: result.ks, y: result.alt, colour: tokens.tab1, dash: 'dashed' }]),

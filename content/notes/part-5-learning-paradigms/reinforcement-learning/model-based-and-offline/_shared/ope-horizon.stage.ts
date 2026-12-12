@@ -5,21 +5,23 @@
  * evaluation policy picks action 1 with probability `p`. Each repeat logs `n` trajectories of 30 steps and estimates
  * the value of every horizon T = 1 … 30 from their first T steps with trajectory importance sampling, per-decision
  * importance sampling, per-decision weighted importance sampling, the doubly robust estimator and fitted Q evaluation.
- * The sequential estimators are the bandit estimators of omai (`ips`, `snips`, `doublyRobust`) applied one decision
- * at a time: the action history up to a step plays the role of the bandit action. The true values come from omai's
- * policy evaluation of the chain, and the doubly robust model from omai's tabular fitted Q evaluation (or the exact
- * action values), both iterated one step of horizon at a time.
+ * Trajectory importance sampling is omai's bandit `ips` with the whole action history as the action; the others are
+ * omai's sequential estimators (`perDecisionIs`, `weightedPerDecisionIs`, `sequentialDoublyRobust`). The true values
+ * come from omai's policy evaluation of the chain, and the doubly robust model from omai's tabular fitted Q evaluation
+ * (or the exact action values), both iterated one step of horizon at a time.
  */
 import {
-  doublyRobust,
   ips,
   type LoggedBandit,
+  type LoggedTrajectory,
+  perDecisionIs,
   policyEvaluationAlgorithm,
   qFromV,
-  snips,
+  sequentialDoublyRobust,
   tabularFqeAlgorithm,
   tabularMdp,
   type Transition,
+  weightedPerDecisionIs,
 } from 'omai-engine/rl'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { iterate } from 'omai-engine/trace'
@@ -146,54 +148,39 @@ export function opeHorizonStudy(inp: OpeHorizonInput, progress: (fraction: numbe
     const qAt = (k: number, s: number, a: number) =>
       model === 'fitted' ? (fittedQ[k]?.[s]?.[a] ?? 0) : (exactQ[k]?.[s]?.[a] ?? 0)
     const contexts = Array.from({ length: n }, (_, i) => i)
-    // Cumulative products of the target and behaviour probabilities of each trajectory's actions.
+    // Cumulative products of the target probabilities of each trajectory's actions; the behaviour's is 0.5^(t + 1).
     const num = A.map((ai) => {
       let c = 1
       return ai.map((a) => (c *= pe(a)))
     })
     const den = Array.from({ length: HORIZON }, (_, t) => BEHAVIOUR ** (t + 1))
-    const ratio = (i: number, t: number) => (t < 0 ? 1 : (num[i]?.[t] ?? 0) / (den[t] ?? 1))
-    // Per-decision terms: the history of actions up to step t is one bandit action with propensity den[t].
-    const history = (t: number, rewards: readonly number[]): LoggedBandit<number> => ({
-      contexts,
-      actions: contexts.map(() => 0),
-      rewards,
-      propensities: contexts.map(() => den[t] ?? 1),
-    })
-    const pdisTerm: number[] = []
-    const wisTerm: number[] = []
-    for (let t = 0; t < HORIZON; t++) {
-      const data = history(
-        t,
-        contexts.map((i) => R[i]?.[t] ?? 0),
-      )
-      const historyTarget = (i: number) => [num[i]?.[t] ?? 0]
-      pdisTerm.push(ips(data, historyTarget).value)
-      wisTerm.push(snips(data, historyTarget).value)
-    }
+    const logged: LoggedTrajectory<number>[] = contexts.map((i) => ({
+      states: S[i] ?? [],
+      actions: A[i] ?? [],
+      rewards: R[i] ?? [],
+      propensities: (A[i] ?? []).map(() => BEHAVIOUR),
+    }))
+    const policy = () => target
+    // The per-decision estimators' terms by step: the estimate at horizon T is the sum of the first T.
+    const pdisTerm = perDecisionIs(logged, policy).perStep
+    const wisTerm = weightedPerDecisionIs(logged, policy).perStep
     const estimates = zeros()
     let pdis = 0
     let wis = 0
     for (let T = 1; T <= HORIZON; T++) {
       pdis += pdisTerm[T - 1] ?? 0
       wis += wisTerm[T - 1] ?? 0
+      // Trajectory importance sampling: the history of T actions is one bandit action with propensity 0.5^T.
       const returns = contexts.map((i) => (R[i] ?? []).slice(0, T).reduce((x, y) => x + y, 0))
-      const is = ips(history(T - 1, returns), (i) => [num[i]?.[T - 1] ?? 0]).value
-      let dr = 0
-      for (let t = 0; t < T; t++) {
-        // One decision of the doubly robust recursion, unrolled: rho_{0:t-1} (V-hat(S_t) + rho_t (R - Q-hat(S_t, A_t))).
-        const data: LoggedBandit<number> = {
-          contexts,
-          actions: contexts.map((i) => A[i]?.[t] ?? 0),
-          rewards: contexts.map((i) => ratio(i, t - 1) * (R[i]?.[t] ?? 0)),
-          propensities: contexts.map(() => BEHAVIOUR),
-        }
-        dr += doublyRobust(
-          data,
-          () => target,
-          (i, a) => ratio(i, t - 1) * qAt(T - t, S[i]?.[t] ?? 0, a),
-        ).value
+      const history: LoggedBandit<number> = {
+        contexts,
+        actions: contexts.map(() => 0),
+        rewards: returns,
+        propensities: contexts.map(() => den[T - 1] ?? 1),
       }
+      const is = ips(history, (i) => [num[i]?.[T - 1] ?? 0]).value
+      // The doubly robust model at step t of a horizon-T estimate has T - t steps to go.
+      const dr = sequentialDoublyRobust(logged, policy, (s, a, t) => qAt(T - t, s, a), { horizon: T }).value
       const fqe = target.reduce((acc, q, a) => acc + q * qAt(T, START, a), 0)
       const values: Record<Estimator, number> = { is, pdis, wis, dr, fqe }
       for (const e of ESTIMATORS) estimates[e][T - 1] = values[e]

@@ -1,41 +1,14 @@
 /**
  * The target-statistics study of the ordered-boosting figure: a binary target with one numeric feature, one informative
  * categorical feature and one pure-noise categorical feature of growing cardinality, encoded three ways (greedy
- * in-sample means and out-of-fold means from omai's `targetEncoder`, CatBoost's ordered statistics from the stand-in
- * below) and fitted by omai's gradient boosting classifier.
+ * in-sample means and out-of-fold means from omai's `targetEncoder`, CatBoost's ordered statistics from omai's
+ * `orderedTargetStatistics`) and fitted by omai's gradient boosting classifier.
  */
 import { gradientBoostingClassifier } from 'omai-engine/ensembles'
-import { targetEncoder } from 'omai-engine/learn/preprocessing'
+import { orderedTargetStatistics, targetEncoder } from 'omai-engine/learn/preprocessing'
 import { binaryCrossEntropy } from 'omai-engine/losses'
-import { Generator, type Key, keyFromPath } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, toArray, toFlat } from 'omai-engine/tensor'
-
-/**
- * Stand-in for a missing engine function (`orderedTargetStatistics`, see OMAI_ENGINE_GAPS.md): CatBoost's ordered target
- * statistic. Draw a random permutation of the rows; encode each row's category by (sum of the targets of the earlier rows
- * in the permutation with the same category + weight × prior) / (their count + weight). No row's encoding uses its own
- * target.
- */
-export function orderedTargetStatistics(
-  codes: readonly number[],
-  y: readonly number[],
-  options: { prior: number; weight: number; key: Key },
-): number[] {
-  const u = toFlat(new Generator(options.key).uniform([codes.length]))
-  const order = codes.map((_, i) => i).sort((i, j) => u[i] - u[j])
-  const sum = new Map<number, number>()
-  const count = new Map<number, number>()
-  const out = new Array<number>(codes.length)
-  for (const i of order) {
-    const c = codes[i]
-    const s = sum.get(c) ?? 0
-    const k = count.get(c) ?? 0
-    out[i] = (s + options.weight * options.prior) / (k + options.weight)
-    sum.set(c, s + y[i])
-    count.set(c, k + 1)
-  }
-  return out
-}
 
 /** Cardinalities of the noise feature the study sweeps. */
 export const CARDINALITIES = [2, 5, 10, 30, 100, 300, 1000]
@@ -119,7 +92,7 @@ export function orderedStudy(input: OrderedInput, progress: (f: number) => void 
     const trainCodes = (scheme: Scheme, col: number[], enc: typeof encA, j: number): number[] => {
       if (scheme === 'greedy') return toFlat(enc.transform(col.map((c) => [c])))
       if (scheme === 'out-of-fold') return enc.params.crossFitted.map((r) => r[0])
-      return orderedTargetStatistics(col, train.y, { prior, weight: 1, key: keyFromPath(input.seed, 75, k, j) })
+      return toFlat(orderedTargetStatistics(col, train.y, { prior, weight: 1, key: keyFromPath(input.seed, 75, k, j) }))
     }
     const testX = test.x.map((v, i) => [v, testA[i], testB[i]])
     const runs = SCHEMES.map((scheme): SchemeRun => {

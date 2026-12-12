@@ -31,7 +31,6 @@ import {
   LanguageControls,
   plantedItems,
   ProgressPlot,
-  ReadoutGroups,
   RefinePanel,
   ResultsTable,
   SearchControls,
@@ -245,6 +244,16 @@ export function ExceptionalModelFigure() {
       : `step ${t}: refined ${expanded.length === 1 && expanded[0] ? formatDescription(expanded[0].node) : `${expanded.length} descriptions`}; best ${f3(state?.best ?? Number.NaN)}.`
   return (
     <FigureFrame
+      readouts={[
+        { label: 'evaluated', value: state?.evaluated ?? 0, group: 'search' },
+        { label: 'best', value: f3(state?.best ?? Number.NaN), group: 'search' },
+        { label: 'k-th best', value: f3(state?.threshold ?? Number.NaN), group: 'search' },
+        ...(shown ? modelItems(measure, shown, lang.cover) : []).map((r) => ({
+          ...r,
+          group: pinnedDescription ? 'pinned' : 'shown',
+        })),
+        ...plantedItems(lang, measure, planted, state?.results ?? []).map((r) => ({ ...r, group: 'planted' })),
+      ]}
       width="fill"
       height="auto"
       title="Exceptional model mining"
@@ -343,23 +352,6 @@ export function ExceptionalModelFigure() {
             <Empty>Pin a subgroup from the ranked list to refine it by hand.</Empty>
           )}
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'search',
-              items: [
-                { label: 'evaluated', value: state?.evaluated ?? 0 },
-                { label: 'best', value: f3(state?.best ?? Number.NaN) },
-                { label: 'k-th best', value: f3(state?.threshold ?? Number.NaN) },
-              ],
-            },
-            {
-              title: pinnedDescription ? 'pinned' : 'shown',
-              items: shown ? modelItems(measure, shown, lang.cover) : [],
-            },
-            { title: 'planted', items: plantedItems(lang, measure, planted, state?.results ?? []) },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

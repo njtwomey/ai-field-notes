@@ -134,7 +134,8 @@ export function ReturnDistribution() {
     [exact, learnt, representation, size, t],
   )
 
-  const fall = exact.ledge.probabilities.slice(0, -1).reduce((a, b) => a + b, 0)
+  // Every fall returns at most −10 and the safe walk returns 7, so the fall probability is the CDF at 0.
+  const fall = exact.ledge.cdf(0)
 
   return (
     <FigureFrame

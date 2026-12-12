@@ -11,10 +11,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { clamp, snap, useLastResult, useSettled } from '../_shared/figure-helpers'
+import { clamp, snap, useLastResult } from '../_shared/figure-helpers'
 import { beadEnergy } from '../_shared/mechanics'
 import type { BeadModels, BeadRollout, BeadRolloutInput, BeadTrainInput } from './lagrangian.stage'
 

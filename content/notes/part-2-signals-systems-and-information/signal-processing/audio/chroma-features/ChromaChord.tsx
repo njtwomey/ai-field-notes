@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -27,9 +27,6 @@ const CHORD_OPTIONS: { value: Chord; label: string }[] = [
 ]
 
 const midiToHz = (m: number) => 440 * 2 ** ((m - 69) / 12)
-
-/** Bars of width 0.8 centred on whole numbers: one bin around each, with empty gaps between them. */
-const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /**
  * A chroma vector: each FFT bin's power is added to the pitch class of its nearest equal-tempered pitch, over a
@@ -72,20 +69,19 @@ export function ChromaChord() {
       const others = NAMES.map((_, c) => c).filter((c) => !tones.includes(c))
       return cartesian(
         [
-          histogram(tones, {
-            bins: barBins(tones),
-            weights: tones.map((c) => r[c]),
-            name: 'chord tones',
-            colour: tk.tab0,
-            opacity: 1,
-          }),
-          histogram(others, {
-            bins: barBins(others),
-            weights: others.map((c) => r[c]),
-            name: 'other pitch classes',
-            colour: tk.muted,
-            opacity: 1,
-          }),
+          columns([
+            { x: tones, height: tones.map((c) => r[c]), width: 0.8, name: 'chord tones', colour: tk.tab0, opacity: 1 },
+          ]),
+          columns([
+            {
+              x: others,
+              height: others.map((c) => r[c]),
+              width: 0.8,
+              name: 'other pitch classes',
+              colour: tk.muted,
+              opacity: 1,
+            },
+          ]),
         ],
         {
           figure: fig,

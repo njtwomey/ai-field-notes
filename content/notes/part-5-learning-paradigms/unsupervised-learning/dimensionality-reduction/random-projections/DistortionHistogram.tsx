@@ -1,13 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { pdist } from 'omai-engine/numerics/geometry'
 import { randomProjectionMatrix } from 'omai-engine/numerics/linalg'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { div, item, matmul, type Tensor, tensor, toArray, toFlat, transpose } from 'omai-engine/tensor'
-import { useHeldRange } from '../../_shared/charts'
 import { jlEpsilon } from './jl'
 
 const N = 60

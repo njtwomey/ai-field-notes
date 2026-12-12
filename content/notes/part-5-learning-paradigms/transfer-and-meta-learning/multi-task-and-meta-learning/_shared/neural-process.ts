@@ -1,38 +1,22 @@
 /**
  * A conditional neural process (Garnelo et al., 2018) trained on functions drawn from a Gaussian process, for the figure
- * of `bayesian-meta-learning` (NeuralProcess). It stands in for the engine's missing neural-process model
- * (OMAI_ENGINE_GAPS.md, multi-task-and-meta-learning-2) and is composed from engine calls: tasks are GP draws
- * (`rbfKernel`, `gram`, `choleskyJitter`), the encoder and decoder are engine `mlp`s, the loss is the engine
- * `gaussianNll` and the optimiser `adam`. The exact GP posterior it is compared with is the engine `gpRegression`.
+ * of `bayesian-meta-learning` (NeuralProcess). Composed from engine calls: tasks are engine `gpFunctionTasks` draws, the
+ * model is the engine `neuralProcess` (mean aggregation), trained by `neuralProcessAlgorithm` (the loss
+ * `neuralProcessLoss`, Adam). The exact GP posterior it is compared with is the engine `gpRegression`.
  *
  * Every task is a function f ~ GP(0, k) on [−2, 2] with the RBF kernel of length scale LENGTH_SCALE and unit variance,
  * observed with Gaussian noise of standard deviation NOISE. The encoder maps each context pair (x, y) to a vector
  * r_i ∈ R^32; their mean r is the task representation; the decoder maps (x*, r) to a predictive mean and standard
  * deviation.
  */
-import { valueAndGrad } from 'omai-engine/autodiff'
+import { gpFunctionTasks } from 'omai-engine/datasets'
 import { gpRegression } from 'omai-engine/gp'
-import { gram, rbfKernel } from 'omai-engine/kernels'
-import { gaussianNll } from 'omai-engine/losses'
-import { mlp, type Params, ReLU } from 'omai-engine/nn'
-import { choleskyJitter } from 'omai-engine/numerics/linalg'
-import { adam, applyUpdates } from 'omai-engine/optim'
-import { foldIn, Generator, type Key, keyFromPath } from 'omai-engine/random'
-import {
-  add,
-  concat,
-  item,
-  matmul,
-  mean,
-  mul,
-  repeat,
-  reshape,
-  sliceAxis,
-  softplus,
-  tensor,
-  toFlat,
-  type Value,
-} from 'omai-engine/tensor'
+import { rbfKernel } from 'omai-engine/kernels'
+import { type NeuralProcess, neuralProcess, neuralProcessAlgorithm, type Params } from 'omai-engine/nn'
+import { adam } from 'omai-engine/optim'
+import { type Key, keyFromPath } from 'omai-engine/random'
+import { tensor, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 
 /** Input range of every task. */
 export const X_RANGE: readonly [number, number] = [-2, 2]
@@ -48,8 +32,6 @@ export const MAX_CONTEXT = 12
 export const CONTEXT_SIZES = [1, 2, 3, 4, 6, 8, 10, 12]
 const HIDDEN = 32
 const REPRESENTATION = 32
-/** Floor of the predicted standard deviation, so the likelihood stays bounded. */
-const MIN_SD = 0.01
 
 /** A task: inputs and targets of one function drawn from the GP. */
 export interface Task {
@@ -57,53 +39,31 @@ export interface Task {
   readonly y: number[]
 }
 
+const tasksWith = (noise: number, n = TASK_POINTS) =>
+  gpFunctionTasks({ kernel: rbfKernel({ lengthScale: LENGTH_SCALE }), noise, range: X_RANGE, n })
+
 /**
  * Draw a function from GP(0, rbf(LENGTH_SCALE)) at the inputs `at` (or at `n` uniform inputs on X_RANGE) and add
  * observation noise of standard deviation `noise` (NOISE by default; 0 gives the function itself).
  */
 export function sampleGpTask(key: Key, n: number, at?: readonly number[], noise = NOISE): Task {
-  const g = new Generator(key)
-  const [lo, hi] = X_RANGE
-  const x = at ? [...at] : toFlat(g.uniform([n])).map((u) => lo + (hi - lo) * u)
-  const { l } = choleskyJitter(
-    gram(
-      rbfKernel({ lengthScale: LENGTH_SCALE }),
-      x.map((v) => [v]),
-    ),
-  )
-  const f = toFlat(matmul(l, reshape(g.normal([x.length]), [x.length, 1])))
-  const e = toFlat(g.normal([x.length]))
-  return { x, y: f.map((v, i) => v + noise * (e[i] ?? 0)) }
+  const d = tasksWith(noise, Math.max(1, n)).sample(key, at ? { at: at.map((v) => [v]) } : {})
+  return { x: Array.from(toFlat(d.x)), y: Array.from(toFlat(d.y)) }
 }
 
-/** The encoder and decoder networks; parameters live outside them. */
-export function networks(seed: number) {
-  const act = () => new ReLU()
-  return {
-    encoder: mlp([2, HIDDEN, HIDDEN, REPRESENTATION], { activation: act, key: keyFromPath(seed, 61) }),
-    decoder: mlp([1 + REPRESENTATION, HIDDEN, HIDDEN, 2], { activation: act, key: keyFromPath(seed, 62) }),
-  }
+/** The conditional neural process: encoder [2, 32, 32, 32] and decoder [33, 32, 32, 2], ReLU units. */
+export function networks(seed: number): NeuralProcess {
+  return neuralProcess({
+    xDim: 1,
+    yDim: 1,
+    hidden: HIDDEN,
+    representation: REPRESENTATION,
+    key: keyFromPath(seed, 61),
+  })
 }
 
 /** Parameters of both networks. */
 export type NpParams = { encoder: Params; decoder: Params }
-
-type Nets = ReturnType<typeof networks>
-
-const column = (v: readonly number[]) => tensor(v.map((u) => [u]))
-
-/**
- * Predictive means and standard deviations for `b` tasks at once: `cx`, `cy` are [b·c, 1] context columns (c per
- * task), `tx` the [b·m, 1] target inputs (m per task).
- */
-function forward(nets: Nets, p: NpParams, b: number, c: number, cx: Value, cy: Value, m: number, tx: Value) {
-  const r = nets.encoder.apply(p.encoder, concat([cx, cy], 1))
-  const rep = mean(reshape(r, [b, c, REPRESENTATION]), 1)
-  const out = nets.decoder.apply(p.decoder, concat([tx, repeat(rep, m, 0)], 1))
-  const mu = sliceAxis(out, 1, 0, 1)
-  const sd = add(MIN_SD, mul(1 - MIN_SD, softplus(sliceAxis(out, 1, 1, 2))))
-  return { mu, sd }
-}
 
 /** Options of {@link trainNeuralProcess}. */
 export interface NpOptions {
@@ -121,43 +81,35 @@ export function trainNeuralProcess(
   o: NpOptions,
   progress?: (f: number) => void,
 ): { params: NpParams; losses: number[] } {
-  const nets = networks(o.seed)
-  let params: NpParams = { encoder: nets.encoder.params, decoder: nets.decoder.params }
-  const opt = adam({ learningRate: o.rate })
-  let state = opt.init(params)
-  const losses: number[] = []
-  for (let s = 0; s < o.steps; s++) {
-    const key = keyFromPath(o.seed, 63, s)
-    const c = 1 + Math.floor(MAX_CONTEXT * item(new Generator(foldIn(key, 0)).uniform([])))
-    const tasks = Array.from({ length: o.batch }, (_, i) => sampleGpTask(foldIn(key, 1 + i), TASK_POINTS))
-    const cx = column(tasks.flatMap((t) => t.x.slice(0, c)))
-    const cy = column(tasks.flatMap((t) => t.y.slice(0, c)))
-    const tx = column(tasks.flatMap((t) => t.x))
-    const ty = column(tasks.flatMap((t) => t.y))
-    const loss = (q: unknown) => {
-      const { mu, sd } = forward(nets, q as NpParams, o.batch, c, cx, cy, TASK_POINTS, tx)
-      return gaussianNll(mu, ty, mul(sd, sd), { full: true })
-    }
-    const { value, grad } = valueAndGrad(loss)(params)
-    const u = opt.update(grad, state, params)
-    state = u.state
-    params = applyUpdates(params, u.updates) as NpParams
-    losses.push(item(value))
-    if (progress && (s + 1) % 50 === 0) progress((s + 1) / o.steps)
+  const model = networks(o.seed)
+  const tasks = tasksWith(NOISE)
+  const run = neuralProcessAlgorithm({
+    model,
+    sampleTask: (key) => tasks.sample(key),
+    iterations: o.steps,
+    batch: o.batch,
+    contextSize: [1, MAX_CONTEXT],
+    optimiser: adam({ learningRate: o.rate }),
+  })
+  let last: { params: Params; history: readonly { loss: number }[] } = { params: model.params, history: [] }
+  for (const { t, state } of iterate(run, { maxSteps: o.steps, key: keyFromPath(o.seed, 63) })) {
+    last = state
+    if (progress && t > 0 && t % 50 === 0) progress(t / o.steps)
   }
-  return { params, losses }
+  return { params: last.params as NpParams, losses: last.history.map((h) => h.loss) }
 }
+
+const column = (v: readonly number[]) => tensor(v.map((u) => [u]))
 
 /** The neural process's predictive mean and standard deviation of y at `at`, given one task's context. */
 export function predictNeuralProcess(
-  nets: Nets,
+  model: NeuralProcess,
   p: NpParams,
   context: Task,
   at: readonly number[],
 ): { mean: number[]; sd: number[] } {
-  const n = context.x.length
-  const { mu, sd } = forward(nets, p, 1, n, column(context.x), column(context.y), at.length, column(at))
-  return { mean: toFlat(mu), sd: toFlat(sd) }
+  const r = model.apply(p, { x: column(context.x), y: column(context.y) }, column(at))
+  return { mean: Array.from(toFlat(r.mean)), sd: Array.from(toFlat(r.std)) }
 }
 
 /** The exact GP posterior predictive of y at `at` (function variance plus noise), the Bayes-optimal answer. */

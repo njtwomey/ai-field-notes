@@ -43,6 +43,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  TrainControls,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { TRAIN, type CrfTemplatesInput, type CrfTemplatesResult, type Optimiser } from './crf-templates'
@@ -76,7 +77,11 @@ type Tokens = ReturnType<typeof useTokens>
 
 type Parsed =
   | { readonly template: CrfppTemplate; readonly lines: readonly CrfppLine[]; readonly error: null }
-  | { readonly template: null; readonly lines: readonly CrfppLine[]; readonly error: { message: string; line: number | null } }
+  | {
+      readonly template: null
+      readonly lines: readonly CrfppLine[]
+      readonly error: { message: string; line: number | null }
+    }
 
 /** Parse a template file and check it against the corpus's columns; a syntax error keeps its line. */
 function parse(source: string, probe: readonly (readonly string[])[]): Parsed {
@@ -97,7 +102,7 @@ function parse(source: string, probe: readonly (readonly string[])[]): Parsed {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
   )
@@ -135,10 +140,10 @@ function TemplateEditor({
           </button>
         ))}
       </div>
-      <div className="border-input flex max-h-72 overflow-auto rounded-lg border font-mono text-xs leading-5">
-        <div className="border-border bg-muted/40 text-muted-foreground border-r px-1.5 py-1.5 text-right select-none">
+      <div className="flex max-h-72 overflow-auto rounded-lg border border-input font-mono text-xs leading-5">
+        <div className="border-r border-border bg-muted/40 px-1.5 py-1.5 text-right text-muted-foreground select-none">
           {rows.map((_, i) => (
-            <div key={i} className={parsed.error?.line === i + 1 ? 'text-destructive font-bold' : undefined}>
+            <div key={i} className={parsed.error?.line === i + 1 ? 'font-bold text-destructive' : undefined}>
               {i + 1}
             </div>
           ))}
@@ -153,7 +158,7 @@ function TemplateEditor({
           className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 leading-5 whitespace-pre outline-none"
         />
       </div>
-      <div className={parsed.error ? 'text-destructive text-xs' : 'text-muted-foreground text-xs'}>
+      <div className={parsed.error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
         {parsed.error
           ? parsed.error.message
           : t &&
@@ -191,7 +196,7 @@ function TemplateCells({
   return (
     <table className="w-full border-collapse font-mono text-xs">
       <thead>
-        <tr className="text-muted-foreground text-left">
+        <tr className="text-left text-muted-foreground">
           <th className="py-0.5 pr-2 font-medium">r</th>
           {COLUMNS.map((c, j) => (
             <th key={c} className="py-0.5 pr-2 font-medium">
@@ -208,19 +213,23 @@ function TemplateCells({
               key={i}
               onClick={inside ? () => onPosition(i) : undefined}
               className={[
-                'border-border border-t',
+                'border-t border-border',
                 i === n ? 'bg-muted font-semibold' : '',
                 inside ? 'cursor-pointer' : 'text-muted-foreground',
               ].join(' ')}
             >
-              <td className="text-muted-foreground py-0.5 pr-2">{i - n > 0 ? `+${i - n}` : i - n}</td>
+              <td className="py-0.5 pr-2 text-muted-foreground">{i - n > 0 ? `+${i - n}` : i - n}</td>
               {COLUMNS.map((_, j) => {
                 const label = read.get(`${i}:${j}`)
                 const cell = i < 0 ? `_B${i}` : i >= rows.length ? `_B+${i - rows.length + 1}` : (rows[i]?.[j] ?? '')
                 return (
                   <td key={j} className="py-0.5 pr-2">
                     <span
-                      className={['inline-block rounded px-1', label ? 'outline-2' : '', !inside && !label ? 'opacity-50' : ''].join(' ')}
+                      className={[
+                        'inline-block rounded px-1',
+                        label ? 'outline-2' : '',
+                        !inside && !label ? 'opacity-50' : '',
+                      ].join(' ')}
                     >
                       {cell}
                     </span>
@@ -293,7 +302,7 @@ function FiringFeatureList({
     <div className="text-xs">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="text-muted-foreground text-left">
+          <tr className="text-left text-muted-foreground">
             <th className="py-0.5 pr-2 font-medium">feature f(y, x, n) that fires</th>
             <th className="py-0.5 pr-2 font-medium">template</th>
             <th className="py-0.5 text-right font-medium">weight λ</th>
@@ -305,16 +314,18 @@ function FiringFeatureList({
             <tr
               key={i}
               onClick={() => r.line >= 0 && onTemplate(r.line)}
-              className={['border-border cursor-pointer border-t', r.line === template ? 'bg-muted' : ''].join(' ')}
+              className={['cursor-pointer border-t border-border', r.line === template ? 'bg-muted' : ''].join(' ')}
             >
               <td className={['py-0.5 pr-2 font-mono', r.seen ? '' : 'text-muted-foreground line-through'].join(' ')}>
                 {r.name}
               </td>
-              <td className="text-muted-foreground py-0.5 pr-2 font-mono">{r.f.template}</td>
-              <td className="py-0.5 text-right font-mono tabular-nums">{!r.seen ? 'unseen' : trained ? fmt(r.w) : '—'}</td>
+              <td className="py-0.5 pr-2 font-mono text-muted-foreground">{r.f.template}</td>
+              <td className="py-0.5 text-right font-mono tabular-nums">
+                {!r.seen ? 'unseen' : trained ? fmt(r.w) : '—'}
+              </td>
               <td className="py-0.5 pl-2">
                 {trained && r.seen && (
-                  <div className="bg-muted relative h-2 w-24 rounded">
+                  <div className="relative h-2 w-24 rounded bg-muted">
                     <div
                       className="absolute top-0 h-2 rounded"
                       style={{
@@ -330,39 +341,12 @@ function FiringFeatureList({
           ))}
         </tbody>
       </table>
-      <div className="text-muted-foreground mt-1">
+      <div className="mt-1 text-muted-foreground">
         Σ unigram weights = log ψ_n({LABELS[label]}) = {trained ? fmt(uni) : '—'}
         {previous !== null &&
           ` · Σ bigram weights = log Ψ_n−1(${LABELS[previous]}, ${LABELS[label]}) = ${trained ? fmt(bi) : '—'}`}
         . Struck-through strings were not seen in training (or fell below -f) and fire nothing.
       </div>
-    </div>
-  )
-}
-
-/** The Train button, a progress bar and a status line (aifn TrainControls). */
-function TrainBar({
-  running,
-  progress,
-  text,
-  onTrain,
-  colour,
-}: {
-  running: boolean
-  progress: number
-  text: string
-  onTrain: () => void
-  colour: string
-}) {
-  return (
-    <div className="flex items-center gap-3 text-xs">
-      <button type="button" className={button} disabled={running} onClick={onTrain}>
-        {running ? 'training…' : 'Train'}
-      </button>
-      <div className="h-1.5 w-48 rounded bg-current/10">
-        <div className="h-1.5 rounded" style={{ width: `${Math.round(100 * progress)}%`, background: colour }} />
-      </div>
-      <span className="opacity-70">{text}</span>
     </div>
   )
 }
@@ -494,7 +478,9 @@ export function CrfTemplatesSpecimen() {
       feats.map((f) => f.bigram),
       { minFrequency: v.minFrequency },
     )
-    const all = featureIndex(feats.map((f) => f.unigram)).features.length + featureIndex(feats.map((f) => f.bigram)).features.length
+    const all =
+      featureIndex(feats.map((f) => f.unigram)).features.length +
+      featureIndex(feats.map((f) => f.bigram)).features.length
     return {
       model: linearChainCrf(LABELS, uni.features, { bigramAttributes: bi.features, transitions: false }),
       dropped: all - uni.features.length - bi.features.length,
@@ -559,11 +545,12 @@ export function CrfTemplatesSpecimen() {
       ? 'settings changed: weights shown are 0 until Retrain'
       : `trained (${describe(run.job)})`
 
-  const counts = fresh && run
-    ? { unigram: run.result.params.attributes.length, bigram: run.result.params.bigramAttributes.length }
-    : model
-      ? { unigram: model.attributes.length, bigram: model.bigramAttributes.length }
-      : null
+  const counts =
+    fresh && run
+      ? { unigram: run.result.params.attributes.length, bigram: run.result.params.bigramAttributes.length }
+      : model
+        ? { unigram: model.attributes.length, bigram: model.bigramAttributes.length }
+        : null
   const indexReadouts: ReadoutItem[] = [
     { label: 'unigram strings', value: counts ? counts.unigram : '—' },
     { label: 'bigram strings', value: counts ? counts.bigram : '—' },
@@ -596,7 +583,14 @@ export function CrfTemplatesSpecimen() {
                 onChange={(s: string) => setPicked(s)}
                 options={sentences.map(({ value, label: l }) => ({ value, label: l }))}
               />
-              <NumberField label="position n" value={n} onChange={(k) => setN(Math.round(k))} min={0} max={N - 1} integer />
+              <NumberField
+                label="position n"
+                value={n}
+                onChange={(k) => setN(Math.round(k))}
+                min={0}
+                max={N - 1}
+                integer
+              />
             </Row>
           </div>
         }
@@ -605,7 +599,7 @@ export function CrfTemplatesSpecimen() {
       >
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div>
-            <div className="text-muted-foreground mb-1 text-xs">
+            <div className="mb-1 text-xs text-muted-foreground">
               input rows around n = {n}; outlined: the cells of{' '}
               <span className="font-mono">{parsed.lines[templateIndex]?.source ?? '—'}</span>
             </div>
@@ -657,9 +651,10 @@ export function CrfTemplatesSpecimen() {
           decision={decision}
           onDecision={setDecision}
         >
-          <div className="text-muted-foreground mb-1 text-xs">
+          <div className="mb-1 text-xs text-muted-foreground">
             features of node (n = {n}, k = {LABELS[label]})
-            {previous !== null && `, with y_n−1 = ${LABELS[previous]} (${decisionName(decision)}) for the bigram strings`}
+            {previous !== null &&
+              `, with y_n−1 = ${LABELS[previous]} (${decisionName(decision)}) for the bigram strings`}
           </div>
           <FiringFeatureList
             firings={firings}
@@ -728,7 +723,9 @@ function TrainingFigure({
     [chart, h, t],
   )
   const buildActive = useMemo(() => chart('active weights', h?.nonzeros, slot(t, 2), 'non-zero λ'), [chart, h, t])
-  const total = run ? run.result.params.state.length + run.result.params.bigram.length + run.result.params.transition.length : 0
+  const total = run
+    ? run.result.params.state.length + run.result.params.bigram.length + run.result.params.transition.length
+    : 0
   const readouts: ReadoutItem[] = [
     { label: 'objective L(λ)', value: run ? (run.result.history.objective.at(-1) ?? NaN).toFixed(3) : '—' },
     { label: '−log-likelihood', value: run ? run.result.nll.toFixed(3) : '—' },
@@ -764,17 +761,55 @@ function TrainingFigure({
             />
           </Row>
           <Row label="2 · optimiser">
-            <Choice label="optimiser" value={v.optimiser} onChange={(optimiser: Optimiser) => set({ optimiser })} options={OPTIMISERS} />
+            <Choice
+              label="optimiser"
+              value={v.optimiser}
+              onChange={(optimiser: Optimiser) => set({ optimiser })}
+              options={OPTIMISERS}
+            />
             {v.optimiser === 'owlqn' ? (
               <>
-                <NumberField label="c₁ (L1)" value={v.c1} onChange={(c1) => set({ c1 })} min={0.001} max={10} ladder={[0.05, 0.2, 1]} slider={false} />
-                <NumberField label="c₂ (L2)" value={v.c2} onChange={(c2) => set({ c2 })} min={0} max={10} ladder={[0.001, 0.01, 0.1]} slider={false} />
+                <NumberField
+                  label="c₁ (L1)"
+                  value={v.c1}
+                  onChange={(c1) => set({ c1 })}
+                  min={0.001}
+                  max={10}
+                  ladder={[0.05, 0.2, 1]}
+                  slider={false}
+                />
+                <NumberField
+                  label="c₂ (L2)"
+                  value={v.c2}
+                  onChange={(c2) => set({ c2 })}
+                  min={0}
+                  max={10}
+                  ladder={[0.001, 0.01, 0.1]}
+                  slider={false}
+                />
               </>
             ) : (
-              <NumberField label="C (c₂ = 1/(2C))" value={v.C} onChange={(C) => set({ C })} min={0.01} max={10000} ladder={[1, 10, 100]} slider={false} />
+              <NumberField
+                label="C (c₂ = 1/(2C))"
+                value={v.C}
+                onChange={(C) => set({ C })}
+                min={0.01}
+                max={10000}
+                ladder={[1, 10, 100]}
+                slider={false}
+              />
             )}
             {v.optimiser === 'l2sgd' ? (
-              <NumberField label="epochs" value={v.epochs} onChange={(epochs) => set({ epochs })} min={1} max={1000} integer ladder={[10, 40, 100]} slider={false} />
+              <NumberField
+                label="epochs"
+                value={v.epochs}
+                onChange={(epochs) => set({ epochs })}
+                min={1}
+                max={1000}
+                integer
+                ladder={[10, 40, 100]}
+                slider={false}
+              />
             ) : (
               <NumberField
                 label="iterations"
@@ -788,19 +823,22 @@ function TrainingFigure({
               />
             )}
           </Row>
-          <TrainBar
-            running={training.running}
-            progress={training.running ? training.progress : run ? 1 : 0}
-            text={text}
+          <TrainControls
             onTrain={() => parsedOk && training.request(settings)}
-            colour={slot(t, 0)}
+            running={training.running}
+            label={training.running ? 'training…' : 'Train'}
+            progress={training.running ? training.progress : run ? 1 : 0}
+            status={text}
           />
         </div>
       }
       readouts={readouts}
       caption="omai-engine's crf estimator (sklearn-crfsuite's interface) with crfppExtractor builds the attribute vocabulary of the training sentences (dropping strings seen fewer than f times, CRF++'s -f) and trains in a worker, one solver step at a time through its session. L-BFGS is the default solver; with c₁ > 0 the estimator runs OWL-QN, which minimises −log-likelihood + c₁‖λ‖₁ + c₂‖λ‖² with a pseudo-gradient and steps projected onto an orthant, so weights that cross zero stop there. SGD (CRFsuite's l2sgd) updates after every sentence with a calibrated, decaying rate, one epoch per step. CRF++'s -c C is the L2 strength c₂ = 1/(2C). The gradient norm is that of the pseudo-gradient for OWL-QN. Curves come from the session's tape (solver/objective, solver/gradient, solver/nonzeros)."
     >
-      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-3" style={{ opacity: training.running && run ? 0.6 : 1 }}>
+      <div
+        className="grid w-full grid-cols-1 gap-3 md:grid-cols-3"
+        style={{ opacity: training.running && run ? 0.6 : 1 }}
+      >
         <ResponsiveChart aspect={1.2} build={buildObjective} />
         <ResponsiveChart aspect={1.2} build={buildGradient} />
         <ResponsiveChart aspect={1.2} build={buildActive} />
@@ -819,13 +857,18 @@ function WeightsFigure({ model }: { model: LinearChainCrf | null }) {
       const w = Array.from({ length: K }, (_, k) => model.stateWeights[i * K + k] ?? 0)
       return { name, w, size: Math.max(...w.map(Math.abs)) }
     })
-    return rows.sort((a, b) => b.size - a.size).slice(0, TOP).reverse()
+    return rows
+      .sort((a, b) => b.size - a.size)
+      .slice(0, TOP)
+      .reverse()
   }, [model])
   const transitions = useMemo(() => {
     if (!model) return null
     const b = model.bigramAttributes.indexOf('B')
     if (b < 0) return null
-    return Array.from({ length: K }, (_, i) => Array.from({ length: K }, (_, k) => model.bigramWeights[b * K * K + i * K + k] ?? 0))
+    return Array.from({ length: K }, (_, i) =>
+      Array.from({ length: K }, (_, k) => model.bigramWeights[b * K * K + i * K + k] ?? 0),
+    )
   }, [model])
   const xs = useMemo(() => LABELS.map((_, k) => k), [])
   const labelFormat = (x: number) => LABELS[Math.round(x)] ?? ''
@@ -885,7 +928,13 @@ function WeightsFigure({ model }: { model: LinearChainCrf | null }) {
           figure: fig,
           title: transitions ? 'transition weights λ_B(i, k)' : 'no plain B template: no transitions',
           x: { label: 'label y_n', limits: [-0.5, K - 0.5], ticks: { interval: 1, rotate: 45 }, format: labelFormat },
-          y: { label: 'previous y_n−1', limits: [-0.5, K - 0.5], ticks: { interval: 1 }, format: labelFormat, inverse: true },
+          y: {
+            label: 'previous y_n−1',
+            limits: [-0.5, K - 0.5],
+            ticks: { interval: 1 },
+            format: labelFormat,
+            inverse: true,
+          },
           aspect: 'equal',
         },
       )
@@ -906,7 +955,7 @@ function WeightsFigure({ model }: { model: LinearChainCrf | null }) {
           <ResponsiveChart aspect={1} build={buildTransitions} />
         </div>
       ) : (
-        <div className="text-muted-foreground py-10 text-center text-sm">Press Train in the figure above.</div>
+        <div className="py-10 text-center text-sm text-muted-foreground">Press Train in the figure above.</div>
       )}
     </FigureFrame>
   )
@@ -967,7 +1016,9 @@ function LatticeFigure({
   const psiMax = inference ? Math.max(1e-9, ...inference.logPsi.flat().map(Math.abs)) : 1
   const chosen = inference?.paths[decision] ?? null
   const other = inference?.paths[decision === 'viterbi' ? 'posterior' : 'viterbi'] ?? null
-  const accuracy = chosen ? chosen.labels.filter((y, i) => y === sentence.labels[i]).length / chosen.labels.length : null
+  const accuracy = chosen
+    ? chosen.labels.filter((y, i) => y === sentence.labels[i]).length / chosen.labels.length
+    : null
   const readouts: ReadoutItem[] = [
     { label: 'phase', value: phase },
     { label: 'log Z(x)', value: inference && step > N ? inference.logZ.toFixed(3) : '—' },
@@ -1023,7 +1074,7 @@ function LatticeFigure({
       caption={`Columns are positions n, rows labels k. Each node shows log ψ_n(k), the sum of the weights of the unigram strings firing there (shaded by its size, positive in the first palette colour). The player steps through omai-engine's forwardBackward on the chain of the CRF's potentials (crfChain), in the notation of Twomey et al. (2016): forward messages α_n = Ψ_n−1ᵀ γ_n−1 with γ_n = α_n ⊙ ψ_n, then backward messages β_n = Ψ_n δ_n+1 with δ_n+1 = β_n+1 ⊙ ψ_n+1, where Ψ is the edge potential of the bigram strings. The two bars in each node are α_n(k) and β_n(k), each normalised over k for display. At the last step the fill is the marginal P(y_n = k | x) ∝ α_n ⊙ ψ_n ⊙ β_n and the outlined nodes are the decided path: the Viterbi path (viterbi), or marginal decoding ŷ_n = argmax_k P(y_n = k | x) (crfPosteriorDecode). Viterbi maximises the joint probability of the whole labelling; marginal decoding maximises the expected number of correct labels Σ_n P(ŷ_n | x), and can string together labels whose transitions are improbable or even impossible. When the two differ, the other path is drawn dashed; the readouts give each path's log score (Viterbi's is the largest) and expected number of correct labels (the posterior path's is the largest). Click a node to pin it (click again or press Escape to unpin): the list below shows the features that make its potentials.${trained ? '' : ' The weights are 0 until the tagger is trained, so every label is equally likely.'}`}
     >
       {!inference ? (
-        <div className="text-muted-foreground py-8 text-center text-sm">Fix the templates first.</div>
+        <div className="py-8 text-center text-sm text-muted-foreground">Fix the templates first.</div>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="overflow-x-auto">
@@ -1032,9 +1083,13 @@ function LatticeFigure({
                 <tr>
                   <th />
                   {sentence.rows.map((r, m) => (
-                    <th key={m} className="px-1 text-center font-mono font-medium" style={m === n ? { color: t.fg, textDecoration: 'underline' } : undefined}>
+                    <th
+                      key={m}
+                      className="px-1 text-center font-mono font-medium"
+                      style={m === n ? { color: t.fg, textDecoration: 'underline' } : undefined}
+                    >
                       <div>{r[0]}</div>
-                      <div className="text-muted-foreground text-[10px] font-normal">
+                      <div className="text-[10px] font-normal text-muted-foreground">
                         n = {m} · {sentence.labels[m]}
                       </div>
                     </th>
@@ -1058,7 +1113,7 @@ function LatticeFigure({
                             aria-label={`node ${m} ${y}`}
                             onClick={() => onPin(m, k)}
                             onKeyDown={(e) => e.key === 'Escape' && onUnpin()}
-                            className="border-border relative flex h-12 w-16 flex-col justify-between overflow-hidden rounded border p-1 text-left"
+                            className="relative flex h-12 w-16 flex-col justify-between overflow-hidden rounded border border-border p-1 text-left"
                             style={{
                               ...(onPath ? { boxShadow: `0 0 0 2px ${t.fg}` } : {}),
                               ...(onOther ? { borderStyle: 'dashed', borderWidth: 2, borderColor: t.muted } : {}),
@@ -1086,15 +1141,18 @@ function LatticeFigure({
                               {psi.toFixed(2)}
                             </span>
                             <span className="relative flex flex-col gap-0.5">
-                              <span className="bg-muted h-1 rounded">
+                              <span className="h-1 rounded bg-muted">
                                 {m < alphaUpTo && (
                                   <span
                                     className="block h-1 rounded"
-                                    style={{ width: `${100 * (inference.alpha[m]?.[k] ?? 0)}%`, background: slot(t, 3) }}
+                                    style={{
+                                      width: `${100 * (inference.alpha[m]?.[k] ?? 0)}%`,
+                                      background: slot(t, 3),
+                                    }}
                                   />
                                 )}
                               </span>
-                              <span className="bg-muted h-1 rounded">
+                              <span className="h-1 rounded bg-muted">
                                 {m >= betaFrom && (
                                   <span
                                     className="block h-1 rounded"
@@ -1104,7 +1162,9 @@ function LatticeFigure({
                               </span>
                             </span>
                             {final && (
-                              <span className="relative text-right font-mono text-[10px] tabular-nums">{p.toFixed(2)}</span>
+                              <span className="relative text-right font-mono text-[10px] tabular-nums">
+                                {p.toFixed(2)}
+                              </span>
                             )}
                           </button>
                         </td>
@@ -1115,7 +1175,7 @@ function LatticeFigure({
               </tbody>
             </table>
           </div>
-          <div className="text-muted-foreground flex flex-wrap gap-4 text-xs">
+          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
             <span>
               <span className="mr-1 inline-block h-1 w-4 rounded" style={{ background: slot(t, 3) }} />
               α_n(k) (normalised)
@@ -1130,8 +1190,8 @@ function LatticeFigure({
             </span>
             <span>
               outlined: the {decisionName(decision)} path; dashed: the{' '}
-              {decisionName(decision === 'viterbi' ? 'posterior' : 'viterbi')} path where it differs; offset outline: the
-              pinned node
+              {decisionName(decision === 'viterbi' ? 'posterior' : 'viterbi')} path where it differs; offset outline:
+              the pinned node
             </span>
           </div>
           <div>{children}</div>

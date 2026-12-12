@@ -3,10 +3,10 @@
  * VDN's joint value is a sum of per-agent utilities, and its best fit to the payoffs is a weighted least-squares
  * problem (engine `lstsq`). QMIX's joint value is a monotonic function of the utilities, and on a single state the
  * functions it can represent are exactly the payoff tables that increase along some ordering of each agent's actions;
- * its best fit is the best such table over all orderings, each a convex quadratic program (engine `quadprog`).
+ * its best fit is the best such table over all orderings (engine `isotonicRegression2d`).
  */
+import { isotonicRegression2d } from 'omai-engine/learn'
 import { linalg } from 'omai-engine/numerics'
-import { quadprog } from 'omai-engine/optim'
 import { toArray } from 'omai-engine/tensor'
 
 /** The games of the figure. */
@@ -96,42 +96,15 @@ export function vdnFit(r: readonly (readonly number[])[], w: readonly (readonly 
   return { q, greedy: argmax2(q), error: meanError(q, r, w), u: [u1, u2] }
 }
 
-function permutations(n: number): number[][] {
-  if (n <= 1) return [[0]]
-  return permutations(n - 1).flatMap((p) =>
-    Array.from({ length: n }, (_, k) => [...p.slice(0, k), n - 1, ...p.slice(k)]),
-  )
-}
-
 /**
  * The best monotonic joint value: over every ordering of each agent's actions, the weighted least-squares table that
- * does not decrease along both orderings (a quadratic program), keeping the best.
+ * does not decrease along both orderings, keeping the best (engine `isotonicRegression2d` with both orders searched).
  */
 export function monotonicFit(r: readonly (readonly number[])[], w: readonly (readonly number[])[]): Fit {
-  const m = r.length
-  const n = r[0]?.length ?? 0
-  const idx = (i: number, j: number) => i * n + j
-  const P = Array.from({ length: m * n }, (_, a) =>
-    Array.from({ length: m * n }, (_, b) => (a === b ? 2 * (w[Math.floor(a / n)]?.[a % n] ?? 1) : 0)),
-  )
-  const q0 = Array.from(
-    { length: m * n },
-    (_, a) => -2 * (w[Math.floor(a / n)]?.[a % n] ?? 1) * (r[Math.floor(a / n)]?.[a % n] ?? 0),
-  )
-  let best: Fit | undefined
-  for (const s1 of permutations(m))
-    for (const s2 of permutations(n)) {
-      const G: number[][] = []
-      const row = (lo: number, hi: number) =>
-        Array.from({ length: m * n }, (_, c) => (c === lo ? 1 : c === hi ? -1 : 0))
-      for (let a = 0; a + 1 < m; a++)
-        for (let j = 0; j < n; j++) G.push(row(idx(s1[a] ?? 0, j), idx(s1[a + 1] ?? 0, j)))
-      for (let b = 0; b + 1 < n; b++)
-        for (let i = 0; i < m; i++) G.push(row(idx(i, s2[b] ?? 0), idx(i, s2[b + 1] ?? 0)))
-      const x = toArray(quadprog({ P, q: q0, G, h: G.map(() => 0) }).x) as number[]
-      const q = Array.from({ length: m }, (_, i) => x.slice(i * n, (i + 1) * n))
-      const error = meanError(q, r, w)
-      if (!best || error < best.error - 1e-9) best = { q, greedy: argmax2(q), error, order: [s1, s2] }
-    }
-  return best ?? { q: r.map((x) => [...x]), greedy: argmax2(r), error: 0 }
+  const {
+    fit: q,
+    rowOrder,
+    columnOrder,
+  } = isotonicRegression2d(r, { weights: w, rowOrder: 'search', columnOrder: 'search' })
+  return { q, greedy: argmax2(q), error: meanError(q, r, w), order: [rowOrder, columnOrder] }
 }

@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  usePlayback,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { real } from 'omai-engine/space'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { tpeAlgorithm, type TpeState } from 'omai-engine/tune'
 import { FORRESTER_MIN, forresterAt, forresterCurve } from '../../_shared/forrester'
-import { useHeldRange } from '../_shared/held'
 
 const SPACE = real(0, 1)
 const objective = (lambda: unknown) => forresterAt(Number(lambda))
@@ -21,7 +30,11 @@ const INIT = 10
 function useHeldDecades(values: readonly number[], key: string): [number, number] {
   const positive = values.filter((v) => v > 0 && Number.isFinite(v))
   const held = useHeldRange(
-    positive.length > 0 ? [Math.log10(Math.min(...positive)), Math.log10(Math.max(...positive))] : [-1, 1],
+    fitRange(
+      positive.length > 0 ? [Math.log10(Math.min(...positive)), Math.log10(Math.max(...positive))] : [-1, 1],
+      [0, 1],
+      0.05,
+    ),
     key,
   )
   return [10 ** Math.floor(held[0]), 10 ** Math.ceil(held[1])]
@@ -78,7 +91,7 @@ export function TpeWalkthrough() {
     }
   }, [s])
 
-  const dRange = useHeldRange([0, ...v.ell, ...v.g], key)
+  const dRange = useHeldRange(fitRange([0, ...v.ell, ...v.g], [0, 1], 0.05), key)
   const rRange = useHeldDecades([...v.ratio, ...v.ratioAt], key)
   const lamAxis = { label: 'hyperparameter λ', limits: [0, 1] as const }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -17,7 +17,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { barBins, slotColour } from '../../../_shared/axis-helpers'
+import { slotColour } from '../../../_shared/axis-helpers'
 import { useLastResult } from '../_shared/hooks'
 import type { LowRankRun } from '../_shared/low-rank-fit'
 import type { LowRankInput } from '../_shared/low-rank-fit.stage'
@@ -187,12 +187,16 @@ export function LowRankExplorer() {
       const layers: Layer[] = []
       if (main) {
         layers.push(
-          histogram(INDEX_AXIS, {
-            ...barBins(INDEX_AXIS, main.fit.targetSpectrum, 0.35),
-            name: 'target ΔW',
-            colour: t.muted,
-            opacity: 1,
-          }),
+          columns([
+            {
+              x: INDEX_AXIS,
+              height: main.fit.targetSpectrum,
+              width: 0.7,
+              name: 'target ΔW',
+              colour: t.muted,
+              opacity: 1,
+            },
+          ]),
         )
         const curves = [...runs].reverse().map((run) => {
           const values = run.fit.checkpoints[index]?.spectrum ?? new Array<number>(run.rank).fill(0)

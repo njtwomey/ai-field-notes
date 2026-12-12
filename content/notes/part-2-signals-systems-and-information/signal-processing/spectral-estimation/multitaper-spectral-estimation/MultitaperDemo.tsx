@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { arProcess, arSpectrum, multitaper, periodogram, powerDb } from '../_shared/spectra'
 import { linspace, toFlat } from 'omai-engine/tensor'
 
@@ -29,14 +29,6 @@ const TRUE = arSpectrum(A, 1, OMEGA)
 const OMEGA_PI = OMEGA.map((v) => v / Math.PI)
 const TRUE_DB = TRUE.map((v) => powerDb(v))
 const SAMPLES = Array.from({ length: N }, (_, n) => n)
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Thomson's multitaper estimate against the raw periodogram, with the Slepian tapers it uses. */
 export function MultitaperDemo() {

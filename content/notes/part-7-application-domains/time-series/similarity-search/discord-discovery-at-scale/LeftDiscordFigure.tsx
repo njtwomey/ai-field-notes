@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { selfJoin } from '../_shared/matrix-profile'
 import { beats } from '../_shared/synthetic'
@@ -15,14 +15,6 @@ const argmax = (a: ArrayLike<number>, from: number) => {
   let best = from
   for (let i = from; i < a.length; i++) if (a[i] > a[best]) best = i
   return best
-}
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
 }
 
 const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
@@ -94,7 +86,11 @@ export function LeftDiscordFigure() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'subsequence start i', limits: xRange }, y: { label: 'distance', limits: [0, dRange[1]] } },
+        {
+          figure: fig,
+          x: { label: 'subsequence start i', limits: xRange },
+          y: { label: 'distance', limits: [0, dRange[1]] },
+        },
       ),
     [r, tk, xRange, dRange],
   )
@@ -105,7 +101,9 @@ export function LeftDiscordFigure() {
       height="auto"
       title="The left matrix profile catches twin anomalies"
       caption={`Top: heartbeat-like beats in which the same abnormal beat occurs twice. Bottom: the matrix profile and the left matrix profile for m = ${M}, after a training prefix of ${PREFIX} samples. The two abnormal beats match each other, so the full matrix profile is low at both and its maximum falls elsewhere. The left matrix profile compares each subsequence only with earlier ones. The first abnormal beat has no earlier match, so the left profile peaks there. The second one matches the first and stays low: once an anomaly has been seen, a repeat of it is no longer new.`}
-      controls={<NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />}
+      controls={
+        <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
+      }
       readouts={[
         { label: 'abnormal beats start at', value: r.twins.join(', ') },
         { label: 'matrix profile maximum at', value: String(r.fullMax) },

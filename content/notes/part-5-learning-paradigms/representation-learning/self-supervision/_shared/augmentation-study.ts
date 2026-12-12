@@ -4,13 +4,13 @@
  *
  * Sources are images of two shapes (engine `shapes`) painted in a random foreground and background colour per image.
  * Two views of each source are made by a random crop and flip (engine `withRandomCrop`, `withRandomFlip`) and a colour
- * jitter with an optional random greyscale. Each view of the first set is matched to its nearest view of the second set
+ * jitter with an optional random greyscale (engine `withColourJitter`, `withRandomGreyscale`). Each view of the first set is matched to its nearest view of the second set
  * by a colour-histogram encoder and by a raw-pixel encoder; the share matched to their own partner is the accuracy of
  * the instance-discrimination task that the encoder solves without learning anything about shapes.
  *
- * The colour jitter is a stand-in for an engine `withColourJitter` (see OMAI_ENGINE_GAPS.md): SimCLR's recipe at
- * strength s, with brightness, contrast and saturation factors drawn from [1 - 0.8 s, 1 + 0.8 s] and a hue shift from
- * [-0.2 s, 0.2 s] of a full turn, built on the engine's `rgbToHsv` and `hsvToRgb`.
+ * The colour jitter is SimCLR's recipe at strength s: brightness, contrast and saturation factors drawn from
+ * [1 - 0.8 s, 1 + 0.8 s] and a hue shift from [-0.2 s, 0.2 s] of a full turn. Each view's jitter and greyscale keys are
+ * the same at every strength, so the strengths share their random draws.
  */
 import {
   asGenerated,
@@ -24,7 +24,7 @@ import {
 import { shapes } from 'omai-engine/datasets'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { fromStorage, toFlat } from 'omai-engine/tensor'
-import { hsvToRgb, rgbToHsv } from 'omai-engine/vision'
+import { withColourJitter, withRandomGreyscale } from 'omai-engine/vision'
 
 /** Side of the source images in pixels. */
 export const SOURCE_SIZE = 32
@@ -90,51 +90,23 @@ function geometric(src: Float64Array, n: number, input: AugmentationInput, view:
   return g
 }
 
-const clip = (v: number) => Math.min(1, Math.max(0, v))
-
-/** Colour jitter at a strength, with per-image uniform draws u in [-1, 1] shared across strengths. */
-function jitter(
-  pixels: ArrayLike<number>,
-  n: number,
-  side: number,
-  strength: number,
-  u: ArrayLike<number>,
-  grey: ArrayLike<number>,
-  greyscale: boolean,
-): Rgb[] {
-  const per = side * side * 3
-  return Array.from({ length: n }, (_, i) => {
-    const img = Array.from({ length: side }, (_, y) =>
-      Array.from({ length: side }, (_, x) => [0, 1, 2].map((k) => pixels[i * per + (y * side + x) * 3 + k] ?? 0)),
-    )
-    const brightness = 1 + 0.8 * strength * (u[i * 4] ?? 0)
-    const contrast = 1 + 0.8 * strength * (u[i * 4 + 1] ?? 0)
-    const saturation = 1 + 0.8 * strength * (u[i * 4 + 2] ?? 0)
-    const hue = 0.2 * strength * (u[i * 4 + 3] ?? 0) * 360
-    let mean = 0
-    for (const row of img) for (const p of row) mean += (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / (side * side)
-    const adjusted = img.map((row) =>
-      row.map((p) => p.map((v) => clip((v * brightness - mean * brightness) * contrast + mean * brightness))),
-    )
-    const hsv = toFlat(rgbToHsv(adjusted))
-    const shifted = Array.from({ length: side }, (_, y) =>
-      Array.from({ length: side }, (_, x) => {
-        const j = (y * side + x) * 3
-        return [((hsv[j] ?? 0) + hue + 360) % 360, clip((hsv[j + 1] ?? 0) * saturation), hsv[j + 2] ?? 0]
-      }),
-    )
-    const rgb = toFlat(hsvToRgb(shifted))
-    const toGrey = greyscale && (grey[i] ?? 1) < 0.2
-    return Array.from({ length: side }, (_, y) =>
-      Array.from({ length: side }, (_, x) => {
-        const j = (y * side + x) * 3
-        const p = [rgb[j] ?? 0, rgb[j + 1] ?? 0, rgb[j + 2] ?? 0]
-        if (!toGrey) return p
-        const l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
-        return [l, l, l]
-      }),
-    )
+/** The views at a jitter strength, as RGB images. */
+function jitter(view: Generated<ImageData>, strength: number, input: AugmentationInput, v: number): Rgb[] {
+  let g = withColourJitter(view, {
+    brightness: 0.8 * strength,
+    contrast: 0.8 * strength,
+    saturation: 0.8 * strength,
+    hue: 0.2 * strength,
+    key: keyFromPath(input.seed, 25, v),
   })
+  if (input.greyscale) g = withRandomGreyscale(g, { p: 0.2, key: keyFromPath(input.seed, 26, v) })
+  const [n = 0, side = 0] = g.data.images.shape
+  const pixels = toFlat(g.data.images)
+  return Array.from({ length: n }, (_, i) =>
+    Array.from({ length: side }, (_, y) =>
+      Array.from({ length: side }, (_, x) => [0, 1, 2].map((k) => pixels[((i * side + y) * side + x) * 3 + k] ?? 0)),
+    ),
+  )
 }
 
 /** A coarse RGB histogram with BINS levels per channel, normalised to sum to 1. */
@@ -184,16 +156,11 @@ const negDot = (u: number[], v: number[]) => -u.reduce((s, x, k) => s + x * (v[k
 export function augmentationStudy(input: AugmentationInput, progress?: (fraction: number) => void): AugmentationResult {
   const { data, n } = sources(input.batch, input.seed)
   const views = [0, 1].map((v) => geometric(data, n, input, v))
-  const side = views[0]?.data.images.shape[1] ?? SOURCE_SIZE
-  const draws = [0, 1].map((v) => toFlat(new Generator(keyFromPath(input.seed, 25, v)).uniform([n, 4], -1, 1)))
-  const greys = [0, 1].map((v) => toFlat(new Generator(keyFromPath(input.seed, 26, v)).uniform([n])))
   const colour: number[] = []
   const pixels: number[] = []
   const examples: Rgb[][][] = []
   STRENGTHS.forEach((strength, si) => {
-    const made = [0, 1].map((v) =>
-      jitter(toFlat(views[v]?.data.images ?? []), n, side, strength, draws[v] ?? [], greys[v] ?? [], input.greyscale),
-    )
+    const made = views.map((view, v) => jitter(view, strength, input, v))
     const [a, b] = [made[0] ?? [], made[1] ?? []]
     colour.push(matchRate(a.map(colourHistogram), b.map(colourHistogram), l1))
     pixels.push(matchRate(a.map(pixelCode), b.map(pixelCode), negDot))

@@ -1,17 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useMemo } from 'react'
-import { cartesian, contours, type Curve, heatmap, lines, type PointSet, points } from 'omai-render/charts'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, contours, heatmap, type PointSet, points, segments, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import {
-  FigureFrame,
-  NumberField,
-  Player,
-  Readouts,
-  type ReadoutItem,
-  ResponsiveChart,
-  useParams,
-  usePlayback,
-  useTokens,
-} from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { treeRuleSet } from 'omai-engine/rules'
 import { toFlat } from 'omai-engine/tensor'
@@ -34,31 +24,6 @@ const KIND: Record<TreeRulesStep['kind'], string> = {
 
 const accuracy = (pred: ArrayLike<number>, y: number[]) =>
   y.reduce((a, v, i) => a + (pred[i] === v ? 1 : 0), 0) / y.length
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {groups.map((g, k) => (
-        <div key={k} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** Box edges as one curve, each segment ended by a NaN break. */
-function segmentCurve(segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) {
-  const x: number[] = []
-  const y: number[] = []
-  for (const s of segs) {
-    x.push(s.from[0], s.to[0], Number.NaN)
-    y.push(s.from[1], s.to[1], Number.NaN)
-  }
-  return { x, y }
-}
 
 /** C4.5rules on two moons: a tree's leaves become rules, which are generalised, selected and ordered, stepped. */
 export function TreeToRules() {
@@ -147,26 +112,21 @@ export function TreeToRules() {
       })
       const b0 = boxes(0)
       const b1 = boxes(1)
-      const curves: Curve[] = [
-        ...(b0.length > 0 ? [{ name: 'rules for class 0', ...segmentCurve(b0), colour: tokens.tab0, width: 1.2 }] : []),
-        ...(b1.length > 0 ? [{ name: 'rules for class 1', ...segmentCurve(b1), colour: tokens.tab1, width: 1.2 }] : []),
+      const curves: Layer[] = [
+        ...(b0.length > 0 ? [segments(b0, { name: 'rules for class 0', colour: tokens.tab0, width: 1.2 })] : []),
+        ...(b1.length > 0 ? [segments(b1, { name: 'rules for class 1', colour: tokens.tab1, width: 1.2 })] : []),
         ...(focus >= 0
           ? [
-              {
+              segments(boxSegments(rules[focus].conditions, MOONS_X, MOONS_Y), {
                 name: 'rule being generalised',
-                ...segmentCurve(boxSegments(rules[focus].conditions, MOONS_X, MOONS_Y)),
                 colour: tokens.fg,
                 width: 2.5,
-              },
+              }),
             ]
           : []),
       ]
       return cartesian(
-        [
-          ...(s.kind === 'order' ? surface : []),
-          ...(sets.length > 0 ? [points(sets)] : []),
-          ...(curves.length > 0 ? [lines(curves)] : []),
-        ],
+        [...(s.kind === 'order' ? surface : []), ...(sets.length > 0 ? [points(sets)] : []), ...curves],
         {
           figure: fig,
           aspect: 'equal',
@@ -184,6 +144,44 @@ export function TreeToRules() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'step', value: KIND[s.kind], group: 'step' },
+        ...(s.kind === 'generalise'
+          ? [
+              { label: 'deleted', value: ruleText([s.deletion.dropped]) },
+              {
+                label: 'covered N, errors E, pessimistic U',
+                value: `${s.deletion.before.N}, ${s.deletion.before.E}, ${formatNumber(s.deletion.before.U)} → ${s.deletion.after.N}, ${s.deletion.after.E}, ${formatNumber(s.deletion.after.U)}`,
+              },
+            ]
+          : []
+        ).map((r) => ({ ...r, group: 'step' })),
+        ...(s.kind === 'select'
+          ? [
+              {
+                label: `class ${s.label}`,
+                value: `keeps ${s.kept.length}, drops ${s.dropped.length}, ${formatNumber(s.bits)} bits`,
+              },
+            ]
+          : []
+        ).map((r) => ({ ...r, group: 'step' })),
+        ...(s.kind === 'order' ? [{ label: 'default class', value: s.defaultLabel }] : []).map((r) => ({
+          ...r,
+          group: 'step',
+        })),
+        { label: 'rules, conditions', value: `${rules.length}, ${conditions}`, group: 'step' },
+        {
+          label: 'tree (train, test)',
+          value: `${formatNumber(scores.treeTrain)}, ${formatNumber(scores.treeTest)}`,
+          group: 'accuracy',
+        },
+        {
+          label: 'final rules (train, test)',
+          value: `${formatNumber(scores.rulesTrain)}, ${formatNumber(scores.rulesTest)}`,
+          group: 'accuracy',
+        },
+        { label: 'leaves → final rules', value: `${paths.length} → ${result.rules.length}`, group: 'accuracy' },
+      ]}
       width="fill"
       height="auto"
       title="From a tree to a rule set"
@@ -228,49 +226,6 @@ export function TreeToRules() {
         <div className="mx-auto w-full max-w-[480px]">
           <ResponsiveChart aspect={1.45} build={build} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'step',
-              items: [
-                { label: 'step', value: KIND[s.kind] },
-                ...(s.kind === 'generalise'
-                  ? [
-                      { label: 'deleted', value: ruleText([s.deletion.dropped]) },
-                      {
-                        label: 'covered N, errors E, pessimistic U',
-                        value: `${s.deletion.before.N}, ${s.deletion.before.E}, ${formatNumber(s.deletion.before.U)} → ${s.deletion.after.N}, ${s.deletion.after.E}, ${formatNumber(s.deletion.after.U)}`,
-                      },
-                    ]
-                  : []),
-                ...(s.kind === 'select'
-                  ? [
-                      {
-                        label: `class ${s.label}`,
-                        value: `keeps ${s.kept.length}, drops ${s.dropped.length}, ${formatNumber(s.bits)} bits`,
-                      },
-                    ]
-                  : []),
-                ...(s.kind === 'order' ? [{ label: 'default class', value: s.defaultLabel }] : []),
-                { label: 'rules, conditions', value: `${rules.length}, ${conditions}` },
-              ],
-            },
-            {
-              title: 'accuracy',
-              items: [
-                {
-                  label: 'tree (train, test)',
-                  value: `${formatNumber(scores.treeTrain)}, ${formatNumber(scores.treeTest)}`,
-                },
-                {
-                  label: 'final rules (train, test)',
-                  value: `${formatNumber(scores.rulesTrain)}, ${formatNumber(scores.rulesTest)}`,
-                },
-                { label: 'leaves → final rules', value: `${paths.length} → ${result.rules.length}` },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

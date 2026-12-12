@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import type { Tokens } from 'omai-render/theme'
 
 /** A learner drawn in these figures; each keeps one palette slot everywhere. */
@@ -30,15 +30,6 @@ export function useLastResult<R>(result: R | undefined, initial: R): R {
   const [held, setHeld] = useState(initial)
   if (result !== undefined && result !== held) setHeld(result)
   return result ?? held
-}
-
-/** A y range that only grows, so curves do not jump while a control is moved. */
-export function useHeldRange(fit: Range, reset: unknown = null): Range {
-  const [held, setHeld] = useState<{ range: Range; reset: unknown }>({ range: fit, reset })
-  const base = held.reset === reset ? held.range : fit
-  const next = unionRange([base, fit]) ?? fit
-  if (next[0] !== held.range[0] || next[1] !== held.range[1] || held.reset !== reset) setHeld({ range: next, reset })
-  return next
 }
 
 /** One curve of a regret chart. */

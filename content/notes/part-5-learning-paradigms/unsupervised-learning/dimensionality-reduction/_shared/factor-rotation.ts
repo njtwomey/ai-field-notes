@@ -2,10 +2,8 @@
  * Factor rotation for the factor-analysis note, composed from engine calls.
  *
  * - `factorRotationStudy`: a two-factor fit by omai's `factorAnalysis` on standardised data (the mtcars road tests,
- *   or the block-structured `latentFactors` of `./synthetic`), its varimax rotation by omai's `rotateLoadings` and the
- *   angle of that rotation, recovered by `lstsq`.
- * - `varimaxCriterion`: stands in for a missing engine function (see OMAI_ENGINE_GAPS.md, dimensionality-reduction-2).
- *   It is the raw varimax criterion that `rotateLoadings(…, 'varimax')` maximises, which the engine does not expose.
+ *   or the block-structured `latentFactors` of `./synthetic`), its varimax rotation by omai's `rotateLoadings`
+ *   (Kaiser's pairwise algorithm) and the angle of that rotation, recovered by `lstsq`.
  * - `rotateTwo`, `logLikelihoodAt`: the loadings on axes turned by an angle, and the model's mean log-likelihood with
  *   them (omai's `latentVerbs`), the same at every angle.
  */
@@ -21,30 +19,6 @@ export type Loadings = number[][]
 
 /** The data sets of the rotation figure. */
 export type RotationData = 'mtcars' | 'blocks'
-
-/**
- * The raw varimax criterion (Kaiser 1958, without his row normalisation): the sum over factors k of the variance, across
- * the d features, of the squared loadings, V = Σ_k [ (1/d) Σ_m W_mk⁴ − ((1/d) Σ_m W_mk²)² ].
- *
- * @param loadings - Loadings `[d, q]` as rows.
- * @returns V, at least 0; larger when each column has a few large loadings and many near zero.
- */
-export function varimaxCriterion(loadings: readonly (readonly number[])[]): number {
-  const d = loadings.length
-  const q = loadings[0]?.length ?? 0
-  let total = 0
-  for (let k = 0; k < q; k++) {
-    let s2 = 0
-    let s4 = 0
-    for (const row of loadings) {
-      const sq = row[k] ** 2
-      s2 += sq
-      s4 += sq * sq
-    }
-    total += s4 / d - (s2 / d) ** 2
-  }
-  return total
-}
 
 /**
  * Two-factor loadings read on axes turned by θ: factor 1 along u = (cos θ, sin θ), factor 2 along v = (−sin θ, cos θ),
@@ -97,7 +71,8 @@ export function factorRotationStudy(data: RotationData): RotationStudy {
   const fit = factorAnalysis.with({ nComponents: 2, maxIter: 1000, tol: 1e-8 }).fit({ x })
   const [c1, c2] = fit.params.components
   const loadings = c1.map((w, m) => [w, c2[m]])
-  const varimax = rotateLoadings(loadings, 'varimax')
+  // Kaiser's pairwise sweeps: the default SVD iteration starts from the identity and stalls at a stationary point.
+  const varimax = rotateLoadings(loadings, 'varimax', { algorithm: 'pairwise' })
   const t = toArray(lstsq(loadings, varimax)) as number[][]
   const angle = Math.atan2(t[1][0], t[0][0])
   const quarter = Math.PI / 2

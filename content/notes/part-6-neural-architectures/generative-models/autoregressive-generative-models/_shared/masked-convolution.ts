@@ -3,18 +3,20 @@
  * the PixelCNN note. The kernels are 0/1 masks; the stack is composed from the engine's `conv2d`, and the field is the
  * engine's `effectiveReceptiveField` (the normalised absolute gradient of one output with respect to the input), so a
  * pixel is in the field exactly when its gradient is non-zero. The raster masks are the engine's
- * `blocks.pixelCnnMask`; the stacks use unit weights and no gates, so the gradient counts paths, which the engine's
+ * `blocks.pixelCnnMask` and the gated kernels its `blocks.gatedPixelCnnKernels`; the stacks use unit weights and no gates, so the gradient counts paths, which the engine's
  * trainable `MaskedConv2d` and `GatedMaskedConv` layers (with initialised weights and tanh-sigmoid gates) do not
  * give directly.
  */
 import { blocks, conv2d, effectiveReceptiveField } from 'omai-engine/nn'
-import { fromStorage, toArray, toFlat, zeros, add, type Value } from 'omai-engine/tensor'
+import { toArray, toFlat, zeros, add, type Value } from 'omai-engine/tensor'
 
 /** Mask A hides the centre pixel (first layer); mask B keeps it (later layers). */
 export type MaskType = 'A' | 'B'
 
 /** A plain PixelCNN (one stack of masked k × k convolutions) or gated PixelCNN's vertical and horizontal stacks. */
 export type Architecture = 'pixelcnn' | 'gated'
+
+const rowsOf = (kernel: Value): number[][] => (toArray(kernel) as number[][][][])[0]?.[0] ?? []
 
 /**
  * The k × k raster-order mask as rows (the engine's `blocks.pixelCnnMask` for one channel): 1 above the centre row,
@@ -25,31 +27,23 @@ export type Architecture = 'pixelcnn' | 'gated'
  * @returns Rows top first.
  */
 export function rasterMask(k: number, type: MaskType): number[][] {
-  return (toArray(blocks.pixelCnnMask(1, 1, k, type)) as number[][][][])[0]?.[0] ?? []
+  return rowsOf(blocks.pixelCnnMask(1, 1, k, type))
 }
 
 /**
- * The kernels of gated PixelCNN's two stacks. The vertical kernel covers the centre row and every row above it, all
- * k columns; its output reaches the horizontal stack only after a shift down by one row, so the horizontal stack sees
- * rows strictly above. The horizontal kernel is one row: the pixels left of the centre, and the centre for mask B.
+ * The kernels of gated PixelCNN's two stacks (the engine's `blocks.gatedPixelCnnKernels`). The vertical kernel covers
+ * the centre row and every row above it, all k columns; its output reaches the horizontal stack only after a shift down
+ * by one row, so the horizontal stack sees rows strictly above. The horizontal kernel is one row: the pixels left of the
+ * centre, and the centre for mask B.
  *
  * @param k - The odd kernel side.
  * @param type - Mask A (first layer) or B.
  * @returns The vertical kernel (rows top first, k × k with the rows below the centre zero) and the horizontal one (1 × k).
  */
 export function gatedKernels(k: number, type: MaskType): { vertical: number[][]; horizontal: number[][] } {
-  const c = (k - 1) / 2
-  return {
-    vertical: Array.from({ length: k }, (_, r) => Array.from({ length: k }, () => (r <= c ? 1 : 0))),
-    horizontal: [Array.from({ length: k }, (_, s) => (s < c || (s === c && type === 'B') ? 1 : 0))],
-  }
+  const kernels = blocks.gatedPixelCnnKernels(k, type)
+  return { vertical: rowsOf(kernels.vertical), horizontal: rowsOf(kernels.horizontal) }
 }
-
-const kernel = (rows: readonly (readonly number[])[]): Value =>
-  fromStorage(Float64Array.from(rows.flat()), [1, 1, rows.length, rows[0]?.length ?? 0], 'float64')
-
-/** A 3 × 1 kernel that moves a feature map down by one row: output row r reads input row r − 1. */
-const SHIFT_DOWN = kernel([[1], [0], [0]])
 
 /**
  * The network as a function of a [1, 1, n, n] image: `layers` masked convolutions with unit weights and no
@@ -65,17 +59,14 @@ export function pixelStack(architecture: Architecture, k: number, layers: number
       return h
     }
   }
-  const a = gatedKernels(k, 'A')
-  const b = gatedKernels(k, 'B')
-  const vertical = kernel(a.vertical)
-  const hA = kernel(a.horizontal)
-  const hB = kernel(b.horizontal)
+  const a = blocks.gatedPixelCnnKernels(k, 'A')
+  const b = blocks.gatedPixelCnnKernels(k, 'B')
   return (x) => {
-    let v = conv2d(x, vertical, { padding: 'same' })
-    let h = add(conv2d(x, hA, { padding: 'same' }), conv2d(v, SHIFT_DOWN, { padding: 'same' }))
+    let v = conv2d(x, a.vertical, { padding: 'same' })
+    let h = add(conv2d(x, a.horizontal, { padding: 'same' }), conv2d(v, a.shiftDown, { padding: 'same' }))
     for (let l = 1; l < layers; l++) {
-      v = conv2d(v, vertical, { padding: 'same' })
-      h = add(conv2d(h, hB, { padding: 'same' }), conv2d(v, SHIFT_DOWN, { padding: 'same' }))
+      v = conv2d(v, a.vertical, { padding: 'same' })
+      h = add(conv2d(h, b.horizontal, { padding: 'same' }), conv2d(v, a.shiftDown, { padding: 'same' }))
     }
     return h
   }

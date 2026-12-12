@@ -1,14 +1,19 @@
 /**
  * Checks on an agglomerative clustering that separate cluster structure from noise: merge-height jumps, cophenetic
- * correlation, the gap statistic with the same linkage on the reference data, and cluster-wise subsample stability
- * (Hennig 2007). omai's `gapStatistic` and `stabilityIndex` run k-means; these run the tree, so they are composed here
- * from omai's linkage and cut. Randomness comes in as a `uniform` function so the caller seeds it.
+ * correlation, the gap statistic with the same linkage on the reference data (engine `gapStatistic`), and cluster-wise
+ * subsample stability (Hennig 2007, engine `clusterwiseStability`). Both engine methods take the tree's cut as their
+ * clusterer; the trees are cached by the rows they were built on, so a drag of the cut re-cuts the trees of the
+ * reference sets and subsamples instead of rebuilding them.
  */
-import { copheneticCorrelation as linkageCopheneticCorrelation } from 'omai-engine/cluster'
+import {
+  type Clusterer,
+  clusterwiseStability,
+  copheneticCorrelation as linkageCopheneticCorrelation,
+  gapStatistic,
+} from 'omai-engine/cluster'
+import type { Key } from 'omai-engine/random'
 import { agglomerate, cutK, type Linkage, type Merge } from '../_shared/agglomerate'
-import { boundingBox, uniformInBox, type Rows } from '../_shared/tendency'
-
-type Uniform = () => number
+import type { Rows } from '../_shared/tendency'
 
 /** Ratio of the first merge height above a k-cluster cut to the last one below it. NaN when k is 1 or n. */
 export function jumpRatio(merges: Merge[], k: number): number {
@@ -27,98 +32,50 @@ export function copheneticCorrelation(x: Rows, merges: Merge[]): number {
   )
 }
 
-/** Within-cluster sum of squares of a labelling. */
-export function withinSS(x: Rows, labels: number[]): number {
-  const d = x[0].length
-  const sums = new Map<number, { n: number; s: number[]; ss: number }>()
-  x.forEach((r, i) => {
-    const g = sums.get(labels[i]) ?? { n: 0, s: new Array<number>(d).fill(0), ss: 0 }
-    g.n++
-    r.forEach((v, c) => {
-      g.s[c] += v
-      g.ss += v * v
-    })
-    sums.set(labels[i], g)
-  })
-  let w = 0
-  for (const g of sums.values()) w += g.ss - g.s.reduce((a, v) => a + v * v, 0) / g.n
-  return Math.max(w, 0)
-}
-
-/** Trees for B reference data sets drawn uniformly from the bounding box of x: the null of the gap statistic. */
-export function referenceTrees(x: Rows, linkage: Linkage, B: number, u: Uniform): { x: Rows; merges: Merge[] }[] {
-  const box = boundingBox(x)
-  return Array.from({ length: B }, () => {
-    const ref = uniformInBox(x.length, box, u)
-    return { x: ref, merges: agglomerate(ref, linkage) }
-  })
-}
-
-/** Gap(k) = mean over references of log W*ₖ − log Wₖ, with s = sd · √(1 + 1/B). */
-export function gap(x: Rows, labels: number[], k: number, refs: { x: Rows; merges: Merge[] }[]) {
-  const logs = refs.map((r) => Math.log(withinSS(r.x, cutK(r.x.length, r.merges, k))))
-  const mean = logs.reduce((a, b) => a + b, 0) / logs.length
-  const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / logs.length)
-  return { gap: mean - Math.log(withinSS(x, labels)), s: sd * Math.sqrt(1 + 1 / logs.length) }
-}
-
-/** Trees for B subsamples of x without replacement, each a fraction `frac` of the points. */
-export function subsampleTrees(
-  x: Rows,
-  linkage: Linkage,
-  B: number,
-  frac: number,
-  u: Uniform,
-): { idx: number[]; merges: Merge[] }[] {
-  const n = x.length
-  const m = Math.max(2, Math.round(frac * n))
-  return Array.from({ length: B }, () => {
-    // Partial Fisher–Yates shuffle: the first m entries are a uniform subsample.
-    const order = Array.from({ length: n }, (_, i) => i)
-    for (let i = 0; i < m; i++) {
-      const j = i + Math.floor(u() * (n - i))
-      ;[order[i], order[j]] = [order[j], order[i]]
+/**
+ * The k-cluster cut of the tree of the rows given, with one linkage. Trees are cached by the rows' values (the engine
+ * draws the same reference sets and subsamples from the same key on every call), at most `limit` of them.
+ */
+export function treeClusterer(linkage: Linkage, limit = 64): Clusterer {
+  const trees = new Map<string, Merge[]>()
+  return (rows, k) => {
+    const id = `${rows.length}:${rows.map((r) => r.join(',')).join(';')}`
+    let merges = trees.get(id)
+    if (merges === undefined) {
+      merges = agglomerate(rows, linkage)
+      if (trees.size >= limit) trees.delete(trees.keys().next().value as string)
+      trees.set(id, merges)
     }
-    const idx = order.slice(0, m).sort((a, b) => a - b)
-    return {
-      idx,
-      merges: agglomerate(
-        idx.map((i) => x[i]),
-        linkage,
-      ),
-    }
-  })
+    return cutK(rows.length, merges, Math.min(k, rows.length))
+  }
+}
+
+/** Gap(k) = mean over B uniform reference sets of log W*ₖ − log Wₖ, with s = sd · √(1 + 1/B) (engine `gapStatistic`). */
+export function gap(x: Rows, k: number, cluster: Clusterer, key: Key, B: number): { gap: number; s: number } {
+  const r = gapStatistic(x, [k], key, { references: B, cluster })
+  return { gap: r.gap[0] ?? NaN, s: r.se[0] ?? NaN }
+}
+
+/** The gap statistic's rule over k = 1 … kMax + 1: the smallest k with Gap(k) ≥ Gap(k + 1) − s(k + 1), else kMax. */
+export function gapChoice(x: Rows, kMax: number, cluster: Clusterer, key: Key, B: number): number {
+  const ks = Array.from({ length: kMax + 1 }, (_, i) => i + 1)
+  const r = gapStatistic(x, ks, key, { references: B, cluster })
+  const i = ks.findIndex((_, j) => j < kMax && (r.gap[j] ?? 0) >= (r.gap[j + 1] ?? 0) - (r.se[j + 1] ?? 0))
+  return i < 0 ? kMax : i + 1
 }
 
 /**
- * Cluster-wise stability (Hennig 2007): for each cluster of the full-data cut, restricted to the points in a
- * subsample, the best Jaccard similarity with a cluster of the subsample's own k-cluster cut. Returns the mean over
- * clusters and subsamples, in [0, 1].
+ * Cluster-wise stability (Hennig 2007, engine `clusterwiseStability` on subsamples of a fraction `frac` of the rows):
+ * the best Jaccard similarity of each cluster of the full-data cut with a cluster of the subsample's own cut, averaged
+ * over clusters and subsamples, in [0, 1].
  */
-export function stability(labels: number[], k: number, subs: { idx: number[]; merges: Merge[] }[]): number {
-  let total = 0
-  let count = 0
-  for (const { idx, merges } of subs) {
-    const sub = cutK(idx.length, merges, Math.min(k, idx.length))
-    const orig = idx.map((i) => labels[i])
-    const origSize = new Map<number, number>()
-    const subSize = new Map<number, number>()
-    const both = new Map<string, number>()
-    orig.forEach((a, t) => {
-      const b = sub[t]
-      origSize.set(a, (origSize.get(a) ?? 0) + 1)
-      subSize.set(b, (subSize.get(b) ?? 0) + 1)
-      both.set(`${a},${b}`, (both.get(`${a},${b}`) ?? 0) + 1)
-    })
-    for (const [a, na] of origSize) {
-      let best = 0
-      for (const [b, nb] of subSize) {
-        const inter = both.get(`${a},${b}`) ?? 0
-        if (inter) best = Math.max(best, inter / (na + nb - inter))
-      }
-      total += best
-      count++
-    }
-  }
-  return count ? total / count : NaN
+export function stability(x: Rows, k: number, cluster: Clusterer, key: Key, B: number, frac: number): number {
+  const r = clusterwiseStability(x, (rows, kk) => cluster(rows, k, kk), {
+    key,
+    reps: B,
+    scheme: 'subsample',
+    fraction: frac,
+  })
+  const used = r.used.reduce((a, b) => a + b, 0)
+  return used > 0 ? r.jaccard.reduce((a, j, c) => a + j * (r.used[c] ?? 0), 0) / used : NaN
 }

@@ -12,15 +12,14 @@ import {
   DraggablePoints,
   FigureFrame,
   NumberField,
-  Readouts,
   ResponsiveChart,
   Toggle,
   useParams,
   useTokens,
-  type ReadoutItem,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { slot } from '@lab/kit/plot/data'
 import {
   THURSTONE_BETA,
   focalPlayerStream,
@@ -55,22 +54,8 @@ type Run = { name: string; mean: Float64Array; sd: Float64Array | null; metrics:
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
-    </div>
-  )
-}
-
-/** Titled groups of readouts (aifn's grouped readouts), under the charts. */
-function ReadoutGroups({ groups }: { groups: { title: string; items: ReadoutItem[] }[] }) {
-  return (
-    <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      {groups.map((g) => (
-        <div key={g.title} className="min-w-0">
-          <div className="text-muted-foreground mb-1 text-xs font-medium">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
     </div>
   )
 }
@@ -226,6 +211,7 @@ export function SkillTrackingSpecimen() {
     ) : undefined
   return (
     <FigureFrame
+      readouts={[...groups.flatMap((g) => g.items.map((r) => ({ ...r, group: g.title })))]}
       width="fill"
       height="auto"
       title="Tracking a change in skill"
@@ -266,7 +252,12 @@ export function SkillTrackingSpecimen() {
               />
             )}
             {path === 'drift' && (
-              <NumberField label="drift per game" value={rate} onChange={(x) => set({ rate: x })} ladder={[0.5, 1, 2, 5]} />
+              <NumberField
+                label="drift per game"
+                value={rate}
+                onChange={(x) => set({ rate: x })}
+                ladder={[0.5, 1, 2, 5]}
+              />
             )}
             {path === 'random-walk' && (
               <NumberField
@@ -291,15 +282,47 @@ export function SkillTrackingSpecimen() {
             <NumberField label="seed" value={seed} onChange={(x) => set({ seed: x })} min={0} max={9999} integer />
           </Row>
           <Row label="2 · algorithms">
-            <NumberField label="Elo K" value={k} onChange={(x) => set({ k: x })} min={0.1} max={400} ladder={[8, 16, 32, 64]} />
-            <NumberField label="Glicko c per day" value={c} onChange={(x) => set({ c: x })} min={0} ladder={[0, 5, 15, 30]} />
-            <NumberField label="Glicko-2 τ" value={tau2} onChange={(x) => set({ tau2: x })} min={0.01} max={2} ladder={[0.3, 0.5, 1.2]} />
-            <NumberField label="TrueSkill τ per day" value={tauTs} onChange={(x) => set({ tauTs: x })} min={0.01} ladder={[5, 10, 20, 40]} />
-            <NumberField label="TrueSkill β" value={beta} onChange={(x) => set({ beta: x })} min={1} ladder={[100, 196, 300]} />
+            <NumberField
+              label="Elo K"
+              value={k}
+              onChange={(x) => set({ k: x })}
+              min={0.1}
+              max={400}
+              ladder={[8, 16, 32, 64]}
+            />
+            <NumberField
+              label="Glicko c per day"
+              value={c}
+              onChange={(x) => set({ c: x })}
+              min={0}
+              ladder={[0, 5, 15, 30]}
+            />
+            <NumberField
+              label="Glicko-2 τ"
+              value={tau2}
+              onChange={(x) => set({ tau2: x })}
+              min={0.01}
+              max={2}
+              ladder={[0.3, 0.5, 1.2]}
+            />
+            <NumberField
+              label="TrueSkill τ per day"
+              value={tauTs}
+              onChange={(x) => set({ tauTs: x })}
+              min={0.01}
+              ladder={[5, 10, 20, 40]}
+            />
+            <NumberField
+              label="TrueSkill β"
+              value={beta}
+              onChange={(x) => set({ beta: x })}
+              min={1}
+              ladder={[100, 196, 300]}
+            />
             <Toggle label="TrueSkill Through Time" value={smoother} onChange={(s) => set({ smoother: s })} />
           </Row>
           {path === 'step' && (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               Drag the step on the left chart: across to move when it happens, up or down to change its size.
             </span>
           )}
@@ -312,7 +335,6 @@ export function SkillTrackingSpecimen() {
           <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildEstimates} overlay={stepHandle} />
           <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildErrors} />
         </div>
-        <ReadoutGroups groups={groups} />
       </div>
     </FigureFrame>
   )

@@ -12,11 +12,11 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { eigh } from 'omai-engine/numerics/linalg'
 import { cov, kurtosis as sampleKurtosis, pearson } from 'omai-engine/stats'
 import { linspace, mean, toArray, toFlat } from 'omai-engine/tensor'
 import { Button } from '@/components/ui/button'
-import { fitRange } from '../../_shared/charts'
 
 const T = 400
 const SHOWN = 200

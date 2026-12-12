@@ -1,16 +1,13 @@
 /**
  * Poincaré-ball geometry and hyperbolic tree embeddings for the figures of this sub-chapter, as plain arrays for the
- * figures and the stage worker. The methods are omai-engine's: Sarkar's (2011) construction, the Euclidean distortion, the transitive closure, Poincaré embeddings trained by Riemannian SGD
- * (Nickel and Kiela 2017) and their reconstruction scores (`omai-engine/embedding`). Trees and their distances come
- * from `balancedTree`, `rootTree` and `floydWarshall`.
- *
- * The Poincaré distance of the distortion figure and the drawn geodesic arcs stay composed here: the engine's `poincareDistance` floors the product
- * (1 − ‖u‖²)(1 − ‖v‖²) at 1e-15, so it underestimates the distance between points whose gaps to the boundary multiply
- * to less than that (from τ · depth ≈ 17 in Sarkar's construction), while the figure shows the loss of precision only
- * where 64-bit floats run out, near τ · depth = 40 (OMAI_ENGINE_GAPS.md, omai-0.1.14 integration: :repr).
+ * figures and the stage worker. The methods are omai-engine's: Sarkar's (2011) construction, the distortion of an
+ * embedding, the transitive closure, Poincaré embeddings trained by Riemannian SGD (Nickel and Kiela 2017) and their
+ * reconstruction scores (`omai-engine/embedding`). Trees and their distances come from `balancedTree`, `rootTree` and
+ * `floydWarshall`. Only the drawn geodesic arcs are composed here (see {@link geodesicArc}).
  */
 
 import {
+  type Distortion,
   embeddingDistortion,
   type HyperbolicMetric,
   poincareEmbedding as trainPoincare,
@@ -22,6 +19,8 @@ import { balancedTree, floydWarshall, type RootedTree, rootTree } from 'omai-eng
 import { keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 
+export type { Distortion }
+
 const dot = (u: readonly number[], v: readonly number[]) => {
   let s = 0
   for (let i = 0; i < u.length; i++) s += u[i] * v[i]
@@ -29,20 +28,11 @@ const dot = (u: readonly number[], v: readonly number[]) => {
 }
 
 /**
- * The Poincaré distance arcosh(1 + 2‖u − v‖² / ((1 − ‖u‖²)(1 − ‖v‖²))) of two points of the disc, with the denominator
- * floored only at 1e-300 (see the header).
- */
-export function poincareDistance(u: readonly number[], v: readonly number[]): number {
-  let d2 = 0
-  for (let i = 0; i < u.length; i++) d2 += (u[i] - v[i]) ** 2
-  return Math.acosh(1 + (2 * d2) / Math.max((1 - dot(u, u)) * (1 - dot(v, v)), 1e-300))
-}
-
-/**
  * The geodesic between two points of the Poincaré disc, sampled for drawing: an arc of the circle through u and v that
  * meets the unit circle at right angles, or a straight segment when u, v and the origin are collinear. Drawn from the
- * circle's centre and radius rather than by the engine's `geodesic`, which returns NaN for points within about 4e-14 of
- * the boundary, where the deep leaves of Sarkar's construction sit (see the header).
+ * circle's centre and radius, at even steps of angle. The engine's `geodesic` samples at even steps of hyperbolic
+ * length, which near the boundary puts all but the middle sample next to the two ends, so a polyline through them cuts
+ * the corner of the arc.
  */
 export function geodesicArc(u: readonly number[], v: readonly number[], steps = 24): { x: number[]; y: number[] } {
   const cross = u[0] * v[1] - u[1] * v[0]
@@ -102,33 +92,13 @@ export function sarkarEmbedding(tree: Tree, tau: number): number[][] {
   return toArray(sarkar(tree.rooted, { tau })) as number[][]
 }
 
-/** How far an embedding's distances are from the graph's, over all pairs. */
-export interface Distortion {
-  /** Mean of |s d_E / d_G − 1| at the scale s that best fits the ratios d_E / d_G in least squares. */
-  readonly average: number
-  /** Worst-case distortion: the largest ratio d_E / d_G over the smallest (1 for an exact embedding up to scale). */
-  readonly worst: number
-}
-
-/**
- * The average and worst-case distortion of an embedding `z` against graph distances (Sala et al. 2018): the engine's
- * `embeddingDistortion` in the plane, and the same ratios from {@link poincareDistance} in the disc.
- */
+/** The average and worst-case distortion of an embedding `z` against graph distances (engine `embeddingDistortion`). */
 export function distortion(
   graph: readonly (readonly number[])[],
   z: readonly (readonly number[])[],
   metric: 'poincare' | 'euclidean',
 ): Distortion {
-  if (metric === 'euclidean') return embeddingDistortion(graph as number[][], z as number[][], 'euclidean')
-  const ratios: number[] = []
-  for (let i = 0; i < z.length; i++)
-    for (let j = i + 1; j < z.length; j++) if (graph[i][j] > 0) ratios.push(poincareDistance(z[i], z[j]) / graph[i][j])
-  const s1 = ratios.reduce((a, r) => a + r, 0)
-  const s2 = ratios.reduce((a, r) => a + r * r, 0)
-  const scale = s2 > 0 ? s1 / s2 : 1
-  const average = ratios.length > 0 ? ratios.reduce((a, r) => a + Math.abs(scale * r - 1), 0) / ratios.length : 0
-  const lo = Math.min(...ratios)
-  return { average, worst: lo > 0 ? Math.max(...ratios) / lo : Number.POSITIVE_INFINITY }
+  return embeddingDistortion(graph as number[][], z as number[][], metric)
 }
 
 /** The is-a pairs of a tree's transitive closure: (descendant, ancestor) for every ancestor, and who is related. */

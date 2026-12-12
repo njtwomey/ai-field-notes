@@ -173,8 +173,8 @@ features of every point on the first two principal axes of the pooled features.
 
 At the defaults, the source-only network leaves a squared MMD of 0.12 (Gaussian kernel, bandwidth 1) and a CORAL loss
 of $1.0 \times 10^{-2}$ between the domains' features. The CORAL term lowers the CORAL loss to
-$6 \times 10^{-5}$ and the squared MMD to 0.04. The MMD term lowers the squared MMD to 0.006. Target accuracy does not
-follow: it is 0.80 for the source-only network, 0.76 with CORAL and 0.75 with MMD. The panels show why. The aligned
+$1.0 \times 10^{-4}$ and the squared MMD to 0.05. The MMD term lowers the squared MMD to 0.003. Target accuracy does not
+follow: it is 0.80 for the source-only network, 0.81 with CORAL and 0.73 with MMD. The panels show why. The aligned
 target cloud covers the source cloud, but target points of one class sit on source points of the other. Matching the
 marginal distribution of the features does not match the class-conditional distributions, which the next section
 explains. <NoteLink to="comparing-domain-adaptation-methods" /> runs the same problem across angles and against

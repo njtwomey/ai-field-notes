@@ -3,14 +3,8 @@ import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import {
-  MUENNIGHOFF_C4,
-  R_STAR_DATA,
-  dataConstrainedLoss,
-  effectiveTokens,
-  lawLoss,
-  powerOfTen,
-} from '../_shared/scaling-laws'
+import { dataConstrainedLoss, effectiveTokens, scalingLawLoss } from 'omai-engine/stats'
+import { MUENNIGHOFF_C4, R_STAR_DATA, powerOfTen } from '../_shared/scaling-laws'
 
 const LAW = MUENNIGHOFF_C4
 /** Epochs from 1 to 100, evenly spaced on a log scale. */
@@ -29,7 +23,7 @@ export function RepeatedData() {
 
   const iso = useMemo(() => {
     const ns = LOG_N.map((l) => 10 ** l)
-    const fresh = ns.map((n) => lawLoss(LAW, n, c / (6 * n)))
+    const fresh = ns.map((n) => scalingLawLoss(LAW, n, c / (6 * n)))
     const constrained = ns.map((n) => dataConstrainedLoss(LAW, n, c / (6 * n), unique))
     const argmin = (ys: number[]) => ys.reduce((best, y, i) => (y < ys[best] ? i : best), 0)
     const i = argmin(fresh)

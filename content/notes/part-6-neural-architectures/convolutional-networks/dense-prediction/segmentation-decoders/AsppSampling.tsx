@@ -15,7 +15,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { dilatedTapCoverage } from '../_shared/detection'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 
 /** Input side in pixels (DeepLab's 513 × 513 crops). */
 const SIDE = 513
@@ -137,6 +136,21 @@ export function AsppSampling() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'feature map', value: `${n} × ${n} cells; cell (${ci}, ${cj})`, group: 'at the chosen cell' },
+        ...branches
+          .map((br, k) => ({
+            label: `branch ${k + 1}, rate ${br.r}`,
+            value: `${br.inside.x.length} of 9 taps inside`,
+          }))
+          .map((r) => ({ ...r, group: 'at the chosen cell' })),
+        ...branches
+          .map((br) => ({
+            label: `rate ${br.r}`,
+            value: `all 9 taps inside at ${formatNumber(nineAt(br.r))} of positions; spans ${br.span} pixels`,
+          }))
+          .map((r) => ({ ...r, group: 'over the whole map' })),
+      ]}
       width="fill"
       height="auto"
       title="Atrous spatial pyramid pooling on a finite map"
@@ -179,27 +193,6 @@ export function AsppSampling() {
           />
           <ResponsiveChart className="min-w-0" aspect={288 / PANEL} narrowAspect={720 / PANEL} build={buildSweep} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'at the chosen cell',
-              items: [
-                { label: 'feature map', value: `${n} × ${n} cells; cell (${ci}, ${cj})` },
-                ...branches.map((br, k) => ({
-                  label: `branch ${k + 1}, rate ${br.r}`,
-                  value: `${br.inside.x.length} of 9 taps inside`,
-                })),
-              ],
-            },
-            {
-              title: 'over the whole map',
-              items: branches.map((br) => ({
-                label: `rate ${br.r}`,
-                value: `all 9 taps inside at ${formatNumber(nineAt(br.r))} of positions; spans ${br.span} pixels`,
-              })),
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

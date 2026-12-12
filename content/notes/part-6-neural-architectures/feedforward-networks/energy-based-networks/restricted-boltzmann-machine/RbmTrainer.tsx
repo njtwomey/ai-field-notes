@@ -11,10 +11,12 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { keyFromPath } from 'omai-engine/random'
-import { fitRange, slotColour, useHeldRange } from '../../../_shared/axis-helpers'
+import { slotColour } from '../../../_shared/axis-helpers'
 import { PixelImage } from '../_shared/PixelImage'
 import { mosaic } from '../_shared/spins'
 import { barsAndStripes, gibbsChains, reconstruct, trainRbm, type Method, type Rbm } from './rbm'

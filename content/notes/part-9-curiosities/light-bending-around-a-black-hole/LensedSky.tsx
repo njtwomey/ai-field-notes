@@ -13,7 +13,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
-import { ReadoutGroups } from '../_shared/figure'
 import { B_CRIT, checkerLight, imageRadius, lensedSky, R_OBS, starField, starLight, sweepTable } from './blackHole'
 
 /** The image spans [−HALF, HALF] in both pixel coordinates (r_obs tan of the angle from the view centre). */
@@ -97,6 +96,22 @@ export function LensedSky() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'observer distance r_obs', value: formatNumber(R_OBS), group: 'geometry' },
+        { label: 'hole to bright star, in the image', value: formatNumber(Math.hypot(hx, hy)), group: 'geometry' },
+        {
+          label: 'Einstein ring radius (b_E)',
+          value: `${formatNumber(ringRadius)} (${formatNumber(table.einsteinB)})`,
+          group: 'geometry',
+        },
+        {
+          label: 'shadow radius (b_c)',
+          value: `${formatNumber(shadowRadius)} (${formatNumber(B_CRIT)})`,
+          group: 'geometry',
+        },
+        { label: 'table of Φ(b), built once', value: `${table.ms.toFixed(0)} ms`, group: 'cost' },
+        { label: 'this image', value: `${image.ms.toFixed(0)} ms`, group: 'cost' },
+      ]}
       title="The lensed sky"
       width="fill"
       height="auto"
@@ -158,29 +173,6 @@ export function LensedSky() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'geometry',
-              items: [
-                { label: 'observer distance r_obs', value: formatNumber(R_OBS) },
-                { label: 'hole to bright star, in the image', value: formatNumber(Math.hypot(hx, hy)) },
-                {
-                  label: 'Einstein ring radius (b_E)',
-                  value: `${formatNumber(ringRadius)} (${formatNumber(table.einsteinB)})`,
-                },
-                { label: 'shadow radius (b_c)', value: `${formatNumber(shadowRadius)} (${formatNumber(B_CRIT)})` },
-              ],
-            },
-            {
-              title: 'cost',
-              items: [
-                { label: 'table of Φ(b), built once', value: `${table.ms.toFixed(0)} ms` },
-                { label: 'this image', value: `${image.ms.toFixed(0)} ms` },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

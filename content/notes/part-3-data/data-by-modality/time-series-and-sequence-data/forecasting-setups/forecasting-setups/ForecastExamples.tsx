@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { generate } from 'omai-engine/data'
@@ -13,12 +13,6 @@ const WIDE = 720 / 200
 const NARROW = 350 / 200
 
 type Seg = { from: [number, number]; to: [number, number] }
-
-/** Segments as one curve, broken (NaN) between segments. */
-const segmentCurve = (segs: Seg[]) => ({
-  x: segs.flatMap((s) => [s.from[0], s.to[0], NaN]),
-  y: segs.flatMap((s) => [s.from[1], s.to[1], NaN]),
-})
 
 /** How one series becomes many training examples: a look-back window as input and the next H values as target. */
 export function ForecastExamples() {
@@ -67,14 +61,8 @@ export function ForecastExamples() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            ...(view.inputs.length > 0
-              ? [{ name: 'inputs', ...segmentCurve(view.inputs), colour: t.tab0, width: 2 }]
-              : []),
-            ...(view.targets.length > 0
-              ? [{ name: 'targets', ...segmentCurve(view.targets), colour: t.tab1, width: 2 }]
-              : []),
-          ]),
+          ...(view.inputs.length > 0 ? [segments(view.inputs, { name: 'inputs', colour: t.tab0, width: 2 })] : []),
+          ...(view.targets.length > 0 ? [segments(view.targets, { name: 'targets', colour: t.tab1, width: 2 })] : []),
         ],
         { figure: fig, title: 'all examples', x: { label: 'time t', limits: [0, T] }, y: { label: 'example' } },
       ),

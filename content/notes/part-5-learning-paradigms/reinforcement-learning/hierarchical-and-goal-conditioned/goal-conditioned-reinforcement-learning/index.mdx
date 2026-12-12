@@ -130,11 +130,11 @@ four combinations of the action's bit and the same bit of the goal.
 
 <HindsightBitFlip />
 
-At $n = 10$, the agent without relabelling reaches about 1% of its goals throughout 1000 episodes. With relabelling
-by the final state it reaches more than 90% by the last 100 episodes, and with four future states per step it gets
-there in about 250 episodes. At $n = 5$ the agent without relabelling also succeeds eventually, because random flips
-reach a 5-bit goal often enough to seed learning. Andrychowicz and colleagues report the same pattern with a deep
-Q-network: without HER it solved bit flipping only for $n \le 13$, and with HER it solved it up to $n = 50$
+At $n = 10$, the agent without relabelling reaches fewer than 1% of its goals throughout 1000 episodes. With relabelling
+by the final state it reaches about 86% in the last 100 episodes, and with four future states per step it passes 90%
+within about 275 episodes. At $n = 5$ the agent without relabelling also succeeds eventually, because random flips reach
+a 5-bit goal often enough to seed learning. Andrychowicz and colleagues report the same pattern with a deep Q-network:
+without HER it solved bit flipping only for $n \le 13$, and with HER it solved it up to $n = 50$
 <Cite id="andrychowicz2017her" />.
 
 ## Cost

@@ -5,8 +5,8 @@
  */
 import { doubleQLearning, expectedSarsa, qLearning, type TabularState } from 'omai-engine/agents'
 import { foldIn, type Key, keyFromPath } from 'omai-engine/random'
-import type { Agent, Env } from 'omai-engine/rl'
-import { actionsAt, epsilonGreedyAmong, LEFT, maximisationBiasMdp, STATE_A, stepKey } from './maximisation-bias'
+import { type Agent, type Env, epsilonGreedy } from 'omai-engine/rl'
+import { actionsAt, LEFT, maximisationBiasMdp, STATE_A, stepKey } from './maximisation-bias'
 
 export type BiasMethod = 'q-learning' | 'double-q-learning' | 'expected-sarsa'
 
@@ -52,7 +52,9 @@ function run<G extends TabularState>(
     for (let t = 0; t < 2; t++) {
       const k = stepKey(episodesKey, e, t)
       const row = s.Q.subarray(state * nA, state * nA + nA)
-      const a = epsilonGreedyAmong(row, actionsAt(state, input.branches), input.epsilon, foldIn(k, 0))
+      // Ties among the greedy actions are broken at random: the first maximiser would send every tied row to right.
+      const legal = actionsAt(state, input.branches)
+      const a = epsilonGreedy(row, input.epsilon, foldIn(k, 0), { ties: 'random', legal })
       if (t === 0) left[e] = a === LEFT ? 1 : 0
       const o = env.step(state, a, foldIn(k, 1))
       s = agent.learn(

@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { decades, useHeldRange } from '../_shared/heldAxes'
+import { decades } from '../_shared/heldAxes'
 import { MATRIX_OPTIMISERS, matrixProblem, runMatrix, type MatrixOptimiserId } from '../_shared/matrix-optimisers'
 
 const SIZE = 8

@@ -13,12 +13,12 @@ import {
   useOverlay,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure'
 import { histogram as binCounts } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import {
   LICHESS_PROVISIONAL_RD,
   chessComSpec,
@@ -206,7 +206,7 @@ export function ChessSitesExplorer() {
       ),
     [sortedSettle, settleEdges],
   )
-  const settleRange = useHeldRange(fitRange([0, settleTop], 0), `${P}/${tolerance}/${hold}`)
+  const settleRange = useHeldRange(zeroRange([0, settleTop]), `${P}/${tolerance}/${hold}`)
 
   const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2], [tk])
 
@@ -449,6 +449,7 @@ export function ChessSitesExplorer() {
 
   return (
     <FigureFrame
+      readouts={[...readoutGroups.flatMap((g) => g.items.map((r) => ({ ...r, group: g.title })))]}
       width="fill"
       height="auto"
       title="Chess ratings on three systems: Glicko-1, Glicko-2, and FIDE Elo"
@@ -547,9 +548,7 @@ export function ChessSitesExplorer() {
           <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildSettle} />
         </div>
       )}
-      <div className="mt-3">
-        <ReadoutGroups groups={readoutGroups} />
-      </div>
+      <div className="mt-3"></div>
     </FigureFrame>
   )
 }

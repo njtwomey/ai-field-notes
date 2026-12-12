@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -11,6 +11,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { vmd } from '../_shared/emd'
@@ -44,14 +45,6 @@ const SIGNALS: { value: SignalName; label: string }[] = [
 /** The palette colour of slot k. */
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
-
-/** A range that only grows: the union of every range it has been given. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** One mode on its own small chart. */
 function ModePlot({ k, y }: { k: number; y: ArrayLike<number> }) {

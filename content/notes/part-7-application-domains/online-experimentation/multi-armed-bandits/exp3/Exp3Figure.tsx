@@ -1,11 +1,20 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { ALGORITHMS, checkpoints, sampleBeta, type Rand } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
-import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
+import { slotColour } from '../../_shared/figure-helpers'
 
 const K = 3
 const HORIZON = 3000
@@ -129,7 +138,7 @@ export function Exp3Figure() {
   }, [scenario, eta, seed])
 
   const bound = useMemo(() => result.ts.map((v) => Math.sqrt(2 * v * K * Math.log(K))), [result.ts])
-  const regretY = useHeldRange(fitRange([...[...result.sums.values()].flat(), ...bound]))
+  const regretY = useHeldRange(fitRange([...[...result.sums.values()].flat(), ...bound], [0, 1], 0.04))
   const buildRegret = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = POLICIES.map((p) => ({

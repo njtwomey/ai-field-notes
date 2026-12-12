@@ -1,12 +1,21 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import {
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { hedgeRegretBound } from 'omai-engine/learn'
 import { followTheLeader, hedgeRule } from 'omai-engine/optim'
 import { alternatingLosses, bernoulliLosses, traceExp3, traceExperts } from '../_shared/experts'
-import { expertColour, ruleColour, useHeldRange } from '../_shared/figure'
+import { expertColour, ruleColour } from '../_shared/figure'
 
 type Sequence = 'gap' | 'coins' | 'alternating'
 

@@ -19,10 +19,11 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'
 import { caviRun, exactPosterior, logEvidence, type Prior, statistics } from './cavi-normal-gamma'
 import { caviMixture, mixtureData } from './mixture-study'
@@ -48,16 +49,6 @@ const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatValue(Number(
 const f3 = (v: number) => fmt(v, 3)
 const f4 = (v: number) => fmt(v, 4)
 
-/** The value, once it has stopped changing for `ms`: heavy work runs when a control settles. */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 /** Keep the last finished value while a new one runs. */
 function useLastResult<R>(result: R | undefined, initial: R): R {
   const [held, setHeld] = useState(initial)
@@ -67,7 +58,7 @@ function useLastResult<R>(result: R | undefined, initial: R): R {
 
 /** A job for vi.worker.ts, started once its input settles; `stale` while a newer input waits or runs. */
 function useViJob(input: ViJob, name: string): { result: ViResult | undefined; stale: boolean } {
-  const settled = useSettled(input)
+  const settled = useSettled(input, 250)
   const stages = useMemo(
     () => [
       workerStage<unknown, ViResult>({
@@ -344,7 +335,7 @@ const BINS = 50
 export function CaviMixture() {
   const tk = useTokens()
   const { values: v, set } = useParams(MIXTURE_DEFAULTS)
-  const settled = useSettled(`${v.n}/${v.K}/${v.alpha0}`)
+  const settled = useSettled(`${v.n}/${v.K}/${v.alpha0}`, 250)
   const [n, K, alpha0] = settled.split('/').map(Number)
   const data = useMemo(() => mixtureData(n), [n])
   // 80 sweeps over n points and K components, on the page's thread (a fraction of a second at n = 1000, K = 10).

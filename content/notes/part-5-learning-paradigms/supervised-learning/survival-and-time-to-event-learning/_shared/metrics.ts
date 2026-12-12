@@ -1,52 +1,11 @@
 /**
- * Censoring-aware evaluation of survival predictions for the figures of the survival-learning notes. Harrell's C, the
- * Brier score, the integrated Brier score and the cumulative/dynamic AUC are omai-engine's (`concordanceIndex`,
- * `brierScore`, `integratedBrierScore`, `cumulativeDynamicAuc`); Uno's C is composed here from the engine's
- * Kaplan-Meier estimate of the censoring distribution (`censoringSurvival`).
- *
- * `unoConcordance` stands in for a missing engine function of that name in omai-engine/survival (OMAI_ENGINE_GAPS.md,
- * survival-and-time-to-event-learning-1).
+ * Censoring-aware evaluation of survival predictions for the figures of the survival-learning notes. Harrell's C, Uno's C,
+ * the Brier score, the integrated Brier score and the cumulative/dynamic AUC are omai-engine's (`concordanceIndex`,
+ * `unoConcordance`, `brierScore`, `integratedBrierScore`, `cumulativeDynamicAuc`); the censoring-free concordance and
+ * the comparable pairs a figure draws are composed here.
  */
-import {
-  censoringSurvival,
-  concordanceIndex,
-  cumulativeDynamicAuc,
-  integratedBrierScore,
-  survivalSample,
-} from 'omai-engine/survival'
+import { concordanceIndex, cumulativeDynamicAuc, integratedBrierScore, unoConcordance } from 'omai-engine/survival'
 import { simulateCohort, trueSurvival } from './cohorts'
-
-/**
- * Uno's C (Uno et al. 2011): Harrell's comparable pairs (i fails first, while observed) restricted to T_i < tau, each
- * weighted by 1 / G(T_i-)^2, where G is the Kaplan-Meier estimate of the censoring survival. Ties in the score count
- * one half. It estimates the concordance the model would have without censoring, over pairs whose first time is below
- * tau.
- */
-export function unoConcordance(
-  time: readonly number[],
-  event: readonly number[],
-  risk: readonly number[],
-  tau: number,
-): number {
-  const g = censoringSurvival(survivalSample([...time], [...event]))
-  let numerator = 0
-  let denominator = 0
-  for (let i = 0; i < time.length; i++) {
-    const ti = time[i] ?? 0
-    if (event[i] !== 1 || !(ti < tau)) continue
-    const gi = g(ti)
-    if (!(gi > 0)) continue
-    const w = 1 / (gi * gi)
-    for (let j = 0; j < time.length; j++) {
-      if (!((time[j] ?? 0) > ti)) continue
-      denominator += w
-      const a = risk[i] ?? 0
-      const b = risk[j] ?? 0
-      numerator += w * (a > b ? 1 : a === b ? 0.5 : 0)
-    }
-  }
-  return denominator > 0 ? numerator / denominator : Number.NaN
-}
 
 /**
  * The concordance a risk score would have with no censoring at all: over pairs of latent event times with
@@ -91,6 +50,15 @@ export const RATES = Array.from({ length: 17 }, (_, k) => 0.025 * k)
 /** Horizons of the time-dependent AUC and Brier curves (years). */
 export const HORIZONS = Array.from({ length: 16 }, (_, k) => 0.5 + 0.5 * k)
 
+/** A value, or NaN when the engine finds no failures or no survivors at that horizon, or no comparable pairs. */
+function guarded(f: () => number): number {
+  try {
+    return f()
+  } catch {
+    return Number.NaN
+  }
+}
+
 /**
  * Harrell's and Uno's C of {@link earlyRiskScore} on one crossing-hazards cohort as the censoring rate rises. The
  * latent event times are the same at every rate (only the censoring times scale), so the censoring-free target is one
@@ -103,20 +71,11 @@ export function censoringSweep(n: number, seed: number) {
     return {
       censored: 1 - c.event.reduce((a, b) => a + b, 0) / n,
       harrell: concordanceIndex(c.time, c.event, score).concordance,
-      uno: unoConcordance(c.time, c.event, score, TAU),
+      uno: guarded(() => unoConcordance(c.time, c.event, score, { tau: TAU }).concordance),
     }
   })
   const c0 = simulateCohort({ n, scenario: 'crossing', censoringRate: 0, seed })
   return { rows, target: latentConcordance(c0.latent, c0.x.map(earlyRiskScore), TAU) }
-}
-
-/** A value, or NaN when the engine finds no failures or no survivors at that horizon. */
-function guarded(f: () => number): number {
-  try {
-    return f()
-  } catch {
-    return Number.NaN
-  }
 }
 
 /**

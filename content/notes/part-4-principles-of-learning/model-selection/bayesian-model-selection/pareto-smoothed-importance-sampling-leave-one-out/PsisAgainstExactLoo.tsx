@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
 import {
@@ -10,6 +10,8 @@ import {
   onGrid,
   ResponsiveChart,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { psisLoo, waic } from 'omai-engine/probprog'
 import { linspace, reshape, tensor, type Tensor } from 'omai-engine/tensor'
@@ -29,25 +31,6 @@ const column = (v: number[]) => tensor(v.map((u) => [u]))
 /** The moved point stays in the data box, on a grid of 0.01. */
 const MOVED = chain(onGrid(0.01, 0.01), inBox([-1, 1], [-3, 3]))
 const snap = (v: number) => Math.round(v * 100) / 100
-
-/** The value once it has stopped changing for `ms` milliseconds: heavy work runs once a control is released. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
-function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
-  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
-  const next: [number, number] =
-    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
-  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
-  return next
-}
 
 /**
  * PSIS-LOO on a Bayesian polynomial regression with one draggable point: each point's Pareto k̂, and each point's

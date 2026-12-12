@@ -12,6 +12,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -27,16 +28,6 @@ const ACTIVATIONS: { value: BoundaryActivation; label: string }[] = [
   { value: 'relu', label: 'ReLU' },
   { value: 'tanh', label: 'tanh' },
 ]
-
-/** The value once it has stopped changing for `ms` milliseconds, so training follows a field when it settles. */
-function useSettled<T>(value: T, ms = 250): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /** The last finished result, kept on screen while the next run trains. */
 function useLastResult<R>(result: R | undefined): R | undefined {
@@ -61,7 +52,7 @@ export function DecisionBoundary() {
     seed: 0,
   })
   const latest = useMemo<BoundaryInput>(() => ({ ...values }), [values])
-  const settled = useSettled(latest)
+  const settled = useSettled(latest, 250)
   const stages = useMemo(
     () => [
       contentStage<undefined, BoundaryRun>({

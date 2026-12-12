@@ -4,7 +4,7 @@
  * (`omai-engine/learn/preprocessing`), then a logistic regression (`linearModel`, binomial) fitted to the original
  * and to the resampled data, scored on a large held-out sample with the same imbalance (`omai-engine/metrics`).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { makeBlobs } from 'omai-engine/datasets'
 import {
   adasyn,
@@ -40,6 +40,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 
@@ -101,16 +102,6 @@ function resample(method: Method, data: Data, k: number, seed: number): Resample
   }
 }
 
-/** The value after it has stopped changing for `ms` (aifn useComputed mode 'release'). */
-function useSettled<T>(value: T, ms = 150): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
 const pick = (x: Rows, rows: readonly number[]) => ({ x: rows.map((i) => x[i][0]), y: rows.map((i) => x[i][1]) })
 
 export function ResamplingSpecimen() {
@@ -135,7 +126,7 @@ export function ResamplingSpecimen() {
     [majority, minority, separation, seed],
   )
   const inputs = useMemo(() => ({ data, method, k, l2, seed }), [data, method, k, l2, seed])
-  const settled = useSettled(inputs)
+  const settled = useSettled(inputs, 150)
   const result = useMemo(() => {
     const { data: d, method: m, k: kk, l2: penalty, seed: s } = settled
     const r = resample(m, d.train, kk, s)

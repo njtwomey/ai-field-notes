@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -10,16 +10,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'mixup_embedding', label: 'Input Space vs Embedding Space Mixup (Categorical Validity)' },
   { value: 'noise_scaling', label: 'Noise Injection: Unscaled Raw vs Robust IQR-Scaled Noise' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function TabularAugmentationVisualizer() {
   const tk = useTokens()
@@ -182,12 +172,11 @@ export function TabularAugmentationVisualizer() {
         { label: 'Regularization Metric', value: results.stat2 },
         { label: 'Integrity Impact', value: results.stat3 },
         {
-          label: dotted(
-            'Methodological Notice',
+          label: 'Methodological Notice',
+          colour:
             (visualizerMode === 'feature_swapping' && swapRate > 0.3) || visualizerMode === 'noise_scaling'
               ? tk.tab0
               : tk.tab2,
-          ),
           value: results.warning,
         },
       ]}

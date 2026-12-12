@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { defineEstimator, pipeline, requireVerb, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -10,7 +10,6 @@ import { linearModel } from 'omai-engine/linear'
 import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { fromStorage, type TensorLike } from 'omai-engine/tensor'
-import { useSettled } from '../_shared/figure'
 
 const N = 100
 const TEST = 20000

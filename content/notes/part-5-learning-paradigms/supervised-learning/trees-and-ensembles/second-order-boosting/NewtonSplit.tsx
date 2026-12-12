@@ -12,15 +12,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import {
-  logLossDerivatives,
-  MAX_ROUNDS,
-  moonsMidBoost,
-  newtonGain,
-  newtonLeaf,
-  newtonSplitScan,
-  sideSums,
-} from '../_shared/second-order'
+import { logLossDerivatives, MAX_ROUNDS, moonsMidBoost, newtonLeaf, newtonScan, splitAt } from '../_shared/second-order'
 
 const FEATURES = [
   { value: '0', label: 'x₁' },
@@ -49,13 +41,13 @@ export function NewtonSplit() {
     const d = logLossDerivatives(data.scores[rounds] ?? data.scores[0], data.y)
     // With every Hessian set to 1 the gain is the least-squares fit to the gradients: first-order boosting.
     const h = exact ? d.h : d.h.map(() => 1)
-    return { g: d.g, h, scan: newtonSplitScan(xs, d.g, h, lambda, minChildWeight) }
+    return { g: d.g, h, scan: newtonScan(xs, d.g, h, lambda, minChildWeight) }
   }, [data, rounds, exact, xs, lambda, minChildWeight])
 
   const here = useMemo(() => {
-    const s = sideSums(xs, stats.g, stats.h, threshold)
-    return { ...s, gain: newtonGain(s, lambda, minChildWeight) - gamma }
-  }, [xs, stats, threshold, lambda, minChildWeight, gamma])
+    const s = splitAt(stats.scan, xs, threshold)
+    return { ...s, gain: s.gain - gamma }
+  }, [stats, xs, threshold, gamma])
 
   const best = useMemo(() => {
     let k = -1

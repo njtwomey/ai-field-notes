@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
+import { zeroRange } from '../../_shared/figure'
 import {
   contour,
   elbo,
@@ -18,7 +29,6 @@ import {
 } from './cavi'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure'
 
 /** Half-steps of coordinate ascent computed ahead of time; the player walks through them a sweep at a time. */
 const MAX_SWEEPS = 25
@@ -100,10 +110,10 @@ export function CaviNormalGamma() {
 
   const xs = contours.flatMap((c) => c.x as number[])
   const ys = contours.flatMap((c) => c.y as number[])
-  const muRange = useHeldRange(fitRange([...xs, state.trueMu]))
-  const tauRange = useHeldRange(fitRange([...ys, state.trueTau]))
-  const sweepRange = useHeldRange(fitRange([0, Math.max(at / 2, 1)], 0))
-  const elboRange = useHeldRange(fitRange([...trace.ys, run.evidence]))
+  const muRange = useHeldRange(fitRange([...xs, state.trueMu], [0, 1], 0.04))
+  const tauRange = useHeldRange(fitRange([...ys, state.trueTau], [0, 1], 0.04))
+  const sweepRange = useHeldRange(zeroRange([0, Math.max(at / 2, 1)]))
+  const elboRange = useHeldRange(fitRange([...trace.ys, run.evidence], [0, 1], 0.04))
 
   const buildContours = useCallback(
     (fig: Figure) =>

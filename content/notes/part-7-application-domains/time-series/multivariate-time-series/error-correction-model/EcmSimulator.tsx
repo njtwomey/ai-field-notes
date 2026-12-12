@@ -1,21 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 const T = 300
 const TIMES = Array.from({ length: T }, (_, i) => i)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Several series over TIMES as one curve broken by NaN, so they share one legend entry. */
 const joined = (ys: number[][]) => ({
@@ -95,7 +87,15 @@ export function EcmSimulator() {
               : []),
             { name: 'gap y_t − x_t', x: TIMES, y: charts.sim.gap, colour: tk.tab2, width: 2 },
             { name: '±2 sd of the gap', ...charts.bands, colour: tk.tab3, width: 2, dash: 'dashed' as const },
-            { name: 'equilibrium', x: [0, T - 1], y: [0, 0], colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' as const },
+            {
+              name: 'equilibrium',
+              x: [0, T - 1],
+              y: [0, 0],
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed' as const,
+            },
           ]),
         ],
         { figure: fig, x: { label: 't', limits: [0, T - 1] }, y: { label: 'gap', limits: gapRange } },
@@ -128,8 +128,24 @@ export function EcmSimulator() {
             step={0.05}
             format={(v) => v.toFixed(2)}
           />
-          <NumberField label="draws" value={state.count} onChange={(v) => set({ count: v })} min={1} max={50} step={1} integer />
-          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
+          <NumberField
+            label="draws"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={[

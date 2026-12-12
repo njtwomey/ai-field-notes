@@ -12,7 +12,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { eccentricAnomaly, trueFromEccentric } from './anomalies'
 
 const fmt = (v: number) => formatNumber(v)
@@ -102,6 +102,15 @@ export function AnomalyDiagram() {
 
   return (
     <FigureFrame
+      readouts={[
+        { label: 'mean anomaly M = 2π t/T', value: deg(M), group: 'anomalies' },
+        { label: 'eccentric anomaly E', value: deg(E), group: 'anomalies' },
+        { label: 'true anomaly ν', value: deg(nu), group: 'anomalies' },
+        { label: 'distance r/a = 1 − e cos E', value: fmt(r), group: 'checks' },
+        { label: 'swept area / ellipse area', value: fmt(sweptFraction), group: 'checks' },
+        { label: 'M / 2π', value: fmt(M / TAU), group: 'checks' },
+        { label: 'Newton steps from E₀ = π', value: steps, group: 'checks' },
+      ]}
       title="Mean, eccentric and true anomaly"
       width="fill"
       height="auto"
@@ -145,27 +154,6 @@ export function AnomalyDiagram() {
             }
           />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'anomalies',
-              items: [
-                { label: 'mean anomaly M = 2π t/T', value: deg(M) },
-                { label: 'eccentric anomaly E', value: deg(E) },
-                { label: 'true anomaly ν', value: deg(nu) },
-              ],
-            },
-            {
-              title: 'checks',
-              items: [
-                { label: 'distance r/a = 1 − e cos E', value: fmt(r) },
-                { label: 'swept area / ellipse area', value: fmt(sweptFraction) },
-                { label: 'M / 2π', value: fmt(M / TAU) },
-                { label: 'Newton steps from E₀ = π', value: steps },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

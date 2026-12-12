@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -10,6 +10,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -24,14 +25,6 @@ const TEST_ROWS = 4000
 const LOG_LAMBDA = toFlat(linspace(-2, 3, 101))
 const STEPS = 40
 const snap = (v: number) => Math.min(3, Math.max(-2, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
-
-/** A y range that only grows while the figure is open (aifn's held axis). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /**
  * Gradient descent on log λ for ridge regression, using the implicit-function hypergradient of the validation loss,

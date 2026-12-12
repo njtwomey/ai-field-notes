@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -10,6 +10,7 @@ import {
   useColourMode,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { DATA, experiment, FOLDS, GRID, NAMES, BINS, type DataName } from './widths'
@@ -23,16 +24,6 @@ const SHOW: { value: Show; label: string }[] = [
 ]
 /** The palette slots of the three candidates (0.1 quantile, median, 0.9 quantile). */
 const slots = (t: Tokens) => [t.tab2, t.tab3, t.tab4]
-
-/** The value once it has stopped changing for `ms` milliseconds, so the cross-validation runs when a slider is released. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
 
 /**
  * The median heuristic on an RBF support vector machine: distances over random pairs give three candidate widths

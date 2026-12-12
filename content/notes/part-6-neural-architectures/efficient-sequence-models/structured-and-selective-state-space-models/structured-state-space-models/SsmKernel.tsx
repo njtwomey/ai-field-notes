@@ -12,12 +12,13 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { causalConvolution } from 'omai-engine/nn'
 import { Generator } from 'omai-engine/random'
 import { item, toFlat } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import { type KernelMode, ssmKernel } from '../_shared/ssm'
 
 const L = 96
@@ -52,7 +53,8 @@ const DISCS: { value: Disc; label: string }[] = [
   { value: 'zoh', label: 'zero-order hold' },
   { value: 'bilinear', label: 'bilinear' },
 ]
-const snap = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
+const snap = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
 /** Whole decades around the positive values, for a held log axis. */
 const decades = (v: readonly number[]): Range => {
   const pos = v.filter((x) => x > 0 && Number.isFinite(x))
@@ -143,7 +145,14 @@ export function SsmKernel() {
         <>
           <Choice label="eigenvalues" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <Choice label="discretisation" value={disc} options={DISCS} onChange={(v) => set({ disc: v })} />
-          <NumberField label="decay α" value={alpha} onChange={(v) => set({ alpha: v })} min={0.05} max={2} step={0.05} />
+          <NumberField
+            label="decay α"
+            value={alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.05}
+            max={2}
+            step={0.05}
+          />
           {mode === 'complex' && (
             <NumberField
               label="frequency ω"
@@ -182,9 +191,7 @@ export function SsmKernel() {
               labels={['λ']}
               colour={tk.tab0}
               constrain={
-                mode === 'complex'
-                  ? inBox([-2, -0.05], [-4, 4])
-                  : chain(alongAxis('x', 0), inBox([-2, -0.05], [0, 0]))
+                mode === 'complex' ? inBox([-2, -0.05], [-4, 4]) : chain(alongAxis('x', 0), inBox([-2, -0.05], [0, 0]))
               }
               onChange={(pts) => {
                 const p = pts[0]

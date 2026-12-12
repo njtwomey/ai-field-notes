@@ -1,22 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Readouts, useJob, usePlayback, type ReadoutItem } from 'omai-render/react'
+import { useEffect, useMemo, useState } from 'react'
+import { useJob, usePlayback } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import type { AutoencoderRun } from './autoencoder-run'
 import type { TrainInput } from './autoencoder-run.stage'
-
-/** Readouts in titled groups, drawn under a figure's charts. */
-export function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-3">
-      {groups.map((g, i) => (
-        <div key={i} className="flex min-w-0 flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 /** The last defined value (a finished job's result), kept while a new one is computed. */
 export function useLastResult<T>(value: T | undefined): T | undefined {

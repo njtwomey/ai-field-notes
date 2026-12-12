@@ -27,9 +27,10 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { ascent, density2, grid, useHeldRange, type Vec2 } from '../plot/data'
+import { ascent, density2, grid, type Vec2 } from '../plot/data'
 
 /** Whole decades about the positive values, for a held log axis. */
 const decades = (values: readonly number[]): Range => {

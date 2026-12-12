@@ -9,9 +9,10 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
-import { type Range, useHeldRange, useSlicedRun } from '../_shared/figure-helpers'
+import { type Range, useSlicedRun } from '../_shared/figure-helpers'
 import {
   deepSetsRun,
   POOLINGS,

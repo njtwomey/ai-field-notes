@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
 import { Generator, keyFromPath, type Key } from 'omai-engine/random'
@@ -18,7 +18,6 @@ import {
   zeros,
   type Value,
 } from 'omai-engine/tensor'
-import { useSettled } from '../../_shared/figureHooks'
 import { bestSubsets, membersOf, sizeOf, stepwiseSubsets, subsetTable, type SubsetTable } from '../_shared/subsets'
 
 /** Ten predictors, three of them active. */

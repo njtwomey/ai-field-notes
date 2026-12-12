@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram } from 'omai-render/charts'
+import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
-import { barBins } from '../../../../_shared/axis-helpers'
 
 type Option = { name: string; score: number }
 type Scenario = { text: string; question: string; options: Option[]; none: number; rating?: boolean }
@@ -114,18 +113,10 @@ export function Demystify() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(letterX, {
-            ...barBins(letterX, all.slice(0, n), 0.35),
-            name: 'answer letters',
-            colour: t.tab0,
-            opacity: 1,
-          }),
-          histogram(otherX, {
-            ...barBins(otherX, all.slice(n), 0.35),
-            name: 'other words',
-            colour: t.muted,
-            opacity: 1,
-          }),
+          columns([
+            { x: letterX, height: all.slice(0, n), width: 0.7, name: 'answer letters', colour: t.tab0, opacity: 1 },
+          ]),
+          columns([{ x: otherX, height: all.slice(n), width: 0.7, name: 'other words', colour: t.muted, opacity: 1 }]),
         ],
         {
           figure: fig,
@@ -137,14 +128,11 @@ export function Demystify() {
   )
   const buildAnswer = useCallback(
     (fig: Figure) =>
-      cartesian(
-        [histogram(letterX, { ...barBins(letterX, q, 0.35), name: 'probability', colour: t.tab0, opacity: 1 })],
-        {
-          figure: fig,
-          x: categoryAxis('answer', answerLabels),
-          y: { label: 'probability', limits: [0, 1] },
-        },
-      ),
+      cartesian([columns([{ x: letterX, height: q, width: 0.7, name: 'probability', colour: t.tab0, opacity: 1 }])], {
+        figure: fig,
+        x: categoryAxis('answer', answerLabels),
+        y: { label: 'probability', limits: [0, 1] },
+      }),
     [letterX, q, answerLabels, t],
   )
 

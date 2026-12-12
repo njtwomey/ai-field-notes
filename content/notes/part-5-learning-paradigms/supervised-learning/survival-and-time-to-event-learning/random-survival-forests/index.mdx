@@ -120,9 +120,9 @@ $\delta = 1, 1, 0, 1, 1, 0$ (the subjects at 5 and 9 are censored). The distinct
 The figure fits a forest to 300 simulated subjects whose Weibull shape depends on $x_1$, so their survival curves cross
 at 5 years. On the default seed the Cox model gives $x_1$ a coefficient of 0.01, near zero, because the early and late
 effects cancel. On a fresh test cohort the integrated Brier score over 0.5 to 10 years is 0.172 for the forest with 100
-trees, 0.179 for Cox and 0.167 for the true curves. The out-of-bag concordance is only 0.56, because crossing curves
-have no single correct ranking: the ensemble mortality orders subjects by their hazard summed over the whole grid, and
-the order of two subjects with crossing curves depends on the time.
+trees, 0.179 for Cox and 0.166 for the true curves. The out-of-bag concordance is only 0.59, because crossing curves
+have no single correct ranking: the ensemble mortality orders subjects by their cumulative hazard summed over the
+training event times, and the order of two subjects with crossing curves depends on the time.
 
 ## Cost
 

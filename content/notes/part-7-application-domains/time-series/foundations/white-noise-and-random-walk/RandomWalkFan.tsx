@@ -1,21 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 const T = 200
 const TIMES = Array.from({ length: T }, (_, t) => t + 1)
-
-/** An axis range that only grows (aifn `hold: 'union'`). */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Paths of x_t = δ + φx_{t−1} + ε_t from x_0 = 0: a stationary AR(1) for φ < 1, a random walk at φ = 1. */
 export function RandomWalkFan() {
@@ -91,8 +83,23 @@ export function RandomWalkFan() {
       controls={
         <>
           <NumberField label="φ" value={phi} onChange={(v) => set({ phi: v })} min={0} max={1} step={0.01} />
-          <NumberField label="drift δ" value={drift} onChange={(v) => set({ drift: v })} min={-0.3} max={0.3} step={0.01} />
-          <NumberField label="paths" value={count} onChange={(v) => set({ count: v })} min={1} max={50} step={1} integer />
+          <NumberField
+            label="drift δ"
+            value={drift}
+            onChange={(v) => set({ drift: v })}
+            min={-0.3}
+            max={0.3}
+            step={0.01}
+          />
+          <NumberField
+            label="paths"
+            value={count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }

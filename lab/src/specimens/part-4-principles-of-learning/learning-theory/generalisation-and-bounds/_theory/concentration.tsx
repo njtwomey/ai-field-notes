@@ -3,7 +3,7 @@
  * numbers and central limit theorem by simulation, on omai-engine (the bounds of omai-engine/stats, the summand laws of
  * omai-engine/dists; the simulations are in concentration-study.ts).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { normal } from 'omai-engine/dists'
 import { cartesian, density, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -12,12 +12,11 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
-  type ReadoutItem,
-  Readouts,
   ResponsiveChart,
   Select,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -43,30 +42,6 @@ const ALL: { value: SummandLaw; label: string }[] = [
 ]
 const FLOOR = 1e-5
 const floorAt = (a: readonly number[], low: number) => a.map((v) => Math.max(low, v))
-
-/** The value, once it has stopped changing for `ms`: a simulation runs when a control settles, not on every drag frame. */
-function useSettled<T>(value: T, ms = 200): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return settled
-}
-
-/** Readouts in titled groups, drawn under the charts. */
-function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {groups.map((g) => (
-        <div key={g.title} className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">{g.title}</div>
-          <Readouts items={g.items} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 // ── 1 · Tail bounds ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -132,6 +107,15 @@ export function TailBoundsSpecimen() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'simulated', value: fmt(empiricalAt), group: `at t = ${fmt(t, 2)}` },
+        { label: 'Chernoff (KL)', value: fmt(at.chernoff), group: `at t = ${fmt(t, 2)}` },
+        { label: 'Bernstein', value: fmt(at.bernstein), group: `at t = ${fmt(t, 2)}` },
+        { label: 'Hoeffding', value: fmt(at.hoeffding), group: `at t = ${fmt(t, 2)}` },
+        { label: 'Chebyshev', value: fmt(at.chebyshev), group: `at t = ${fmt(t, 2)}` },
+        { label: 'μ', value: fmt(c.mean), group: 'law' },
+        { label: 'σ²', value: fmt(c.variance), group: 'law' },
+      ]}
       width="fill"
       height="auto"
       title="Concentration inequalities against the truth"
@@ -208,27 +192,6 @@ export function TailBoundsSpecimen() {
             <ResponsiveChart aspect={360 / 300} narrowAspect={1.3} build={buildMeans} />
           </div>
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: `at t = ${fmt(t, 2)}`,
-              items: [
-                { label: 'simulated', value: fmt(empiricalAt) },
-                { label: 'Chernoff (KL)', value: fmt(at.chernoff) },
-                { label: 'Bernstein', value: fmt(at.bernstein) },
-                { label: 'Hoeffding', value: fmt(at.hoeffding) },
-                { label: 'Chebyshev', value: fmt(at.chebyshev) },
-              ],
-            },
-            {
-              title: 'law',
-              items: [
-                { label: 'μ', value: fmt(c.mean) },
-                { label: 'σ²', value: fmt(c.variance) },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

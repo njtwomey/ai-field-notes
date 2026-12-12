@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import { cartesian, lines, points, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Choice,
@@ -16,7 +16,6 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { barBins } from '../../../_shared/axis-helpers'
 import { useLastResult } from '../_shared/hooks'
 import type { PreferenceInput, PreferenceRun } from '../_shared/post-training.stage'
 
@@ -181,9 +180,9 @@ export function LikelihoodDisplacement() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(LEFT, { ...barBins(LEFT, reference, 0.19), name: 'π_ref', colour: t.muted, opacity: 1 }),
+          columns([{ x: LEFT, height: reference, width: 0.38, name: 'π_ref', colour: t.muted, opacity: 1 }]),
           ...(now
-            ? [histogram(RIGHT, { ...barBins(RIGHT, now.probs, 0.19), name: 'π_θ', colour: t.tab2, opacity: fade })]
+            ? [columns([{ x: RIGHT, height: now.probs, width: 0.38, name: 'π_θ', colour: t.tab2, opacity: fade }])]
             : []),
         ],
         {

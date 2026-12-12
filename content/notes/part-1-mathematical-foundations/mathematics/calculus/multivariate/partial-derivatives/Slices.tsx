@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
-import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { Choice, DraggablePoints, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
+import {
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import palette from '@design/palette.json'
@@ -34,14 +42,6 @@ const FUNCTIONS: Record<'hills' | 'ridge', Fn> = {
 const AXIS = toFlat(linspace(-2.5, 2.5, 51))
 const LINE = toFlat(linspace(-2.5, 2.5, 200))
 const TANGENT = 0.7
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** A surface with two perpendicular slices through a point; each slice's slope there is one partial derivative. */
 export function Slices() {

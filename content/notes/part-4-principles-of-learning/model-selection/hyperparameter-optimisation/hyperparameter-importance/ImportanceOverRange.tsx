@@ -16,7 +16,6 @@ import { formatNumber } from 'omai-render/theme'
 import { quantile } from 'omai-engine/stats'
 import palette from '@design/palette.json'
 import { tableAnova } from '../_shared/fanova'
-import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import { SVM_TABLES } from '../_shared/svmSurface'
 
 /** The tabulated surface: rows are log10 C, columns log10 gamma, values the cross-validated error. */
@@ -106,6 +105,15 @@ export function ImportanceOverRange() {
   const percent = (v: number) => `${(100 * v).toFixed(1)}%`
   return (
     <FigureFrame
+      readouts={[
+        { label: 'log₁₀ C', value: percent(r.main[0].fraction), group: 'importance' },
+        { label: 'log₁₀ γ', value: percent(r.main[1].fraction), group: 'importance' },
+        { label: 'interaction', value: percent(r.interaction), group: 'importance' },
+        { label: 'grid points', value: `${cs.length} × ${gs.length}`, group: 'box' },
+        { label: 'mean error', value: formatNumber(r.mean), group: 'box' },
+        { label: 'best error', value: formatNumber(result.best), group: 'box' },
+        ...(cap ? [{ label: 'cap', value: formatNumber(result.ceiling) }] : []).map((r) => ({ ...r, group: 'box' })),
+      ]}
       width="fill"
       height="auto"
       title="Hyperparameter importance depends on the range"
@@ -139,27 +147,6 @@ export function ImportanceOverRange() {
           />
           <ResponsiveChart className="min-w-0" aspect={1} narrowAspect={1.2} build={buildMarginals} />
         </div>
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'importance',
-              items: [
-                { label: 'log₁₀ C', value: percent(r.main[0].fraction) },
-                { label: 'log₁₀ γ', value: percent(r.main[1].fraction) },
-                { label: 'interaction', value: percent(r.interaction) },
-              ],
-            },
-            {
-              title: 'box',
-              items: [
-                { label: 'grid points', value: `${cs.length} × ${gs.length}` },
-                { label: 'mean error', value: formatNumber(r.mean) },
-                { label: 'best error', value: formatNumber(result.best) },
-                ...(cap ? [{ label: 'cap', value: formatNumber(result.ceiling) }] : []),
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

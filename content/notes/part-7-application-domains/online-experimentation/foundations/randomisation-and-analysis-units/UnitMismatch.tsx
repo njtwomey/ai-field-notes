@@ -9,11 +9,12 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { zeroRange } from '../../_shared/figure-helpers'
 import { ndtr, ndtri } from 'omai-engine/numerics/special'
 import { item } from 'omai-engine/tensor'
-import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 type Alpha = '0.01' | '0.05' | '0.1'
 
@@ -48,7 +49,7 @@ export function UnitMismatch() {
 
   const deff = 1 + (m - 1) * rho
 
-  const yRange = useHeldRange(fitRange([...curve.rate, curve.a], { zero: true }))
+  const yRange = useHeldRange(zeroRange([...curve.rate, curve.a]))
   const build = useCallback(
     (fig: Figure) =>
       cartesian(

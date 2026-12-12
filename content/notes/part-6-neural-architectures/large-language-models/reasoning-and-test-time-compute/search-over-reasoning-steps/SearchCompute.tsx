@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { segmentCurve, type Segment } from '../../../_shared/axis-helpers'
 import { useLastResult } from '../_shared/hooks'
 import type { SearchOptions, SearchResult } from '../_shared/reasoning-search'
 
@@ -123,8 +122,8 @@ export function SearchCompute() {
       return { x: idx.map((i) => xs[i] ?? 0), y: idx.map((i) => tree[i]?.score ?? 0) }
     }
     return {
-      kept: segmentCurve(edges(true)),
-      pruned: segmentCurve(edges(false)),
+      kept: edges(true),
+      pruned: edges(false),
       prunedNodes: pick((i) => !tree[i]?.kept),
       keptCorrect: pick((i) => !!tree[i]?.kept && !!tree[i]?.correct),
       keptWrong: pick((i) => !!tree[i]?.kept && !tree[i]?.correct && !tree[i]?.hidden),
@@ -136,10 +135,8 @@ export function SearchCompute() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            { name: 'pruned', x: layout.pruned.x, y: layout.pruned.y, colour: t.muted, width: 0.6, opacity: 0.35 },
-            { name: 'kept', x: layout.kept.x, y: layout.kept.y, colour: t.fg, width: 1.2, opacity: 0.7 },
-          ]),
+          segments(layout.pruned, { name: 'pruned', colour: t.muted, width: 0.6, opacity: 0.35 }),
+          segments(layout.kept, { name: 'kept', colour: t.fg, width: 1.2, opacity: 0.7 }),
           points(
             [
               { name: 'pruned step', ...layout.prunedNodes, colour: t.muted, size: 4, opacity: 0.5 },

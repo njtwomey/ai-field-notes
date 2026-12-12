@@ -1,6 +1,6 @@
 /**
- * TrAdaBoost (Dai, Yang, Xue and Yu, 2007) composed from engine decision trees, with the two-moons data of the
- * `instance-transfer-and-tradaboost` figure. Stands in for a missing engine `trAdaBoost` (OMAI_ENGINE_GAPS.md).
+ * TrAdaBoost (Dai, Yang, Xue and Yu, 2007) on the two-moons data of the `instance-transfer-and-tradaboost` figure, run
+ * by the engine `trAdaBoostClassifier` over depth-limited engine decision trees.
  *
  * The training set joins n source rows and m labelled target rows. Each round fits a weighted engine
  * `decisionTreeClassifier` to all n + m rows, measures its weighted error eps_t on the target rows only, and sets
@@ -9,7 +9,7 @@
  * so a source row that keeps disagreeing with the target fades. The final classifier is the weighted vote of the trees
  * of the second half of the rounds, h(x) = 1 when sum_t ln(1 / beta_t) h_t(x) >= (1/2) sum_t ln(1 / beta_t).
  */
-import { adaBoostClassifier } from 'omai-engine/ensembles'
+import { adaBoostClassifier, trAdaBoostClassifier, transferData } from 'omai-engine/ensembles'
 import { generate } from 'omai-engine/data'
 import { moons } from 'omai-engine/datasets'
 import { permutation, keyFromPath } from 'omai-engine/random'
@@ -67,66 +67,40 @@ export interface TrAdaRound {
   readonly sourceShare: number
 }
 
-/** Each round's weights, and each tree's predictions on the rows asked for. */
+/** Each round's weights, and the vote after each round on the rows asked for. */
 export interface TrAdaBoostResult {
   readonly rounds: TrAdaRound[]
-  /** predictions[t][r]: tree t's class (0 or 1) for row r of `at`. */
-  readonly predictions: number[][]
+  /** votes[t][r]: the class (0 or 1) of row r of `at` by the vote of rounds ceil((t + 1) / 2) to t + 1 (1-based). */
+  readonly votes: number[][]
 }
 
-/** Fit a weighted tree of the given depth to rows and labels. */
-function tree(x: number[][], y: number[], w: number[], depth: number) {
-  return decisionTreeClassifier({ maxDepth: depth, record: 0 }).fit({ x, y, weights: w }, { explain: false })
-}
-
-/** Run TrAdaBoost for `rounds` rounds and return the trace with every tree's predictions on `at`. */
+/** Run TrAdaBoost for `rounds` rounds (engine `trAdaBoostClassifier`) and return its trace and staged votes on `at`. */
 export function trAdaBoost(
   data: Pick<TransferData, 'xs' | 'ys' | 'xl' | 'yl'>,
   o: { rounds: number; depth: number; at: number[][]; targetShare?: number; dynamic?: boolean },
 ): TrAdaBoostResult {
-  const n = data.xs.length
-  const x = [...data.xs, ...data.xl]
-  const y = [...data.ys, ...data.yl]
-  const betaSource = 1 / (1 + Math.sqrt((2 * Math.log(n)) / o.rounds))
-  // Initial weights: the target rows carry a share targetShare of the total (default their share of the rows).
-  const m = data.xl.length
-  const share = o.targetShare ?? m / (n + m)
-  let w = x.map((_, i) => (i < n ? (1 - share) / n : share / m))
-  const rounds: TrAdaRound[] = []
-  const predictions: number[][] = []
-  for (let t = 0; t < o.rounds; t++) {
-    const total = w.reduce((s, v) => s + v, 0)
-    const p = w.map((v) => v / total)
-    const h = tree(x, y, p, o.depth)
-    const own = Array.from(toFlat(h.predict(x)))
-    const miss = own.map((c, i) => (c === y[i] ? 0 : 1))
-    const targetWeight = p.slice(n).reduce((s, v) => s + v, 0)
-    const raw = p.slice(n).reduce((s, v, j) => s + v * (miss[n + j] ?? 0), 0) / Math.max(1e-12, targetWeight)
-    const eps = Math.min(0.499, Math.max(0.001, raw))
-    const beta = eps / (1 - eps)
-    rounds.push({ weights: p, targetError: raw, beta, sourceShare: 1 - targetWeight })
-    predictions.push(o.at.length ? Array.from(toFlat(h.predict(o.at))) : [])
-    // Dynamic TrAdaBoost multiplies every source weight by C_t = 2 (1 - eps_t), which stops the source share from
-    // draining when the target error is small.
-    const c = o.dynamic ? 2 * (1 - eps) : 1
-    w = p.map((v, i) => (i < n ? c * v * betaSource ** (miss[i] ?? 0) : v * beta ** -(miss[i] ?? 0)))
-  }
-  return { rounds, predictions }
-}
-
-/**
- * The TrAdaBoost vote after `upTo` rounds over the trees of rounds ceil(upTo / 2) to upTo (1-based), for every row of
- * the predictions.
- */
-export function trAdaVote(result: TrAdaBoostResult, upTo: number): number[] {
-  const first = Math.ceil(upTo / 2) - 1
-  const members = result.predictions.slice(first, upTo)
-  const alphas = result.rounds.slice(first, upTo).map((r) => Math.log(1 / r.beta))
-  const half = alphas.reduce((s, a) => s + a, 0) / 2
-  const rows = members[0]?.length ?? 0
-  return Array.from({ length: rows }, (_, r) =>
-    members.reduce((s, pred, k) => s + (alphas[k] ?? 0) * (pred[r] ?? 0), 0) >= half ? 1 : 0,
+  const fitted = trAdaBoostClassifier({
+    estimator: decisionTreeClassifier({ maxDepth: o.depth, record: 0 }),
+    rounds: o.rounds,
+    dynamic: o.dynamic ?? false,
+    ...(o.targetShare === undefined ? {} : { targetShare: o.targetShare }),
+  }).fit(
+    transferData(
+      [...data.xs, ...data.xl],
+      [...data.ys, ...data.yl],
+      [...data.xs.map(() => 0), ...data.xl.map(() => 1)],
+    ),
+    { explain: false },
   )
+  const p = fitted.params
+  const rounds = p.betas.map((beta, t) => ({
+    weights: p.weights[t] ?? [],
+    targetError: p.targetErrors[t] ?? 0,
+    beta,
+    sourceShare: p.sourceShares[t] ?? 0,
+  }))
+  const votes = o.at.length ? fitted.stagedPredict(o.at).map((v) => Array.from(toFlat(v))) : rounds.map(() => [])
+  return { rounds, votes }
 }
 
 /** Engine AdaBoost (SAMME) over trees of the given depth, fitted to the rows; returns its predictions on `at`. */

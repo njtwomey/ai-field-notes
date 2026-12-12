@@ -4,15 +4,9 @@ import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
-import {
-  headReadouts,
-  knockOut,
-  nextTokenLosses,
-  plantedInduction,
-  repeatedSequence,
-  TOKEN_NAMES,
-  TOKENS,
-} from '../_shared/circuits'
+import { headReadouts } from 'omai-engine/explain'
+import { toArray } from 'omai-engine/tensor'
+import { knockOut, nextTokenLosses, plantedInduction, repeatedSequence, TOKEN_NAMES, TOKENS } from '../_shared/circuits'
 
 const CHANCE = Math.log(TOKENS)
 
@@ -25,13 +19,13 @@ export function InductionCircuit() {
   const { values, set } = useParams({ seed: 3, half: 6, knockOut: false as boolean })
   const { seed, half, knockOut: ablate } = values
 
-  const { tokens, readouts, losses, intact } = useMemo(() => {
-    const { lm, model } = plantedInduction()
+  const { tokens, weights, losses, intact } = useMemo(() => {
+    const { model } = plantedInduction()
     const tokens = repeatedSequence(seed, half)
     const hook = ablate ? knockOut(0, 0) : undefined
     return {
       tokens,
-      readouts: headReadouts(lm, model, tokens, hook),
+      weights: toArray(headReadouts(model, tokens, hook ? { hook } : {}).weights) as number[][][][],
       losses: nextTokenLosses(model, tokens, hook),
       intact: nextTokenLosses(model, tokens),
     }
@@ -43,7 +37,7 @@ export function InductionCircuit() {
     (layer: number, title: string) => (fig: Figure) =>
       cartesian(
         [
-          matrix(readouts[layer]?.weights[0] ?? [], {
+          matrix(weights[layer]?.[0] ?? [], {
             rowLabels: labels,
             colLabels: labels,
             ramp: palette.sequential,
@@ -54,7 +48,7 @@ export function InductionCircuit() {
         ],
         { figure: fig, title, x: { label: 'key position' }, y: { label: 'query position' } },
       ),
-    [readouts, labels],
+    [weights, labels],
   )
   const buildPrevious = useMemo(() => pattern(0, 'layer 0, head 0: previous-token head'), [pattern])
   const buildInduction = useMemo(() => pattern(1, 'layer 1, head 0: induction head'), [pattern])

@@ -1,18 +1,16 @@
 /**
  * RANSAC and Theil–Sen lines for the random-sample-consensus-and-theil-sen-regression figures. The data come from omai's
- * `linearOutliers` generator, RANSAC is omai's `ransacAlgorithm` (recorded trial by trial for a Player), and the
- * spatial-median Theil–Sen fit is omai's `theilSen`. The classical Theil–Sen line (the median of the pairwise slopes,
- * Sen's slope) is composed here from omai's `median`, as a stand-in for a missing engine `theilslopes`
- * (see OMAI_ENGINE_GAPS.md).
+ * `linearOutliers` generator, RANSAC is omai's `ransacAlgorithm` (recorded trial by trial for a Player), the classical
+ * Theil–Sen line is omai's `theilslopes` and the spatial-median Theil–Sen fit is omai's `theilSen`.
  */
 
 import { generate } from 'omai-engine/data'
 import { linearOutliers } from 'omai-engine/datasets'
 import { theilSen } from 'omai-engine/linear'
 import { keyFromPath } from 'omai-engine/random'
-import { median, ransacAlgorithm, type RansacState } from 'omai-engine/stats'
+import { ransacAlgorithm, theilslopes } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
-import { type Algorithm, runAlgorithm } from 'omai-engine/trace'
+import { iterate } from 'omai-engine/trace'
 import { type Line, type LineData, lineAt, lineFit } from './robust'
 
 /** Where the outliers of {@link outlierLine} sit: shifted up in y, at high leverage below the line, or half of each. */
@@ -40,27 +38,13 @@ export function outlierLine(
   return { x, y: toFlat(data.y), outlier: x.map((_, i) => marked[i] ?? false) }
 }
 
-/** The slopes (y_j - y_i) / (x_j - x_i) of every pair i < j with x_i ≠ x_j, sorted. */
-export function pairwiseSlopes(x: readonly number[], y: readonly number[]): number[] {
-  const slopes: number[] = []
-  for (let i = 0; i < x.length; i++)
-    for (let j = i + 1; j < x.length; j++) {
-      const dx = (x[j] ?? 0) - (x[i] ?? 0)
-      if (dx !== 0) slopes.push(((y[j] ?? 0) - (y[i] ?? 0)) / dx)
-    }
-  return slopes.sort((a, b) => a - b)
-}
-
 /**
- * The classical Theil–Sen line (Theil 1950, Sen 1968; scipy's `theilslopes`): the slope is the median of the pairwise
- * slopes and the intercept the median of y_i - slope x_i. Stands in for a missing engine `theilslopes`; omai's
- * `theilSen` is the multivariate form, the spatial median of the pairs' exact fits.
+ * The classical Theil–Sen line (Theil 1950, Sen 1968; omai's `theilslopes`): the slope is the median of the pairwise
+ * slopes and the intercept the median of y_i - slope x_i. Returns the sorted pairwise slopes too.
  */
 export function sensSlopeLine(x: readonly number[], y: readonly number[]): { line: Line; slopes: number[] } {
-  const slopes = pairwiseSlopes(x, y)
-  const slope = slopes.length > 0 ? median(slopes) : 0
-  const intercept = median(x.map((v, i) => (y[i] ?? 0) - slope * v))
-  return { line: { intercept, slope }, slopes }
+  const f = theilslopes([...x], [...y], { method: 'joint' })
+  return { line: { intercept: f.intercept, slope: f.slope }, slopes: toFlat(f.slopes) }
 }
 
 /** omai's `theilSen` (scikit-learn's `TheilSenRegressor`): the spatial median of the exact fits through every pair. */
@@ -89,10 +73,9 @@ export interface RansacRun {
 
 /**
  * RANSAC for a line, recorded trial by trial: omai's `ransacAlgorithm` with minimal samples of two points, each fitted
- * exactly by least squares, run by `runAlgorithm` until `maxTrials` or until the trial count for `stopProbability` is
- * reached. The sample of each trial is read from the fit calls (one per step) and its inliers are the points with
- * |residual| ≤ `threshold`, the engine's rule. The final line is least squares on the best trial's inliers, as omai's
- * `ransac` returns.
+ * exactly by least squares, stepped by `iterate` until `maxTrials` or until the trial count for `stopProbability` is
+ * reached. Each state holds its trial's sample, line and inliers (|residual| ≤ `threshold`). The final line is least
+ * squares on the best trial's inliers, as omai's `ransac` returns.
  */
 export function ransacTrace(
   x: readonly number[],
@@ -110,42 +93,31 @@ export function ransacTrace(
       idx.map((i) => x[i] ?? 0),
       idx.map((i) => y[i] ?? 0),
     )
-  const inliersOf = (l: Line): number[] =>
-    x.map((v, i) => (Math.abs((y[i] ?? 0) - lineAt(l, v)) <= threshold ? i : -1)).filter((i) => i >= 0)
-  let last: { pair: number[]; line: Line } = { pair: [], line: { intercept: 0, slope: 0 } }
-  const model = {
-    fit: (idx: readonly number[]): Line => {
-      const line = lineThrough(idx)
-      last = { pair: [...idx], line }
-      return line
-    },
-    residual: (l: Line, i: number): number => (y[i] ?? 0) - lineAt(l, x[i] ?? 0),
-  }
-  const inner = ransacAlgorithm(
+  const model = { fit: lineThrough, residual: (l: Line, i: number): number => (y[i] ?? 0) - lineAt(l, x[i] ?? 0) }
+  const algorithm = ransacAlgorithm(
     x.map((_, i) => i),
     model,
     { minSamples: 2, residualThreshold: threshold, maxTrials, stopProbability },
   )
+  const none: Line = { intercept: 0, slope: 0 }
   const trials: RansacTrial[] = []
-  const recorded: Algorithm<RansacState<Line>> = {
-    ...inner,
-    step: (state, ctx) => {
-      const next = inner.step(state, ctx)
-      const best = next.bestModel ?? last.line
-      trials.push({
-        pair: last.pair,
-        line: last.line,
-        inliers: inliersOf(last.line),
-        bestLine: best,
-        bestInliers: [...next.bestInliers],
-        required: next.required,
-      })
-      return next
-    },
+  let best: readonly number[] = []
+  let bestModel: Line | undefined
+  for (const { t, state } of iterate(algorithm, { seed, maxSteps: maxTrials })) {
+    best = state.bestInliers
+    bestModel = state.bestModel
+    if (t === 0) continue
+    trials.push({
+      pair: [...state.lastSample],
+      line: state.lastModel ?? none,
+      inliers: [...state.lastInliers],
+      bestLine: state.bestModel ?? state.lastModel ?? none,
+      bestInliers: [...state.bestInliers],
+      required: state.required,
+    })
   }
-  const run = runAlgorithm(recorded, { maxSteps: maxTrials, seed })
-  const inliers = [...run.state.bestInliers]
-  const refit = inliers.length >= 2 ? lineThrough(inliers) : (run.state.bestModel ?? last.line)
+  const inliers = [...best]
+  const refit = inliers.length >= 2 ? lineThrough(inliers) : (bestModel ?? none)
   return { trials, refit, inliers }
 }
 

@@ -9,12 +9,14 @@ import {
   Select,
   useParams,
   useTokens,
+  useHeldRange,
+  useSettled,
 } from 'omai-render/react'
 import { crossValPredict, leaveOneOut } from 'omai-engine/learn/model-selection'
 import { meanSquaredError } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { add, linspace, mul, reshape, sin, tensor, toFlat } from 'omai-engine/tensor'
-import { fmt, useHeldRange, useSettled } from '../_shared/figure'
+import { fmt } from '../_shared/figure'
 import { psplineEstimator, psplineFit } from '../_shared/problems'
 
 const LOG_LAMBDAS = Array.from({ length: 29 }, (_, i) => -5 + i * 0.25)

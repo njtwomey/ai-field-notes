@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { cartesian, contours, type Curve, heatmap, lines, type PointSet, points } from 'omai-render/charts'
+import { cartesian, contours, heatmap, type PointSet, points, segments, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -32,17 +32,6 @@ const KIND: Record<CoveringStep['kind'], string> = {
   accept: 'accept the best rule found',
   remove: 'remove the rows it covers',
   stop: 'stop',
-}
-
-/** Box edges as one curve, each segment ended by a NaN break. */
-function segmentCurve(segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) {
-  const x: number[] = []
-  const y: number[] = []
-  for (const s of segs) {
-    x.push(s.from[0], s.to[0], Number.NaN)
-    y.push(s.from[1], s.to[1], Number.NaN)
-  }
-  return { x, y }
 }
 
 /** Sequential covering on two moons, one search depth, acceptance or removal per step. */
@@ -140,34 +129,28 @@ export function CoveringStepper() {
         ...byClass(inPlay, 'in play', 5),
         ...byClass(coveredIdx, 'covered by the rule', 10),
       ]
-      const boxes: Curve[] = []
+      const boxes: Layer[] = []
       if (accepted.length > 0)
-        boxes.push({
-          name: 'accepted rules',
-          ...segmentCurve(accepted.flatMap((r) => boxSegments(r.conditions, MOONS_X, MOONS_Y))),
-          colour: tokens.muted,
-          width: 1.2,
-        })
+        boxes.push(
+          segments(
+            accepted.flatMap((r) => boxSegments(r.conditions, MOONS_X, MOONS_Y)),
+            { name: 'accepted rules', colour: tokens.muted, width: 1.2 },
+          ),
+        )
       if (shown)
-        boxes.push({
-          name: 'current rule',
-          ...segmentCurve(boxSegments(shown.conditions, MOONS_X, MOONS_Y)),
-          colour: tokens.fg,
-          width: 2.5,
-        })
-      return cartesian(
-        [
-          ...(finished ? surface : []),
-          ...(sets.length > 0 ? [points(sets)] : []),
-          ...(boxes.length > 0 ? [lines(boxes)] : []),
-        ],
-        {
-          figure: fig,
-          aspect: 'equal',
-          x: { label: 'x₁', limits: MOONS_X },
-          y: { label: 'x₂', limits: MOONS_Y },
-        },
-      )
+        boxes.push(
+          segments(boxSegments(shown.conditions, MOONS_X, MOONS_Y), {
+            name: 'current rule',
+            colour: tokens.fg,
+            width: 2.5,
+          }),
+        )
+      return cartesian([...(finished ? surface : []), ...(sets.length > 0 ? [points(sets)] : []), ...boxes], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'x₁', limits: MOONS_X },
+        y: { label: 'x₂', limits: MOONS_Y },
+      })
     },
     [train, out, inPlay, coveredIdx, accepted, shown, finished, surface, tokens],
   )

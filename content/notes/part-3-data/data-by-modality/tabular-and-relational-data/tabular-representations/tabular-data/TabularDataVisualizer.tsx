@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
@@ -10,16 +10,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'numerical_embeddings', label: 'Numerical Feature Tokenization: Linear vs PLE (Gorishniy 2022)' },
   { value: 'column_interactions', label: 'FT-Transformer Column Attention Strengths (Gorishniy 2021)' },
 ]
-
-/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
-function dotted(label: ReactNode, colour: string): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
-      {label}
-    </span>
-  )
-}
 
 export function TabularDataVisualizer() {
   const tk = useTokens()
@@ -185,10 +175,8 @@ export function TabularDataVisualizer() {
         { label: 'Model Efficiency', value: results.stat2 },
         { label: 'Comparative Metric', value: results.stat3 },
         {
-          label: dotted(
-            'Inductive Bias Directive',
-            visualizerMode === 'tree_vs_neural' && rotationAngle > 20 ? tk.tab7 : tk.tab0,
-          ),
+          label: 'Inductive Bias Directive',
+          colour: visualizerMode === 'tree_vs_neural' && rotationAngle > 20 ? tk.tab7 : tk.tab0,
           value: results.warning,
         },
       ]}

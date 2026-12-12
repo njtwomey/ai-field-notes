@@ -10,6 +10,7 @@ import {
   useParams,
   useTokens,
 } from 'omai-render/react'
+import { hopkinsStatistic } from 'omai-engine/cluster'
 import { iris } from 'omai-engine/datasets'
 import { pca } from 'omai-engine/decomposition'
 import { Generator, keyFromPath, permutation } from 'omai-engine/random'
@@ -17,9 +18,9 @@ import { standardise as standardiseColumns } from 'omai-engine/stats'
 import { item, toArray, toFlat } from 'omai-engine/tensor'
 import type { Point } from '../../_shared/datasets'
 import { clusterSeries } from '../../_shared/groups'
-import { agglomerate, cutK, cut, dendrogram, type Linkage } from '../_shared/agglomerate'
-import { boundingBox, hopkins, uniformInBox, type Rows } from '../_shared/tendency'
-import { copheneticCorrelation, gap, jumpRatio, referenceTrees, stability, subsampleTrees } from './validity'
+import { agglomerate, cut, dendrogram, type Linkage } from '../_shared/agglomerate'
+import { boundingBox, uniformInBox, type Rows } from '../_shared/tendency'
+import { copheneticCorrelation, gap, gapChoice, jumpRatio, stability, treeClusterer } from './validity'
 
 type Structured = 'iris' | 'blobs'
 type Null = 'uniform' | 'gaussian'
@@ -103,24 +104,24 @@ function project(x: Rows): Point[] {
 function useTree(x: Rows, linkage: Linkage, seed: number) {
   return useMemo(() => {
     const merges = agglomerate(x, linkage)
-    const r = new Generator(keyFromPath(0, seed))
-    const refs = referenceTrees(x, linkage, B_GAP, () => item(r.uniform([])))
-    const subs = subsampleTrees(x, linkage, B_STABILITY, 0.8, () => item(r.uniform([])))
-    // The gap statistic's rule: the smallest k with Gap(k) ≥ Gap(k + 1) − s(k + 1).
-    const gaps = Array.from({ length: K_MAX + 1 }, (_, i) => gap(x, cutK(x.length, merges, i + 1), i + 1, refs))
-    const chosen = gaps.findIndex((g, i) => i < K_MAX && g.gap >= gaps[i + 1].gap - gaps[i + 1].s) + 1
+    const cluster = treeClusterer(linkage)
+    const keys = { gap: keyFromPath(0, seed, 1), stability: keyFromPath(0, seed, 2) }
     const points = project(x)
     // Whole-unit limits, so the axis ends are round numbers.
     const pad = (v: number[]) => [Math.floor(Math.min(...v) - 0.2), Math.ceil(Math.max(...v) + 0.2)] as [number, number]
     return {
       merges,
-      refs,
-      subs,
-      gapK: chosen || K_MAX,
+      cluster,
+      keys,
+      gapK: gapChoice(x, K_MAX, cluster, keys.gap, B_GAP),
       tree: dendrogram(x.length, merges),
       top: merges[merges.length - 1].height,
       coph: copheneticCorrelation(x, merges),
-      hopkins: hopkins(x, Math.max(5, Math.round(x.length / 10)), 10, () => item(r.uniform([]))),
+      hopkins: hopkinsStatistic(x, {
+        m: Math.max(5, Math.round(x.length / 10)),
+        reps: 10,
+        key: keyFromPath(0, seed, 3),
+      }).statistic,
       points,
       xRange: pad(points.map((p) => p[0])),
       yRange: pad(points.map((p) => p[1])),
@@ -150,8 +151,8 @@ function useCut(x: Rows, t: Tree, cutAt: Cut) {
       labels,
       k,
       jump: jumpRatio(t.merges, k),
-      gap: k < x.length ? gap(x, labels, k, t.refs) : null,
-      stability: stability(labels, k, t.subs),
+      gap: k < x.length ? gap(x, k, t.cluster, t.keys.gap, B_GAP) : null,
+      stability: stability(x, k, t.cluster, t.keys.stability, B_STABILITY, 0.8),
     }
   }, [x, t, height])
 }

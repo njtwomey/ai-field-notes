@@ -3,14 +3,14 @@
  * long to think before answering, one of a few lengths; a prompt needs a length R drawn from a log-normal law, and an
  * answer is right with probability 0.9 when the policy thought at least R tokens and 0.1 (a guess) when it did not.
  * GRPO trains the softmax over lengths against the verifier's reward minus an optional length penalty. Composed from
- * omai-engine calls (`valueAndGrad`, `logSoftmax`, `adam`, `categorical`, `normal`, `uniform`, `ndtr`); GRPO
- * itself stands in for the engine's missing `grpoAlgorithm` (OMAI_ENGINE_GAPS.md, TR-6).
+ * omai-engine calls: `grpoAlgorithm` for the training, `normal` and `uniform` for prompts and luck, `ndtr` for the
+ * expected accuracy.
  */
-import { valueAndGrad } from 'omai-engine/autodiff'
+import { grpoAlgorithm, type GrpoTask } from 'omai-engine/agents'
 import { ndtr } from 'omai-engine/numerics/special'
-import { adam, applyUpdates } from 'omai-engine/optim'
-import { categorical, keyFromPath, normal, uniform } from 'omai-engine/random'
-import { dot, exp, logSoftmax, mul, neg, tensor, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
+import { foldIn, keyFromPath, normal, uniform } from 'omai-engine/random'
+import { exp, logSoftmax, tensor, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
+import { runAlgorithm } from 'omai-engine/trace'
 
 /** The thinking lengths the policy chooses between, in tokens. */
 export const LENGTHS = [250, 500, 1000, 2000, 4000, 8000, 16000]
@@ -22,6 +22,7 @@ export const SOLVE = 0.9
 export const GUESS = 0.1
 /** The starting logits: the base model mostly answers after a short chain of thought. */
 export const START = LENGTHS.map((_, j) => -1 * j)
+const START_LOGITS = tensor([...START])
 
 const flat = (v: unknown): number[] => [...toFlat(v as Tensor)]
 
@@ -57,16 +58,16 @@ export interface LengthTrainingRun {
   readonly equalGroups: number[]
 }
 
-/** GRPO on the length toy: sample prompts and groups, standardise rewards within each group, one Adam step each. */
+/**
+ * GRPO on the length toy (the engine's `grpoAlgorithm`): sample prompts and groups, standardise rewards within each
+ * group, one on-policy Adam step per batch.
+ */
 export function lengthTraining(
   input: LengthTrainingInput,
   progress: (fraction: number) => void = () => {},
 ): LengthTrainingRun {
   const { steps, groupSize: G, prompts: X, lengthPenalty, seed } = input
   const acc = accuracyAt(LENGTHS)
-  const opt = adam({ learningRate: input.learningRate })
-  let theta: Value = tensor([...START])
-  let state = opt.init(theta)
   const policy = (th: Value) => flat(exp(logSoftmax(th)))
   const record = (probs: number[]) => ({
     meanLength: probs.reduce((a, p, j) => a + p * LENGTHS[j], 0),
@@ -85,45 +86,42 @@ export function lengthTraining(
     reward.push(r)
     equalGroups.push(eq)
   }
-  const start = policy(theta)
+  const start = policy(START_LOGITS)
   push(start, record(start).passAt1 - (lengthPenalty * record(start).meanLength) / 1000, 0)
-  for (let t = 1; t <= steps; t++) {
-    const pi = policy(theta)
-    const need = flat(normal(keyFromPath(seed, 1, t), [X])).map((z) => NEED_MEDIAN * Math.exp(NEED_SPREAD * z))
-    const choice = flat(categorical(keyFromPath(seed, 2, t), pi, [X * G]))
-    const luck = flat(uniform(keyFromPath(seed, 3, t), [X * G]))
-    const advantage = new Array<number>(LENGTHS.length).fill(0)
-    let total = 0
-    let equal = 0
-    for (let x = 0; x < X; x++) {
-      const r: number[] = []
-      const a: number[] = []
-      for (let i = 0; i < G; i++) {
-        const j = choice[x * G + i]
-        const L = LENGTHS[j]
-        const right = luck[x * G + i] < (L >= need[x] ? SOLVE : GUESS) ? 1 : 0
-        r.push(right - (lengthPenalty * L) / 1000)
-        a.push(j)
-      }
-      const mean = r.reduce((s, v) => s + v, 0) / G
-      const sd = Math.sqrt(r.reduce((s, v) => s + (v - mean) ** 2, 0) / G)
-      total += mean
-      if (sd < 1e-9) {
-        equal++
-        continue
-      }
-      for (let i = 0; i < G; i++) advantage[a[i]] += (r[i] - mean) / sd
-    }
-    // One on-policy step: the importance ratio is 1, so the clipped objective is Σ_i A_i log π(L_i) / (X G).
-    const weights = tensor(advantage)
-    const objective = valueAndGrad((th: Value): Value => mul(neg(dot(logSoftmax(th), weights)), 1 / (X * G)))
-    const { grad } = objective(theta)
-    const update = opt.update(grad as Tensor, state, theta)
-    state = update.state
-    theta = applyUpdates(theta, update.updates) as Value
-    push(policy(theta), total / X, equal / X)
-    if (t % 25 === 0) progress(t / steps)
+  // The verifier: each row is one prompt, which needs a length drawn from the log-normal law; a response is right with
+  // probability SOLVE when it thought long enough and GUESS when it did not, less the length penalty.
+  const task: GrpoTask = {
+    responses: LENGTHS.length,
+    reward: (responses, key) => {
+      const need = flat(normal(foldIn(key, 0), [X])).map((z) => NEED_MEDIAN * Math.exp(NEED_SPREAD * z))
+      const luck = flat(uniform(foldIn(key, 1), [X * G]))
+      const chosen = flat(responses)
+      return Array.from({ length: X }, (_, x) =>
+        Array.from({ length: G }, (_, i) => {
+          const L = LENGTHS[chosen[x * G + i] ?? 0] ?? 0
+          const right = (luck[x * G + i] ?? 1) < (L >= (need[x] ?? 0) ? SOLVE : GUESS) ? 1 : 0
+          return right - (lengthPenalty * L) / 1000
+        }),
+      )
+    },
   }
+  const grpo = grpoAlgorithm(task, {
+    groupSize: G,
+    prompts: X,
+    learningRate: input.learningRate,
+    initialLogits: START,
+    steps,
+  })
+  const tracked: typeof grpo = {
+    ...grpo,
+    step: (state, ctx) => {
+      const next = grpo.step(state, ctx)
+      push(policy(next.logits), next.reward, next.equalGroups)
+      if (next.step % 25 === 0) progress(next.step / steps)
+      return next
+    },
+  }
+  runAlgorithm(tracked, { maxSteps: steps, key: keyFromPath(seed, 'grpo') })
   progress(1)
   return { lengths: [...LENGTHS], probs, meanLength, passAt1, reward, equalGroups }
 }

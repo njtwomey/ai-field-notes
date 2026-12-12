@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { cartesian, histogram, type Layer, lines } from 'omai-render/charts'
-import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
+import { type Figure, niceRange } from 'omai-render/figure'
 import {
   Choice,
   DraggableLine,
@@ -9,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { binomial, exponential, poisson } from 'omai-engine/dists'
@@ -37,14 +38,6 @@ const DISTS: { value: DistId; label: string }[] = (Object.keys(LAWS) as DistId[]
 }))
 /** The threshold multiple, snapped to its step and kept in range. */
 const toMultiple = (v: number) => Math.min(6, Math.max(0.25, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
-
-/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
-function useHeldRange(fit: Range): Range {
-  const [held, setHeld] = useState<Range>(fit)
-  const next = unionRange([held, fit]) ?? fit
-  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
-  return next
-}
 
 /** Bars of the pmf at the integers ks, 0.8 wide (empty bins between them); null for no bars. */
 function massBars(ks: number[], pk: number[], name: string, colour: string): Layer | null {

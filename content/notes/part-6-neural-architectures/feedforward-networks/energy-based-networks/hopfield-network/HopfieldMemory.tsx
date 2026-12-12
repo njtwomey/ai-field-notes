@@ -1,6 +1,6 @@
 import { FastForward } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, lines, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -13,12 +13,13 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { fitRange } from 'omai-render/figure'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 import { Button } from '@/components/ui/button'
-import { barBins, fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import { GLYPH_SIZE, glyph } from '../_shared/glyphs'
 import { PixelImage } from '../_shared/PixelImage'
 import { corrupt, hebbian, mosaic, overlap, pixelBox, runAsync, stateAt } from '../_shared/spins'
@@ -133,17 +134,20 @@ export function HopfieldMemory() {
 
   const buildOverlaps = useCallback(
     (fig: Figure) =>
-      cartesian([histogram(positions, { ...barBins(positions, overlaps), name: 'overlap', colour: tk.tab0, opacity: 1 })], {
-        figure: fig,
-        legend: false,
-        x: {
-          label: 'stored letter',
-          limits: [-0.5, letters.length - 0.5],
-          ticks: { interval: 1 },
-          format: (v) => (Number.isInteger(v) ? (letters[v] ?? '') : ''),
+      cartesian(
+        [columns([{ x: positions, height: overlaps, width: 0.8, name: 'overlap', colour: tk.tab0, opacity: 1 }])],
+        {
+          figure: fig,
+          legend: false,
+          x: {
+            label: 'stored letter',
+            limits: [-0.5, letters.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (letters[v] ?? '') : ''),
+          },
+          y: { label: 'm', limits: [-1, 1] },
         },
-        y: { label: 'm', limits: [-1, 1] },
-      }),
+      ),
     [positions, overlaps, letters, tk],
   )
   const buildEnergy = useCallback(
@@ -153,7 +157,12 @@ export function HopfieldMemory() {
           lines([{ name: 'energy', x: updates, y: traj.energy, colour: tk.tab3 }]),
           points([{ name: 'now', x: [shown], y: [traj.energy[shown]], colour: tk.fg, size: 9 }]),
         ],
-        { figure: fig, legend: false, x: { label: 'update', limits: xRange }, y: { label: 'energy E', limits: yRange } },
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'update', limits: xRange },
+          y: { label: 'energy E', limits: yRange },
+        },
       ),
     [updates, traj, shown, xRange, yRange, tk],
   )
@@ -269,9 +278,7 @@ export function HopfieldMemory() {
             className="min-w-0"
             aspect={1.3}
             build={buildEnergy}
-            overlay={
-              <DraggableLine axis="x" value={shown} onChange={go} min={0} max={total} step={1} label="update" />
-            }
+            overlay={<DraggableLine axis="x" value={shown} onChange={go} min={0} max={total} step={1} label="update" />}
           />
         </div>
       </div>

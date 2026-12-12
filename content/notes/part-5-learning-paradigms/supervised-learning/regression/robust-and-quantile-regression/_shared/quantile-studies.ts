@@ -1,19 +1,22 @@
 /**
  * The heavy computations of the quantile-regression figures, run in the stage worker: a fan of linear quantile
  * regressions, the coverage study of conformalised quantile regression, and nonlinear quantile bands from a quantile
- * regression forest and from quantile gradient boosting. Every method is an omai-engine call; the quantile forest's
- * weights come from the stand-in in `quantile-forest.ts`.
+ * regression forest and from quantile gradient boosting. Every method is an omai-engine call.
  */
 
 import { generate } from 'omai-engine/data'
 import { heteroscedastic } from 'omai-engine/datasets'
-import { gradientBoostingRegressor, randomForestRegressor } from 'omai-engine/ensembles'
-import { conformalizedQuantileRegressor, intervalCoverage } from 'omai-engine/learn'
+import {
+  type FittedForestLike,
+  forestWeights,
+  gradientBoostingRegressor,
+  randomForestRegressor,
+} from 'omai-engine/ensembles'
+import { conformalizedQuantileRegressor, intervalCoverage, weightedQuantile } from 'omai-engine/learn'
 import { quantileRegressor } from 'omai-engine/linear'
 import { meanPinballLoss } from 'omai-engine/metrics'
 import { keyFromPath } from 'omai-engine/random'
 import { tensor, toFlat } from 'omai-engine/tensor'
-import { forestQuantiles } from './quantile-forest'
 import { funnel, type FunnelNoise, type Line, lineAt, quantileLine } from './robust'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -212,7 +215,25 @@ function scoresOf(y: readonly number[], lower: readonly number[], upper: readonl
 }
 
 /**
- * Fit a quantile regression forest (omai's `randomForestRegressor` read by the stand-in `forestQuantiles`) and three
+ * Conditional quantiles of a quantile regression forest with Meinshausen's weights: every tree spreads weight evenly
+ * over all the training rows in the query's leaf, in or out of its bootstrap sample. omai's `forestWeights` counts rows
+ * by their bootstrap multiplicity; with the counts dropped it gives the paper's weights. Returns one array per level.
+ */
+function forestQuantiles(
+  forest: FittedForestLike,
+  xTrain: number[][],
+  yTrain: readonly number[],
+  xNew: number[][],
+  levels: readonly number[],
+): number[][] {
+  const n = xTrain.length
+  const w = forestWeights({ params: { ...forest.params, bags: [] } }, xTrain, xNew).data
+  const rows = xNew.map((_, r) => w.subarray(r * n, (r + 1) * n))
+  return levels.map((q) => rows.map((row) => weightedQuantile(yTrain, row, q)))
+}
+
+/**
+ * Fit a quantile regression forest (omai's `randomForestRegressor` read through `forestWeights`) and three
  * quantile gradient-boosting models (omai's `gradientBoostingRegressor` with the quantile loss) to one sample, and
  * score their 90% bands on 2000 fresh test points.
  */

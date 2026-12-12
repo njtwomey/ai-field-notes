@@ -95,11 +95,12 @@ export type GlmFit = {
 }
 
 /**
- * Fit a GLM with the engine's penalised GLM core (`fitLinear`) and add the Wald standard errors from
+ * Fit a GLM with the engine's penalised GLM core (`fitLinear`), with an optional known offset added to the linear
+ * predictor (`eta` and `mu` include it), and add the Wald standard errors from
  * `glmCovariance` at the solution, which the engine's coefficient table leaves out for weighted fits.
  */
 export function glmFit(
-  data: { x: number[][]; y: readonly number[]; weights?: readonly number[] },
+  data: { x: number[][]; y: readonly number[]; weights?: readonly number[]; offset?: readonly number[] },
   hyper: Partial<LinearModelHyper>,
   options: { start?: { coef: number[]; intercept: number } } = {},
 ): GlmFit {
@@ -107,10 +108,11 @@ export function glmFit(
     x: data.x,
     y: data.y as number[],
     ...(data.weights ? { weights: data.weights as number[] } : {}),
+    ...(data.offset ? { offset: data.offset as number[] } : {}),
   }
   const h = linearModelDefaults({ alpha: 0, ...hyper })
   const fit = fitLinear(learn, h, options.start ? { start: options.start } : {}, 'glmFit')
-  const design = designOf(learn, 'glmFit')
+  const design = designOf(learn, 'glmFit', { offset: true })
   const { family, link } = familyOf(h)
   const etaArr = designPredictor(design, fit.solution.coef, fit.solution.intercept)
   const eta = Array.from(etaArr)

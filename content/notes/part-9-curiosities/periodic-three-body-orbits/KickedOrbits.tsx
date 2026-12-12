@@ -10,9 +10,10 @@ import {
   Select,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { useKeptPlayback, useSettled } from '../_shared/figure'
+import { useKeptPlayback } from '../_shared/figure'
 import { ORBITS, runOrbit, type OrbitName } from './orbits'
 
 const NAMES = Object.keys(ORBITS) as OrbitName[]

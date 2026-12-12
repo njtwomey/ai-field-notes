@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { cartesian, points, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { groupedPoints, type Segment, segmentCurve } from '../../../_shared/charts'
+import { groupedPoints } from '../../../_shared/charts'
 import { ACTIVITIES, DAYS, SENSORS, fit, segment, simulate, topicToActivity } from './smarthome'
 
 const TOPIC_ROW = -1.5
@@ -85,7 +85,7 @@ export function SmartHomeTopics() {
               ACTIVITIES,
             ),
           ]),
-          lines([{ ...segmentCurve(bounds), colour: tk.muted, width: 1 }]),
+          segments(bounds, { colour: tk.muted, width: 1 }),
         ],
         {
           figure: fig,

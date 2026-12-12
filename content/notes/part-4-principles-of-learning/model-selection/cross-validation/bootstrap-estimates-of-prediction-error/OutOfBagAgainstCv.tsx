@@ -1,14 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { randomForestClassifier } from 'omai-engine/ensembles'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
 import { accuracyScore } from 'omai-engine/metrics'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { fromStorage } from 'omai-engine/tensor'
-import { ReadoutGroups, useSettled } from '../_shared/figure'
 
 const FEATURES = 5
 const TEST = 4000
@@ -88,6 +87,13 @@ export function OutOfBagAgainstCv() {
   )
   return (
     <FigureFrame
+      readouts={[
+        { label: 'true error', value: formatNumber(view.mean.truth), group: 'mean over replicates' },
+        { label: 'out-of-bag', value: formatNumber(view.mean.oob), group: 'mean over replicates' },
+        { label: '5-fold CV', value: formatNumber(view.mean.cv), group: 'mean over replicates' },
+        { label: 'out-of-bag', value: '1', group: 'forests fitted per estimate' },
+        { label: '5-fold CV', value: '5', group: 'forests fitted per estimate' },
+      ]}
       width="fill"
       height="auto"
       title="Out-of-bag error against cross-validation"
@@ -129,25 +135,6 @@ export function OutOfBagAgainstCv() {
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
-        <ReadoutGroups
-          groups={[
-            {
-              title: 'mean over replicates',
-              items: [
-                { label: 'true error', value: formatNumber(view.mean.truth) },
-                { label: 'out-of-bag', value: formatNumber(view.mean.oob) },
-                { label: '5-fold CV', value: formatNumber(view.mean.cv) },
-              ],
-            },
-            {
-              title: 'forests fitted per estimate',
-              items: [
-                { label: 'out-of-bag', value: '1' },
-                { label: '5-fold CV', value: '5' },
-              ],
-            },
-          ]}
-        />
       </div>
     </FigureFrame>
   )

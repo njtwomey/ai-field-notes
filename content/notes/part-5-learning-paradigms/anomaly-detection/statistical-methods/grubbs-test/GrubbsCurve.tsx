@@ -14,7 +14,10 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { generalisedEsd, grubbsCritical, grubbsStatistic, zCeiling } from '../_shared/statistical-outliers'
+import { studentT } from 'omai-engine/dists'
+import { generalisedEsd, grubbsTest } from 'omai-engine/stats/tests'
+import { item } from 'omai-engine/tensor'
+import { zCeiling } from '../_shared/statistical-outliers'
 
 /** The ten clean measurements of the worked example. */
 const CLEAN = [9.8, 10.1, 10.0, 9.9, 10.2, 10.0, 9.7, 10.3, 10.1, 9.9]
@@ -35,14 +38,15 @@ export function GrubbsCurve() {
     const base = second ? [...CLEAN, other] : CLEAN
     const sample = [...base, suspect]
     const n = sample.length
-    const { t: tq, critical } = grubbsCritical(n, alpha)
-    const { g, index } = grubbsStatistic(sample)
-    const curve = V.map((v) => grubbsStatistic([...base, v]).g)
-    const esd = second ? generalisedEsd(sample, 2, alpha) : null
+    const { statistic: g, index, critical } = grubbsTest(sample, { alpha })
+    /** The Student t quantile t_{1 − α/(2n), n − 2} the critical value comes from. */
+    const tq = item(studentT(n - 2).ppf(1 - alpha / (2 * n)))
+    const curve = V.map((v) => grubbsTest([...base, v]).statistic)
+    const esd = second ? generalisedEsd(sample, { maxOutliers: 2, alpha }) : null
     /** The first suspect value beyond the second outlier (or the bulk) at which G passes the critical value. */
     const from = second ? other : Math.max(...CLEAN)
     const crossing = V.find((v, i) => v > from && curve[i] > critical) ?? NaN
-    return { sample, n, tq, critical, g, extreme: sample[index], curve, esd, crossing }
+    return { n, tq, critical, g, extreme: sample[index], curve, esd, crossing }
   }, [suspect, other, alpha, second])
 
   const buildStrip = useCallback(
@@ -91,7 +95,7 @@ export function GrubbsCurve() {
             {
               name: 'this sample',
               x: [suspect],
-              y: [grubbsStatistic(result.sample).g],
+              y: [result.g],
               colour: t.fg,
               size: 12,
               symbol: 'diamond',
@@ -145,7 +149,7 @@ export function GrubbsCurve() {
           ? [
               {
                 label: 'generalised ESD (r = 2): R₁ vs λ₁, R₂ vs λ₂',
-                value: `${formatNumber(result.esd.statistics[0])} vs ${formatNumber(result.esd.criticals[0])}, ${formatNumber(result.esd.statistics[1])} vs ${formatNumber(result.esd.criticals[1])}: ${result.esd.outliers} outlier${result.esd.outliers === 1 ? '' : 's'}`,
+                value: `${formatNumber(result.esd.statistics[0])} vs ${formatNumber(result.esd.criticals[0])}, ${formatNumber(result.esd.statistics[1])} vs ${formatNumber(result.esd.criticals[1])}: ${result.esd.outliers.length} outlier${result.esd.outliers.length === 1 ? '' : 's'}`,
               },
             ]
           : []),

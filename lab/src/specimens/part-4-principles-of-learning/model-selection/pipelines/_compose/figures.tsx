@@ -16,6 +16,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  useHeldRange,
 } from 'omai-render/react'
 import { bijectors, type Distribution } from 'omai-engine/dists'
 import { transformed } from 'omai-engine/dists/compose'
@@ -26,7 +27,6 @@ import { accuracyScore, logLoss } from 'omai-engine/metrics'
 import { keyFromPath, normal } from 'omai-engine/random'
 import { boxcox } from 'omai-engine/stats'
 import { toArray, toFlat } from 'omai-engine/tensor'
-import { useHeldRange } from '@lab/kit/plot/data'
 import { formatValue, StateTree } from '@lab/views'
 
 type Tok = ReturnType<typeof useTokens>

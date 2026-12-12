@@ -1,13 +1,12 @@
 /**
  * The bandit convex optimisation study of the figure, run in the stage worker: quadratic losses (x - c_t)^2 on
- * [-1, 1], one-point bandit gradient descent (`banditGradientDescent`, the sub-chapter's stand-in on the engine's
- * `onlineGradientDescent`) averaged over repeated runs, beside full-information gradient descent run by the engine's
- * `runOnline`; and the bandit regret over a grid of exploration radii.
+ * [-1, 1], one-point bandit gradient descent (the engine's `runBandit`) averaged over repeated runs, beside
+ * full-information gradient descent run by the engine's `runOnline`; and the bandit regret over a grid of exploration
+ * radii.
  */
-import { onlineGradientDescent } from 'omai-engine/optim'
+import { type BanditResult as BanditRun, onlineGradientDescent, runBandit } from 'omai-engine/optim'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { square, sub, sum, toFlat, type Value } from 'omai-engine/tensor'
-import { banditGradientDescent } from '../_shared/bandit'
 import { regretTrace } from '../_shared/online'
 
 export interface BanditInput {
@@ -49,22 +48,21 @@ function targetsOf(input: BanditInput) {
 
 /** The mean bandit regret curve over the repeats (runs keyed by the repeat index). */
 function meanBanditRegret(input: BanditInput, targets: number[], comparator: number) {
-  const loss = (t: number, y: readonly number[]) => ((y[0] ?? 0) - (targets[t] ?? 0)) ** 2
+  const losses = targets.map((c) => (x: Value) => sum(square(sub(x, c))))
   const mean = new Array<number>(input.rounds).fill(0)
-  let first: ReturnType<typeof banditGradientDescent> | undefined
+  let first: BanditRun | undefined
   for (let r = 0; r < input.repeats; r++) {
-    const run = banditGradientDescent(loss, 1, {
+    const run = runBandit(losses, {
+      dim: 1,
       delta: input.delta,
       learningRate: input.eta,
       radius: 1,
-      rounds: input.rounds,
-      seed: 1000 * input.seed + r,
+      comparator: [comparator],
+      key: keyFromPath(1000 * input.seed + r, 21),
     })
     if (r === 0) first = run
-    let cum = 0
-    run.paid.forEach((p, t) => {
-      cum += p - ((targets[t] ?? 0) - comparator) ** 2
-      mean[t] = (mean[t] ?? 0) + cum / input.repeats
+    toFlat(run.regret).forEach((v, t) => {
+      mean[t] = (mean[t] ?? 0) + v / input.repeats
     })
   }
   return { mean, first }
@@ -82,9 +80,9 @@ export function banditStudy(input: BanditInput): BanditResult {
   return {
     targets,
     comparator,
-    centres: first ? first.centres.map((c) => c[0] ?? 0) : [],
-    plays: first ? first.plays.map((c) => c[0] ?? 0) : [],
-    estimates: first ? first.estimates.map((c) => c[0] ?? 0) : [],
+    centres: first ? Array.from(toFlat(first.centres)) : [],
+    plays: first ? Array.from(toFlat(first.plays)) : [],
+    estimates: first ? Array.from(toFlat(first.estimates)) : [],
     banditRegret: mean,
     fullRegret: full.regret,
     fullPlays: full.plays.map((p) => p[0] ?? 0),

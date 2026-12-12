@@ -1,30 +1,16 @@
 /**
  * The velocity network of the flow-matching figures and the data it is trained on, composed from omai-engine: a small
- * MLP (`mlp` with SiLU) over a 2-D point and the features [t, sin 2πt, cos 2πt] of the time t ∈ [0, 1], its parameters
- * packed as plain arrays for the trip from the stage worker to the page, and Euler integration of the learned ODE
- * dx/dt = v(x, t) with `odeint`. Time runs from noise (t = 0) to data (t = 1).
+ * SiLU MLP over a 2-D point and the features [t, sin 2πt, cos 2πt] of the time t ∈ [0, 1] (`scoreNetwork` with one
+ * frequency), its parameters packed as plain arrays for the trip from the stage worker to the page, and Euler
+ * integration of the learned ODE dx/dt = v(x, t) with `odeint`. Time runs from noise (t = 0) to data (t = 1).
  */
 import { generate } from 'omai-engine/data'
 import { gaussianRing, moons } from 'omai-engine/datasets'
 import { euler, odeint } from 'omai-engine/dynamics/ode'
-import { mlp, type Params, SiLU } from 'omai-engine/nn'
+import type { Params } from 'omai-engine/nn'
 import { keyFromPath } from 'omai-engine/random'
-import {
-  concat,
-  cos,
-  full,
-  mul,
-  reshape,
-  sin,
-  sub,
-  tensor,
-  type Tensor,
-  toArray,
-  toFlat,
-  treeFlatten,
-  treeUnflatten,
-  type Value,
-} from 'omai-engine/tensor'
+import { type FlowModel, networkFlow, scoreNetwork, type ScoreNetwork } from 'omai-engine/stochastic'
+import { mul, reshape, sub, tensor, type Tensor, toArray, toFlat, treeFlatten, treeUnflatten } from 'omai-engine/tensor'
 
 /** The 2-D training sets. */
 export type FlowDataset = 'moons' | 'ring'
@@ -57,14 +43,9 @@ export function flowData(name: FlowDataset): number[][] {
   return toArray(x) as number[][]
 }
 
-/** The time features [t, sin 2πt, cos 2πt] of a column of times `[B, 1]`. */
-export function timeFeatures(t: Value): Value {
-  return concat([t, sin(mul(t, 2 * Math.PI)), cos(mul(t, 2 * Math.PI))], 1)
-}
-
-/** A fresh velocity network: 2 + 3 inputs, two hidden SiLU layers, 2 outputs. */
-export function velocityNetwork(seed = 0) {
-  return mlp([5, ...HIDDEN, 2], { activation: () => new SiLU(), key: keyFromPath(seed, 8) })
+/** A fresh velocity network: 2 + 3 inputs ([x, t, sin 2πt, cos 2πt]), two hidden SiLU layers, 2 outputs. */
+export function velocityNetwork(seed = 0): ScoreNetwork {
+  return scoreNetwork({ dim: 2, hidden: HIDDEN, frequencies: 1, key: keyFromPath(seed, 8) })
 }
 
 /** Network parameters as plain arrays: one entry per leaf, in the order of `treeFlatten`. */
@@ -82,7 +63,10 @@ export function packParams(params: Params): PackedParams {
  * @param template - Parameters of a network of the same shape (default: a fresh velocity network).
  * @returns The tree.
  */
-export function unpackParams(packed: PackedParams, template: Params = velocityNetwork().params): Params {
+export function unpackParams(
+  packed: PackedParams,
+  template: Params = velocityNetwork().module.params as Params,
+): Params {
   const { def } = treeFlatten(template)
   return treeUnflatten(
     def,
@@ -91,9 +75,8 @@ export function unpackParams(packed: PackedParams, template: Params = velocityNe
 }
 
 /** The learned velocity v(x, t) for a batch `[B, 2]` at one time. */
-export function velocityOf(params: Params): (t: number, x: Value) => Value {
-  const net = velocityNetwork()
-  return (t, x) => net.apply(params, concat([x, timeFeatures(full([x.shape[0] ?? 1, 1], t))], 1))
+export function velocityOf(params: Params): FlowModel {
+  return networkFlow(velocityNetwork(), params)
 }
 
 /**
@@ -104,10 +87,11 @@ export function velocityOf(params: Params): (t: number, x: Value) => Value {
  * @param steps - The number of Euler steps.
  * @returns The states at t = 0, 1/steps, …, 1, as `[steps + 1][B][2]`.
  */
-export function eulerPaths(v: (t: number, x: Value) => Value, start: number[][], steps: number): number[][][] {
+export function eulerPaths(v: FlowModel, start: number[][], steps: number): number[][][] {
   if (start.length === 0) return Array.from({ length: steps + 1 }, () => [])
   const times = Array.from({ length: steps + 1 }, (_, i) => i / steps)
-  return toArray(odeint(v, tensor(start), times, { method: euler({ dt: 1 / steps }) })) as number[][][]
+  const field = (t: number, x: Parameters<FlowModel>[0]) => v(x, t)
+  return toArray(odeint(field, tensor(start), times, { method: euler({ dt: 1 / steps }) })) as number[][][]
 }
 
 /** The rows of one coordinate of a set of paths, as curves: path b is `paths[k][b]` over k. */

@@ -11,10 +11,11 @@ import {
   useJob,
   useParams,
   useTokens,
+  useSettled,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { clamp, joinPaths, snap, useLastResult, useSettled } from '../_shared/figure-helpers'
+import { clamp, joinPaths, snap, useLastResult } from '../_shared/figure-helpers'
 import {
   GRID,
   HORIZON,
@@ -60,7 +61,7 @@ export function NeuralSdeFit() {
   })
   const models = useLastResult(train.phase === 'done' ? train.result : undefined)
 
-  const settledStart = useSettled(start)
+  const settledStart = useSettled(start, 150)
   const sample = useJob<SdeSamples>({
     inputs: [models, settledStart, draws, sampleSeed],
     stages: models

@@ -12,8 +12,8 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath, normal } from 'omai-engine/random'
-import { tensor, toArray } from 'omai-engine/tensor'
-import { averageVelocity, exactPaths, exactVelocity, MIXTURE_2D } from '../_shared/exact-flows'
+import { add, toArray } from 'omai-engine/tensor'
+import { exactPaths, MIXTURE_2D } from '../_shared/exact-flows'
 
 const BOX = 3.5
 const keep = inBox([-BOX, BOX], [-BOX, BOX])
@@ -34,8 +34,8 @@ export function AverageVelocity() {
   const geometry = useMemo(() => {
     const x = [start]
     const path = exactPaths(MIXTURE_2D, x, r, end, 48).map((row) => row[0] ?? [0, 0])
-    const v = (toArray(exactVelocity(MIXTURE_2D, r, tensor(x))) as number[][])[0] ?? [0, 0]
-    const u = averageVelocity(MIXTURE_2D, x, r, end, 48)[0] ?? [0, 0]
+    const v = (toArray(MIXTURE_2D.velocity(x, r)) as number[][])[0] ?? [0, 0]
+    const u = (toArray(MIXTURE_2D.averageVelocity(x, r, end, { steps: 48 })) as number[][])[0] ?? [0, 0]
     const h = end - r
     const euler = [start[0] + h * (v[0] ?? 0), start[1] + h * (v[1] ?? 0)]
     const jump = [start[0] + h * (u[0] ?? 0), start[1] + h * (u[1] ?? 0)]
@@ -53,10 +53,10 @@ export function AverageVelocity() {
 
   // Noise moved to time r by the exact flow (the marginal at r), then carried to t by one step of each kind.
   const clouds = useMemo(() => {
-    const from = r === 0 ? NOISE : (exactPaths(MIXTURE_2D, NOISE, 0, r, 24).at(-1) ?? [])
+    const from = r === 0 ? NOISE : (toArray(add(NOISE, MIXTURE_2D.flowMap(NOISE, 0, r, { steps: 24 }))) as number[][])
     const h = end - r
-    const v = toArray(exactVelocity(MIXTURE_2D, r, tensor(from))) as number[][]
-    const u = averageVelocity(MIXTURE_2D, from, r, end, 24)
+    const v = toArray(MIXTURE_2D.velocity(from, r)) as number[][]
+    const u = toArray(MIXTURE_2D.averageVelocity(from, r, end, { steps: 24 })) as number[][]
     return {
       euler: from.map((p, i) => [(p[0] ?? 0) + h * (v[i]?.[0] ?? 0), (p[1] ?? 0) + h * (v[i]?.[1] ?? 0)]),
       jump: from.map((p, i) => [(p[0] ?? 0) + h * (u[i]?.[0] ?? 0), (p[1] ?? 0) + h * (u[i]?.[1] ?? 0)]),
