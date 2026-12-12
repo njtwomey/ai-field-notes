@@ -147,32 +147,6 @@ interface Routed {
   readonly dropped: number
 }
 
-/** Keep, per expert, the first `capacity` rows dispatched to it (GShard's order); the rest are dropped. */
-function capped(routing: blocks.Routing, capacity: number): { routing: blocks.Routing; dropped: number } {
-  const [n = 0, E = 0] = routing.dispatch.shape
-  const d = toFlat(routing.dispatch)
-  const keep = new Float64Array(n * E)
-  let before = 0
-  let after = 0
-  for (let e = 0; e < E; e++) {
-    let used = 0
-    for (let i = 0; i < n; i++) {
-      if ((d[i * E + e] ?? 0) <= 0) continue
-      before++
-      if (used < capacity) {
-        keep[i * E + e] = 1
-        used++
-        after++
-      }
-    }
-  }
-  const mask = tensor(Array.from({ length: n }, (_, i) => Array.from(keep.slice(i * E, (i + 1) * E))))
-  return {
-    routing: { weights: mul(routing.weights, mask), probs: routing.probs, dispatch: mask },
-    dropped: before > 0 ? 1 - after / before : 0,
-  }
-}
-
 /** Route rows [n, d]: `capacity` applies the capacity factor; `key` (training) draws the noisy gate's noise. */
 function route(s: MoeRunInput, p: MoeParams, x: Value, options: { capacity: boolean; key?: Key }): Routed {
   const E = s.experts
@@ -180,16 +154,18 @@ function route(s: MoeRunInput, p: MoeParams, x: Value, options: { capacity: bool
   const logits = div(add(matmul(x, swapaxes(p.gate.w, 0, 1)), p.gate.b), s.temperature)
   const cf = options.capacity ? s.capacityFactor : 0
   const k = Math.min(s.k, E)
+  // A full expert drops the tokens beyond its capacity (engine `capacity`; `requested - dispatch` are the drops).
+  const capacity = cf > 0 ? { capacity: Math.ceil((cf * n * k) / E) } : {}
   const limit = (r: blocks.Routing): Routed => {
-    if (cf <= 0) return { logits, routing: r, dropped: 0 }
-    const c = capped(r, Math.ceil((cf * n * k) / E))
-    return { logits, routing: c.routing, dropped: c.dropped }
+    const asked = toFlat(r.requested).reduce((a, v) => a + v, 0)
+    const kept = toFlat(r.dispatch).reduce((a, v) => a + v, 0)
+    return { logits, routing: r, dropped: asked > 0 ? 1 - kept / asked : 0 }
   }
   switch (s.gate) {
     case 'softmax':
       return { logits, routing: blocks.softmaxRouting(logits), dropped: 0 }
     case 'top-k':
-      return limit(blocks.topKRouting(logits, k))
+      return limit(blocks.topKRouting(logits, k, capacity))
     case 'noisy-top-k': {
       const noise = matmul(x, swapaxes(p.noise?.w ?? zeros([E, x.shape[1] ?? 1]), 0, 1))
       return limit(
@@ -197,7 +173,7 @@ function route(s: MoeRunInput, p: MoeParams, x: Value, options: { capacity: bool
           logits,
           noise,
           k,
-          options.key === undefined ? { training: false } : { key: options.key },
+          options.key === undefined ? { training: false, ...capacity } : { key: options.key, ...capacity },
         ),
       )
     }
@@ -216,7 +192,11 @@ function route(s: MoeRunInput, p: MoeParams, x: Value, options: { capacity: bool
       const top = blocks.softmaxRouting(div(add(matmul(x, swapaxes(g.w, 0, 1)), g.b), s.temperature)).weights
       const inner = blocks.softmaxRouting(reshape(logits, [n * 2, E / 2])).weights
       const weights = reshape(mul(reshape(inner, [n, 2, E / 2]), reshape(top, [n, 2, 1])), [n, E])
-      return { logits, routing: { weights, probs: weights, dispatch: ones([n, E]) }, dropped: 0 }
+      return {
+        logits,
+        routing: { weights, probs: weights, dispatch: ones([n, E]), requested: ones([n, E]) },
+        dropped: 0,
+      }
     }
   }
 }
